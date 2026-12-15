@@ -1,0 +1,11 @@
+# T16 red evidence: packages/circuit/test/hardening.test.ts against packages/circuit/index.ts at dfa394c (LIMITS.maxNodes/maxDiagnostics undefined before the fix)
+not ok 1 - size limit counts UTF-8 bytes, not UTF-16 code units
+not ok 2 - UTF-8 BOM is stripped with a warning, not a syntax error
+not ok 3 - duplicate keys are rejected with position, including escaped spellings
+not ok 4 - depth and node budgets are enforced before JSON.parse allocates
+not ok 5 - registry, pin and attribute lookups use own properties only
+not ok 6 - attrs, rotation, colour, route and connection arity are validated
+not ok 7 - unknown part keys are reported, never dropped silently
+not ok 8 - diagnostic output is bounded
+# pass 0
+# fail 8
