@@ -1,9 +1,9 @@
 // GHDL adapter (trusted LES fixtures only until sandboxing exists; see threat model T4).
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { parseVcd, type Vcd } from './vcd.ts';
+import { parseVcd, LIMITS, type Vcd } from './vcd.ts';
 
 export const ghdlBinary = () => process.env.LES_GHDL ?? 'ghdl';
 export type GhdlRun = { ok: boolean; log: string; vcd?: Vcd; version: string };
@@ -22,6 +22,8 @@ export function runGhdl(files: string[], top: string, stopTime = '10us', timeout
       if (r.error) throw r.error;
       if (r.status !== 0) return { ok: false, log, version };
     }
+    const size = statSync(join(dir, 'w.vcd')).size; // bound before reading (T06/X-M7)
+    if (size > LIMITS.maxBytes) return { ok: false, log: `${log}\nVCD output is ${size} bytes, above the ${LIMITS.maxBytes}-byte limit; refusing to load it.`, version };
     return { ok: true, log, vcd: parseVcd(readFileSync(join(dir, 'w.vcd'), 'utf8')), version };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }

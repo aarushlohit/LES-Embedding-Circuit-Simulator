@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { TelemetryRun } from '../telemetry.ts';
 import { call, Channel } from '../host.ts';
 import type { Sample } from '../../../../packages/protocol/index.ts';
-import { parseVcd, vcdToSamples } from '../../../../engines/vhdl/vcd.ts';
+import { parseVcd, vcdToTelemetry } from '../../../../engines/vhdl/vcd.ts';
 import blinkHex from '../../../../firmware/reference/avr-blink/build/blink.hex?raw';
 
 export type RunState = 'idle' | 'running' | 'paused' | 'completed' | 'failed';
@@ -85,7 +85,9 @@ export function useVhdl() {
         if (!out.ok) throw new Error(`Testbench failed:\n${out.log.slice(-600)}`);
         const tr = new TelemetryRun(nextId(d), `GHDL · ${d === 'traffic' ? 'Exp 10 traffic FSM' : 'Exp 12 4-bit counter'} · self-checking testbench passed`);
         const top = d === 'traffic' ? 'traffic_tb' : 'counter4_tb';
-        tr.ingest(vcdToSamples(parseVcd(out.vcd), tr.runId, (v) => v.scope === top), label);
+        const t = vcdToTelemetry(parseVcd(out.vcd), tr.runId, (v) => v.scope === top); // unsigned codes: these designs declare no signed ports
+        const names = new Map(t.channels.map((c) => [c.id, c.label]));
+        tr.ingest(t.samples, (id) => names.get(id) ?? id);
         setDesign(d); setRun(tr); setState('completed');
       } catch (e) { setErr(String(e)); setState('failed'); }
     },
