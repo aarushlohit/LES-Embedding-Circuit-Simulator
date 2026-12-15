@@ -19,7 +19,8 @@ class Series {
 export class TelemetryRun {
   readonly channels = new Map<string, { meta: ChannelMeta; s: Series }>();
   rejected = 0; version = 0;
-  constructor(readonly runId: string, readonly engine: string, readonly startedAt = new Date()) {}
+  readonly runId: string; readonly engine: string; readonly startedAt: Date;
+  constructor(runId: string, engine: string, startedAt = new Date()) { this.runId = runId; this.engine = engine; this.startedAt = startedAt; }
   ingest(samples: Sample[], label: (id: string) => string = (id) => id) {
     for (const x of samples) {
       if (!validateSample(x).ok || x.runId !== this.runId) { this.rejected++; continue; }

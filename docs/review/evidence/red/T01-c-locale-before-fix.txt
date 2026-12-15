@@ -1,0 +1,10 @@
+# T01 red evidence — binary built from 3ee4b4c sources, probe tests/e2e/locale-probe.mjs (git 73c72ba), 2026-12-16
+# Each line: environment -> navigator.language, #root child count, Intl.NumberFormat(navigator.language) error
+LANG=C                      {"root":1,"langs":["en-US"],"e":null,"lang":"en-US"}
+LANG=C LC_ALL=C             {"root":1,"langs":["en-US"],"e":null,"lang":"en-US"}
+LANG=C.UTF-8                {"root":1,"langs":["en-US"],"e":null,"lang":"en-US"}
+LANG=POSIX                  {"root":1,"langs":["en-US"],"e":null,"lang":"en-US"}
+LC_ALL=C.UTF-8              {"root":0,"langs":["C"],"e":"RangeError: invalid language tag: C","lang":"C"}   <-- blank window (reproduces Codex X-H1)
+LANGUAGE=C                  {"root":1,"langs":["en-US"],"e":null,"lang":"en-US"}
+LANG=en_US.UTF-8            {"root":1,"langs":["en-US"],"e":null,"lang":"en-US"}
+# Note: a full e2e with LANG=C LC_ALL=C passed its first 8 checks on this host; the trigger is LC_ALL=C.UTF-8.
