@@ -10,7 +10,7 @@ import blinkHex from '../../../../firmware/reference/avr-blink/build/blink.hex?r
 export type RunState = 'idle' | 'running' | 'paused' | 'completed' | 'failed';
 const nextId = (() => { let n = 0; return (p: string) => `${p}-${Date.now().toString(36)}-${++n}`; })();
 const LABELS: Record<string, string> = { 'gpio.D13': 'D13 (PB5)', 'motor.rpm': 'Speed', 'motor.current': 'Current', 'motor.torque': 'Torque', 'motor.power': 'Electrical power',
-  'motor.voltage': 'Terminal voltage (avg)', 'motor.duty': 'PWM duty', 'motor.load': 'Load torque' };
+  'motor.voltage': 'Terminal voltage (avg)', 'motor.duty': 'PWM duty', 'motor.load': 'Pump load torque' };
 const label = (id: string) => LABELS[id] ?? (id.startsWith('hdl.') ? id.split('.').pop()! : id.replace(/^spice\./, ''));
 
 export function useAvr() {
@@ -46,7 +46,7 @@ export function useMotor() {
         const ch = new Channel<Sample[]>(); let r: TelemetryRun | null = null; const pending: Sample[][] = [];
         ch.onmessage = (b) => { if (r) r.ingest(b, label); else pending.push(b); };
         const id = await call<string>('motor_start', { inputs: inp, onBatch: ch });
-        r = new TelemetryRun(id, 'les-motor dc-motor-rk4/0.1.0 · RK4 dt=10 µs · averaged PWM (approximation) · uncalibrated parameters');
+        r = new TelemetryRun(id, 'les-motor dc-motor-rk4/0.2.0 · RK4 dt=10 µs, event-located stick/slip · centrifugal-pump load · averaged PWM (approximation) · uncalibrated parameters');
         pending.forEach((b) => r!.ingest(b, label)); setRun(r); setState('running'); setAcks([]);
       } catch (e) { setErr(String(e)); setState('failed'); }
     },
