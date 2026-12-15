@@ -1,0 +1,563 @@
+{
+ "when": "2026-12-15T22:54:59.844Z",
+ "app": "apps/desktop/src-tauri/target/debug/lohit-studio",
+ "perConfig": 13,
+ "total": 52,
+ "passed": 52,
+ "by": [
+  {
+   "config": "en_US.UTF-8",
+   "runs": 13,
+   "passed": 13,
+   "langs": [
+    "en-US"
+   ]
+  },
+  {
+   "config": "LANG=C",
+   "runs": 13,
+   "passed": 13,
+   "langs": [
+    "en-US"
+   ]
+  },
+  {
+   "config": "LC_ALL=C.UTF-8",
+   "runs": 13,
+   "passed": 13,
+   "langs": [
+    "en-US-u-va-posix"
+   ]
+  },
+  {
+   "config": "LC_ALL=C",
+   "runs": 13,
+   "passed": 13,
+   "langs": [
+    "en-US"
+   ]
+  }
+ ],
+ "runs": [
+  {
+   "n": 1,
+   "config": "en_US.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8885,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 2,
+   "config": "LANG=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9195,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 3,
+   "config": "LC_ALL=C.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8938,
+   "navigatorLanguage": "en-US-u-va-posix",
+   "failures": []
+  },
+  {
+   "n": 4,
+   "config": "LC_ALL=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9115,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 5,
+   "config": "en_US.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9336,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 6,
+   "config": "LANG=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9120,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 7,
+   "config": "LC_ALL=C.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9090,
+   "navigatorLanguage": "en-US-u-va-posix",
+   "failures": []
+  },
+  {
+   "n": 8,
+   "config": "LC_ALL=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9022,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 9,
+   "config": "en_US.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 7843832,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 10,
+   "config": "LANG=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9208,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 11,
+   "config": "LC_ALL=C.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9186,
+   "navigatorLanguage": "en-US-u-va-posix",
+   "failures": []
+  },
+  {
+   "n": 12,
+   "config": "LC_ALL=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8963,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 13,
+   "config": "en_US.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9299,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 14,
+   "config": "LANG=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8850,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 15,
+   "config": "LC_ALL=C.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9288,
+   "navigatorLanguage": "en-US-u-va-posix",
+   "failures": []
+  },
+  {
+   "n": 16,
+   "config": "LC_ALL=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9188,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 17,
+   "config": "en_US.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9354,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 18,
+   "config": "LANG=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9199,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 19,
+   "config": "LC_ALL=C.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8745,
+   "navigatorLanguage": "en-US-u-va-posix",
+   "failures": []
+  },
+  {
+   "n": 20,
+   "config": "LC_ALL=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9439,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 21,
+   "config": "en_US.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8787,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 22,
+   "config": "LANG=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9540,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 23,
+   "config": "LC_ALL=C.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8546,
+   "navigatorLanguage": "en-US-u-va-posix",
+   "failures": []
+  },
+  {
+   "n": 24,
+   "config": "LC_ALL=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9061,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 25,
+   "config": "en_US.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9319,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 26,
+   "config": "LANG=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9318,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 27,
+   "config": "LC_ALL=C.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8873,
+   "navigatorLanguage": "en-US-u-va-posix",
+   "failures": []
+  },
+  {
+   "n": 28,
+   "config": "LC_ALL=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8550,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 29,
+   "config": "en_US.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8611,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 30,
+   "config": "LANG=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9042,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 31,
+   "config": "LC_ALL=C.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8704,
+   "navigatorLanguage": "en-US-u-va-posix",
+   "failures": []
+  },
+  {
+   "n": 32,
+   "config": "LC_ALL=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9107,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 33,
+   "config": "en_US.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9229,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 34,
+   "config": "LANG=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9395,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 35,
+   "config": "LC_ALL=C.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9375,
+   "navigatorLanguage": "en-US-u-va-posix",
+   "failures": []
+  },
+  {
+   "n": 36,
+   "config": "LC_ALL=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8901,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 37,
+   "config": "en_US.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9134,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 38,
+   "config": "LANG=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8828,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 39,
+   "config": "LC_ALL=C.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8692,
+   "navigatorLanguage": "en-US-u-va-posix",
+   "failures": []
+  },
+  {
+   "n": 40,
+   "config": "LC_ALL=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9161,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 41,
+   "config": "en_US.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8863,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 42,
+   "config": "LANG=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8775,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 43,
+   "config": "LC_ALL=C.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9131,
+   "navigatorLanguage": "en-US-u-va-posix",
+   "failures": []
+  },
+  {
+   "n": 44,
+   "config": "LC_ALL=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9075,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 45,
+   "config": "en_US.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9342,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 46,
+   "config": "LANG=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8814,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 47,
+   "config": "LC_ALL=C.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8713,
+   "navigatorLanguage": "en-US-u-va-posix",
+   "failures": []
+  },
+  {
+   "n": 48,
+   "config": "LC_ALL=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8807,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 49,
+   "config": "en_US.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9081,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 50,
+   "config": "LANG=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8815,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  },
+  {
+   "n": 51,
+   "config": "LC_ALL=C.UTF-8",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 8543,
+   "navigatorLanguage": "en-US-u-va-posix",
+   "failures": []
+  },
+  {
+   "n": 52,
+   "config": "LC_ALL=C",
+   "ok": true,
+   "passed": 19,
+   "total": 19,
+   "ms": 9469,
+   "navigatorLanguage": "en-US",
+   "failures": []
+  }
+ ]
+}

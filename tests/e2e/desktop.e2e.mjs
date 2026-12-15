@@ -1,105 +1,221 @@
-// End-to-end test of the REAL desktop app via tauri-driver + WebKitWebDriver (Linux only).
-// Run:  source tools/les-dev-env.sh && node tests/e2e/desktop.e2e.mjs   (needs a display, tauri-driver on PATH,
-// and the app built with `cargo tauri build --debug --no-bundle`). Exits non-zero on the first failed check.
+// End-to-end test of the REAL desktop app via tauri-driver + WebKitWebDriver (Linux). Created by AarushLohit.
+// T05: readiness predicates instead of fixed sleeps; every run is isolated (own HOME, XDG data/config/cache and Downloads
+// under LES_E2E_OUT, dedicated free ports) so tests never touch real projects or Downloads; observations are asserted;
+// failures capture a screenshot and page state into LES_E2E_OUT/result.json.
+// Run: source tools/les-dev-env.sh && node tests/e2e/desktop.e2e.mjs        (locale is taken from LANG / LC_ALL)
+// Needs a display, tauri-driver on PATH and the app built with `cargo tauri build --debug --no-bundle` (or LES_APP).
+// ngspice/GHDL checks FAIL (never skip) when those engines are unavailable.
 import { spawn } from 'node:child_process';
-import { writeFileSync, existsSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { writeFileSync, existsSync, readFileSync, mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
-const APP = new URL('../../apps/desktop/src-tauri/target/debug/lohit-studio', import.meta.url).pathname;
-const SHOTS = process.env.LES_E2E_SHOTS ?? '/tmp';
-const driver = spawn('tauri-driver', ['--port', '4444'], { stdio: ['ignore', 'ignore', 'inherit'] });
+const APP = process.env.LES_APP ?? new URL('../../apps/desktop/src-tauri/target/debug/lohit-studio', import.meta.url).pathname;
+const OUT = resolve(process.env.LES_E2E_OUT ?? mkdtempSync(join(tmpdir(), 'les-e2e-')));
+const HOME = join(OUT, 'home'), DATA = join(HOME, '.local/share'), CONF = join(HOME, '.config'), CACHE = join(HOME, '.cache'), DL = join(HOME, 'Downloads');
+for (const d of [DATA, CONF, CACHE, DL]) mkdirSync(d, { recursive: true, mode: 0o700 });
+writeFileSync(join(CONF, 'user-dirs.dirs'), 'XDG_DOWNLOAD_DIR="$HOME/Downloads"\n');
+const PROJECTS = join(DATA, 'studio.lohit.embedded', 'projects');
+
+const freePort = () => new Promise((res, rej) => { const s = createServer(); s.on('error', rej); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const PORT = await freePort(); let NATIVE = await freePort(); while (NATIVE === PORT) NATIVE = await freePort();
+const env = { ...process.env, HOME, XDG_DATA_HOME: DATA, XDG_CONFIG_HOME: CONF, XDG_CACHE_HOME: CACHE };
+const driverLog = [];
+const driver = spawn('tauri-driver', ['--port', String(PORT), '--native-port', String(NATIVE)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+driver.stdout.on('data', (b) => driverLog.push(String(b))); driver.stderr.on('data', (b) => driverLog.push(String(b)));
+let driverExit = null; driver.on('exit', (c, s) => { driverExit = `exit ${c ?? s}`; });
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wd = async (method, path, body) => {
-  const r = await fetch(`http://127.0.0.1:4444${path}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  const r = await fetch(`http://127.0.0.1:${PORT}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(method === 'POST' && path === '/session' ? 60_000 : 15_000) });
   const j = await r.json(); if (!r.ok) throw new Error(`${method} ${path}: ${JSON.stringify(j).slice(0, 400)}`); return j.value;
 };
 let sid;
 const js = (script, ...args) => wd('POST', `/session/${sid}/execute/sync`, { script, args });
+const jsAsync = (script, ...args) => wd('POST', `/session/${sid}/execute/async`, { script, args });
+/** Poll `script` until `pred(value)` holds; throws with the last observed value on timeout. */
+async function until(what, script, pred = Boolean, timeoutMs = 20_000, ...args) {
+  const t0 = Date.now(); let last;
+  for (;;) {
+    try { last = await js(script, ...args); if (pred(last)) return last; } catch (e) { last = `error: ${e.message}`; }
+    if (Date.now() - t0 > timeoutMs) throw new Error(`timed out after ${timeoutMs} ms waiting for ${what}; last = ${String(JSON.stringify(last)).slice(0, 300)}`);
+    await sleep(100);
+  }
+}
+const SECTION = (name) => `[...document.querySelectorAll(".section")].find(s=>s.querySelector("h3")?.textContent.includes(${JSON.stringify(name)}))`;
 const click = (text, scope = 'document') => js(`const b=[...${scope}.querySelectorAll('button')].find(x=>x.textContent.trim()===arguments[0]&&!x.disabled); if(!b) return false; b.click(); return true;`, text);
-const readout = (title) => js(`const g=[...document.querySelectorAll('.graph')].find(x=>x.querySelector('h4')?.textContent.startsWith(arguments[0]));
-  return g ? [...g.querySelectorAll('table.readout tbody tr')].map(r=>[...r.children].map(c=>c.textContent)) : null;`, title);
-const shot = async (name) => { const b64 = await wd('GET', `/session/${sid}/screenshot`); writeFileSync(`${SHOTS}/${name}.png`, Buffer.from(b64, 'base64')); };
-const results = [];
-const check = async (name, fn) => { try { const v = await fn(); results.push({ name, ok: true, v }); console.log('ok  ', name, v ?? ''); } catch (e) { results.push({ name, ok: false }); console.log('FAIL', name, e.message);
-  try { await shot('fail'); console.log('page:', JSON.stringify(await js('return { url: location.href, tab: document.querySelector("[role=tab][aria-selected=true]")?.textContent, graphs: document.querySelectorAll(".graph").length, body: document.body.innerText.slice(0, 300) }'))); } catch (e2) { console.log('could not capture page state:', e2.message); }
-  throw e; } };
+const READOUT = `const g=[...document.querySelectorAll('.graph')].find(x=>x.querySelector('h4')?.textContent.startsWith(arguments[0]));
+  return g ? [...g.querySelectorAll('table.readout tbody tr')].map(r=>[...r.children].map(c=>c.textContent)) : null;`;
+const readout = (title) => js(READOUT, title);
+const C = { label: 0, unit: 1, min: 5, max: 6, n: 9, missing: 10 };
+const row = (r, label) => r?.find((x) => x[C.label] === label);
+const setValue = (selector, value) => js(`const i=document.querySelector(arguments[0]); if(!i) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,String(arguments[1]));
+  i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return true;`, selector, value);
+const shot = async (name) => { try { writeFileSync(join(OUT, `${name}.png`), Buffer.from(await wd('GET', `/session/${sid}/screenshot`), 'base64')); } catch (e) { console.log(`  (screenshot ${name} unavailable: ${e.message})`); } };
+
+const results = []; const t0 = Date.now();
+async function check(name, fn) {
+  const s = Date.now();
+  try { const v = await fn(); const jsErrors = sid ? await js('return window.__lesE2eErrors?.length ?? null').catch(() => null) : null; results.push({ name, ok: true, ms: Date.now() - s, jsErrors, v }); console.log('ok  ', name, v === undefined ? '' : JSON.stringify(v).slice(0, 200)); }
+  catch (e) {
+    const r = { name, ok: false, ms: Date.now() - s, error: e.message }; results.push(r); console.log('FAIL', name, e.message);
+    try { r.page = await js('return { tab: document.querySelector("[role=tab][aria-selected=true]")?.textContent, graphs: document.querySelectorAll(".graph").length, alerts: [...document.querySelectorAll("[data-graph-error],[role=alert]")].map(x=>x.textContent.slice(0,200)), jsErrors: window.__lesE2eErrors ?? null, body: document.body.innerText.slice(0, 800) }'); }
+    catch (e2) { r.page = `unavailable: ${e2.message}`; }
+    await shot(`fail-${results.length}`);
+    throw e;
+  }
+}
 
 try {
-  await sleep(1500);
-  sid = (await wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: APP } } } })).sessionId;
-  await sleep(2500);
-  await check('attribution visible', async () => { const t = await js('return document.querySelector(".statusbar .credit").textContent'); assert.equal(t, 'Created by AarushLohit'); return t; });
-  await check('host capabilities reported', async () => { await sleep(500); const t = await js('return document.querySelector(".statusbar").textContent'); assert.match(t, /Desktop host connected/); return t; });
+  for (let i = 0; ; i++) { try { await fetch(`http://127.0.0.1:${PORT}/status`); break; } catch { if (i > 200 || driverExit) throw new Error(`tauri-driver did not start (${driverExit ?? 'timeout'})`); await sleep(50); } }
+  await check('session starts', async () => { sid = (await wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: APP } } } })).sessionId; });
 
-  await check('motor: live run produces numerical-model samples', async () => {
-    assert.ok(await click('Run', '[...document.querySelectorAll(".section")].find(s=>s.textContent.includes("DC motor"))'));
-    await sleep(2500);
-    const r = await readout('Motor speed'); assert.ok(r && Number(r[0][9]) > 100, JSON.stringify(r));
-    const badges = await js('return [...document.querySelectorAll(".graph")][1].querySelector("header").textContent'); assert.match(badges, /Numerical model · estimated/);
-    return { rpmRow: r[0].slice(5, 10) };
+  await check('app shell mounts with attribution', async () => { await js(`window.__lesE2eErrors=[]; const push=(k,v)=>window.__lesE2eErrors.length<50&&window.__lesE2eErrors.push(k+': '+String(v).slice(0,300));
+    const ce=console.error; console.error=(...a)=>{ push('console.error', a.map(String).join(' ')); ce(...a); };
+    addEventListener('error',(e)=>push('error',e.message)); addEventListener('unhandledrejection',(e)=>push('rejection',e.reason));`); return until('attribution', 'return document.querySelector(".statusbar .credit")?.textContent', (t) => t === 'Created by AarushLohit'); });
+  await check('locale: navigator.language is a valid tag for Intl (T01)', async () => {
+    const l = await js('let e=null; try { new Intl.NumberFormat(navigator.language); new Intl.NumberFormat(navigator.languages) } catch(x) { e=String(x) } return { lang: navigator.language, langs: navigator.languages, e }');
+    assert.equal(l.e, null); return { navigatorLanguage: l.lang, LC_ALL: process.env.LC_ALL ?? '', LANG: process.env.LANG ?? '' };
   });
-  await check('motor: live parameter change is acknowledged with sim time', async () => {
-    await js(`const s=[...document.querySelectorAll('input[type=range]')].find(x=>x.getAttribute('aria-label')==='PWM duty');
-      const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(s,'255'); s.dispatchEvent(new Event('input',{bubbles:true}));`);
-    await sleep(800);
-    const ack = await js('return document.querySelector(".ack")?.textContent'); assert.match(ack ?? '', /duty = 255 from t = \d+\.\d+ s/); return ack;
+  await check('host capabilities reported', () => until('host connected', 'return document.querySelector(".statusbar")?.textContent', (t) => /Desktop host connected/.test(t ?? '')));
+  await check('motor: live run produces numerical-model samples; pump never runs backwards (T12)', async () => {
+    assert.ok(await click('Run', SECTION('DC motor')));
+    await until('motor running', `return ${SECTION('DC motor')}.querySelector('.note:last-of-type')?.textContent ?? ${SECTION('DC motor')}.textContent`, (t) => /State: running/.test(t ?? ''), 10_000);
+    const r = await until('≥ 1500 speed samples', READOUT, (r) => Number(row(r, 'Speed')?.[C.n]) >= 1500, 30_000, 'Motor speed');
+    const s = row(r, 'Speed'); assert.ok(Number(s[C.min]) >= 0, `pump ran backwards: min ${s[C.min]}`); assert.ok(Number(s[C.max]) > 300, `max ${s[C.max]}`);
+    assert.equal(s[C.missing], '0');
+    const hdr = await js(`return [...document.querySelectorAll(".graph")].find(g=>g.querySelector("h4")?.textContent.startsWith("Motor speed")).querySelector("header").textContent`);
+    assert.match(hdr, /Numerical model · estimated/);
+    return { min: s[C.min], max: s[C.max], n: s[C.n] };
   });
-  await check('motor: pause freezes the simulation clock', async () => {
-    assert.ok(await click('Pause', '[...document.querySelectorAll(".section")].find(s=>s.textContent.includes("DC motor"))')); await sleep(600);
-    const a = (await readout('Motor current'))[0][9]; await sleep(1500); const b = (await readout('Motor current'))[0][9];
-    await click('Resume', '[...document.querySelectorAll(".section")].find(s=>s.textContent.includes("DC motor"))');
-    return { visibleSamplesBefore: a, after: b };
+  await check('motor: every motor graph shows data (historical failure, T04)', async () => {
+    const out = {};
+    for (const t of ['Motor current', 'Terminal voltage', 'Torque and load']) {
+      const r = await until(`${t} data`, READOUT, (r) => r?.length > 0 && r.every((x) => Number(x[C.n]) > 0), 10_000, t);
+      out[t] = r.map((x) => [x[C.label], x[C.n]]);
+    }
+    return out;
   });
-  await shot('e2e-motor');
-  await check('motor: stop', async () => assert.ok(await click('Stop', '[...document.querySelectorAll(".section")].find(s=>s.textContent.includes("DC motor"))')));
+  await check('motor: live parameter change is acknowledged with simulation time', async () => {
+    assert.ok(await setValue('input[aria-label="PWM duty"]', 255));
+    return until('ACK', 'return document.querySelector(".ack")?.textContent', (t) => /duty = 255 from t = \d+\.\d+ s/.test(t ?? ''), 5000);
+  });
+  await check('motor: pause freezes the simulation clock; resume continues', async () => {
+    assert.ok(await click('Pause', SECTION('DC motor')));
+    await until('paused state', `return ${SECTION('DC motor')}.textContent`, (t) => /State: paused/.test(t), 5000);
+    // the batch in flight when pause was acknowledged may still land: wait until the count is stable for 500 ms
+    let a = null; await until('sample count to settle', `${READOUT.replace('return g ?', 'const r = g ?')}; return r`, (r) => { const n = row(r, 'Current')?.[C.n]; const ok = n === a; a = n; return ok; }, 5000, 'Motor current');
+    await sleep(1500);
+    const b = row(await readout('Motor current'), 'Current')[C.n];
+    assert.equal(b, a, 'samples were added while paused');
+    assert.ok(await click('Resume', SECTION('DC motor')));
+    await until('samples after resume', READOUT, (r) => Number(row(r, 'Current')?.[C.n]) > Number(a), 5000, 'Motor current');
+    return { whilePaused: [a, b] };
+  });
+  await shot('motor');
+  await check('motor: stop', async () => { assert.ok(await click('Stop', SECTION('DC motor'))); await until('stopped', `return ${SECTION('DC motor')}.textContent`, (t) => /State: completed/.test(t), 5000); });
 
-  await check('ngspice RC: real transient, final value ≈ V(1-e^-5)', async () => {
-    assert.ok(await click('Simulate')); await sleep(3000);
-    const r = await readout('RC charging'); assert.ok(r, 'no RC graph'); const max = Number(r[0][6]);
-    assert.ok(Math.abs(max - 5 * (1 - Math.exp(-5))) < 1e-3, `max ${max}`);
-    return { min: r[0][5], max: r[0][6], n: r[0][9] };
+  const RC_CARD = `[...document.querySelectorAll('.card')].find(c=>c.textContent.includes('analytic curve is a reference'))`;
+  const setRc = (r, c) => js(`const [ri,ci]=${RC_CARD}.querySelectorAll('input[type=number]'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+    set.call(ri,arguments[0]); ri.dispatchEvent(new Event('input',{bubbles:true})); set.call(ci,arguments[1]); ci.dispatchEvent(new Event('input',{bubbles:true})); return [ri.value, ci.value];`, r, c);
+  await check('ngspice RC: real transient, max = 5(1 − e⁻⁵) within 1 mV, 5008 points', async () => {
+    assert.ok(await click('Simulate', RC_CARD));
+    const r = await until('RC data', READOUT, (r) => Number(r?.[0]?.[C.n]) > 0, 20_000, 'RC charging');
+    const max = Number(r[0][C.max]); assert.ok(Math.abs(max - 5 * (1 - Math.exp(-5))) < 1e-3, `max ${max}`); assert.equal(r[0][C.n], '5008');
+    return { min: r[0][C.min], max, n: r[0][C.n] };
   });
-  await check('GHDL traffic: testbench passes and waveform channels appear', async () => {
-    assert.ok(await click('Exp 10 traffic FSM')); await sleep(4000);
-    const r = await readout('Exp 10'); assert.ok(r && r.some((row) => row[0] === 'lights') && r.some((row) => row[0] === 'clk'), JSON.stringify(r));
-    const h = await js('return [...document.querySelectorAll(".graph")].find(g=>g.textContent.includes("Exp 10")).querySelector("header").textContent'); assert.match(h, /HDL simulation/);
-    return r.map((row) => row[0]);
+  await check('ngspice RC: τ = 1 ps is refused with a 1 ns resolution diagnostic; inputs left unchanged (T07)', async () => {
+    await setRc('1', '1e-12');
+    await until('Simulate enabled', `return !!${RC_CARD}.querySelector('button.primary:not([disabled])')`);
+    assert.ok(await click('Simulate', RC_CARD));
+    const msg = await until('refusal', `return ${RC_CARD}.querySelector('[role=alert]')?.textContent`, (t) => /1 ns/.test(t ?? ''), 20_000);
+    assert.deepEqual(await js(`return [...${RC_CARD}.querySelectorAll('input[type=number]')].slice(0,2).map(i=>i.value)`), ['1', '1e-12']);
+    await setRc('1000', '0.000001');
+    return msg.slice(0, 160);
   });
-  await shot('e2e-graphs');
+  await check('GHDL traffic: testbench passes; lights code range 1..4; clk 0..1; HDL provenance', async () => {
+    assert.ok(await click('Exp 10 traffic FSM'));
+    await until('VHDL channels', READOUT, (r) => r?.some((x) => x[C.label].startsWith('lights') && Number(x[C.n]) > 0) && Number(row(r, 'clk')?.[C.n]) > 0, 30_000, 'Exp 10');
+    // readiness: the plot fits the completed run over a few frames; wait until the readout is unchanged for 3 polls
+    let prev = '', same = 0;
+    const r = await until('stable VHDL readout', READOUT, (r) => { const k = JSON.stringify(r); same = k === prev ? same + 1 : 0; prev = k; return same >= 3; }, 10_000, 'Exp 10');
+    const lights = r.find((x) => x[C.label].startsWith('lights')); assert.equal(Number(lights[C.min]), 1, JSON.stringify(r)); assert.equal(Number(lights[C.max]), 4, JSON.stringify(r));
+    const clk = row(r, 'clk'); assert.equal(Number(clk[C.min]), 0); assert.equal(Number(clk[C.max]), 1);
+    const h = await js('return [...document.querySelectorAll(".graph")].find(g=>g.querySelector("h4")?.textContent.startsWith("Exp 10")).querySelector("header").textContent'); assert.match(h, /HDL simulation/);
+    return r.map((x) => [x[C.label], x[C.min], x[C.max], x[C.n], x[C.missing]]);
+  });
+  await shot('graphs');
 
-  await check('CSV export writes raw samples with provenance header', async () => {
-    await js(`const g=[...document.querySelectorAll('.graph')].find(x=>x.querySelector('h4')?.textContent.startsWith('RC charging')); [...g.querySelectorAll('button')].find(b=>b.textContent==='CSV').click();`);
-    await sleep(1000);
-    const msg = await js(`return [...document.querySelectorAll('.graph')].find(x=>x.querySelector('h4')?.textContent.startsWith('RC charging')).querySelector('[role=status]')?.textContent`);
-    const path = (msg ?? '').replace(/^Saved raw samples to /, ''); assert.ok(existsSync(path), msg);
-    const csv = readFileSync(path, 'utf8'); assert.match(csv, /Created by AarushLohit/); assert.match(csv, /source=behavioral quality=estimated/);
-    return { path, lines: csv.split('\n').length };
+  const STATUS = `return [...document.querySelectorAll('.graph')].find(x=>x.querySelector('h4')?.textContent.startsWith(arguments[0]))?.querySelector('[role=status]')?.textContent ?? null`;
+  const exportCsv = async (title) => {
+    const prev = await js(STATUS, title);
+    await js(`const g=[...document.querySelectorAll('.graph')].find(x=>x.querySelector('h4')?.textContent.startsWith(arguments[0])); [...g.querySelectorAll('button')].find(b=>b.textContent==='CSV').click();`, title);
+    const msg = await until('a new export message', STATUS, (t) => t != null && t !== prev, 10_000, title);
+    assert.match(msg, /^Saved raw samples to /);
+    const p = msg.replace(/^Saved raw samples to /, ''); assert.ok(existsSync(p), msg);
+    assert.ok(realpathSync(p).startsWith(realpathSync(DL) + '/'), `export escaped the isolated Downloads dir: ${p}`);
+    return p;
+  };
+  await check('CSV export: per-row quality/raw columns, isolated Downloads, second export does not overwrite (T05/T06/T10)', async () => {
+    const a = await exportCsv('Exp 10'); const b = await exportCsv('Exp 10');
+    assert.notEqual(a, b, 'second export reused the first path');
+    const csv = readFileSync(a, 'utf8'); assert.match(csv, /Created by AarushLohit/); assert.match(csv, /^channel,time_ns,time_s,value,unit,quality,raw$/m);
+    assert.match(csv, /lights[^,\n]*,\d+,/);
+    const body = (t) => t.split('\n').filter((l) => !l.startsWith('# exported:')).join('\n');
+    assert.equal(body(readFileSync(b, 'utf8')), body(csv), 'identical data must export identically (apart from the export timestamp)');
+    return { a, b, lines: csv.split('\n').length };
   });
 
-  await check('projects: save then reopen a circuit', async () => {
-    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Projects').click()`); await sleep(400);
-    await js(`const i=document.querySelector('input[aria-label="Project name"]'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(i,'e2e-test-project'); i.dispatchEvent(new Event('input',{bubbles:true}));`);
-    assert.ok(await click('Save current circuit')); await sleep(600);
-    assert.ok(await js(`return [...document.querySelectorAll('td')].some(t=>t.textContent==='e2e-test-project')`));
-    await js(`const row=[...document.querySelectorAll('tr')].find(r=>r.textContent.includes('e2e-test-project')); row.querySelector('button').click();`); await sleep(400);
-    const msg = await js('return document.querySelector("[role=status]").textContent'); assert.match(msg, /Opened/); return msg;
+  await check('projects: save then reopen a circuit inside the isolated data dir (T10)', async () => {
+    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Projects').click()`);
+    await until('project name field', `return !!document.querySelector('input[aria-label="Project name"]')`);
+    assert.ok(await setValue('input[aria-label="Project name"]', 'e2e-test-project'));
+    await until('save enabled', `return [...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Save current circuit'&&!b.disabled)`);
+    assert.ok(await click('Save current circuit'));
+    await until('project listed', `return [...document.querySelectorAll('td')].some(t=>t.textContent==='e2e-test-project')`);
+    assert.ok(existsSync(join(PROJECTS, 'e2e-test-project', 'current')), `generation pointer missing under ${PROJECTS}`);
+    await js(`const row=[...document.querySelectorAll('tr')].find(r=>r.textContent.includes('e2e-test-project')); row.querySelector('button').click();`);
+    return until('opened', 'return [...document.querySelectorAll("[role=status]")].map(x=>x.textContent).find(t=>/Opened/.test(t))');
   });
-  await check('circuit tab renders canvas and JSON', async () => {
-    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Circuit').click()`); await sleep(400);
-    return js('return { parts: document.querySelectorAll(".canvas svg g[aria-label]").length, json: document.querySelector("textarea").value.length }');
+  await check('circuit tab renders ≥ 3 parts and parseable Wokwi-style JSON', async () => {
+    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Circuit').click()`);
+    const c = await until('circuit', 'return { parts: document.querySelectorAll(".canvas svg g[aria-label]").length, json: document.querySelector("textarea")?.value ?? "" }', (c) => c.parts >= 3 && c.json.length > 0);
+    const d = JSON.parse(c.json); assert.ok(Array.isArray(d.parts) && d.parts.length >= 3, 'JSON parts');
+    return { parts: c.parts, jsonParts: d.parts.length, connections: d.connections?.length };
   });
   await check('theme toggles both ways', async () => {
     await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Graph Studio').click()`);
     const before = await js('return document.documentElement.dataset.theme');
-    assert.ok(await js(`const b=[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Theme:')); if(!b) return false; b.click(); return true;`)); await sleep(500);
-    const after = await js('return document.documentElement.dataset.theme'); assert.notEqual(after, before); await shot(`e2e-${after}`);
-    await js(`[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Theme:')).click()`); await sleep(300);
-    assert.equal(await js('return document.documentElement.dataset.theme'), before); return { before, after }; });
-} finally {
+    assert.ok(await js(`const b=[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Theme:')); if(!b) return false; b.click(); return true;`));
+    const after = await until('theme change', 'return document.documentElement.dataset.theme', (t) => t !== before);
+    await shot(`theme-${after}`);
+    await js(`[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Theme:')).click()`);
+    await until('theme restored', 'return document.documentElement.dataset.theme', (t) => t === before); return { before, after };
+  });
+  await check('IPC: commands outside the capability are denied at runtime (T09)', async () => {
+    const r = await jsAsync(`const done=arguments[arguments.length-1]; const inv=window.__TAURI_INTERNALS__.invoke; const out={};
+      const tryIt=async(k,cmd,a)=>{ try { await inv(cmd,a); out[k]='allowed'; } catch(e) { out[k]='denied: '+String(e).slice(0,160); } };
+      (async()=>{ await tryIt('eventListen','plugin:event|listen',{event:'x',target:{kind:'Any'},handler:0});
+        await tryIt('windowClose','plugin:window|close',{label:'main'});
+        await tryIt('about','about',{}); done(out); })();`);
+    assert.match(r.eventListen, /^denied/); assert.match(r.windowClose, /^denied/); assert.equal(r.about, 'allowed'); return r;
+  });
+
+  await check('no graph panel reported a construction or display error (T02)', async () => {
+    assert.deepEqual(await js('return [...document.querySelectorAll("[data-graph-error], .graph [role=alert]")].map(x=>x.textContent)'), []);
+  });
+  await check('no uncaught JavaScript errors during the whole session (T02)', async () => {
+    assert.deepEqual(await js('return window.__lesE2eErrors'), []);
+  });
+} catch { /* already recorded by check() */ } finally {
   if (sid) await wd('DELETE', `/session/${sid}`).catch(() => {});
   driver.kill();
   const failed = results.filter((r) => !r.ok).length;
-  console.log(`\n${results.length - failed}/${results.length} e2e checks passed (screenshots in ${SHOTS}; project root ${homedir()}/.local/share/studio.lohit.embedded/projects)`);
-  process.exitCode = failed ? 1 : 0;
+  const summary = { ok: failed === 0 && results.length > 0, passed: results.length - failed, total: results.length, ms: Date.now() - t0, out: OUT,
+    locale: { LANG: process.env.LANG ?? '', LC_ALL: process.env.LC_ALL ?? '' }, ports: [PORT, NATIVE], results, driverLog: driverLog.join('').slice(-4000) };
+  writeFileSync(join(OUT, 'result.json'), JSON.stringify(summary, null, 2));
+  console.log(`\n${summary.passed}/${summary.total} e2e checks passed in ${summary.ms} ms (artifacts in ${OUT})`);
+  process.exitCode = summary.ok ? 0 : 1;
 }
