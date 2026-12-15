@@ -1,0 +1,9 @@
+# T13 red evidence: old engines/avr/index.ts (6fcec09) against the new test inputs
+ACCEPTED (defect): record after EOF
+ACCEPTED (defect): unsupported type 06
+ACCEPTED (defect): type 04 with 1 byte
+ACCEPTED (defect): type 02 segment base (should load at 0x1010) mem[0x10]=170 mem[0x1010]=0
+rejected: data crossing 64 KiB: hex data beyond flash
+ACCEPTED (defect): overlapping bytes
+ACCEPTED (defect): type 04 base 0x8000 (sign bit)
+runBlink first samples (old): [["1125",5,"valid"]] — floating-input reset state not reported; desktop worker emitted 0 V valid at t=0

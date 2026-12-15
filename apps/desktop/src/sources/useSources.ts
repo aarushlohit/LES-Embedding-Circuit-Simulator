@@ -19,7 +19,7 @@ export function useAvr() {
   const reset = useCallback(() => {
     w.current?.terminate(); const r = new TelemetryRun(nextId('avr'), 'avr8js 0.21.1 · ATmega328P @ 16 MHz · reference blink (avr-gcc 14.2.0)');
     const worker = new Worker(new URL('./avrWorker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e) => { if (e.data.type === 'batch') { r.ingest(e.data.samples as Sample[], label); setSimNs(e.data.simNs); } };
+    worker.onmessage = (e) => { if (e.data.type === 'batch') { r.ingest(e.data.samples as Sample[], label); setSimNs(e.data.simNs); } else if (e.data.type === 'error') { console.error('AVR load failed:', e.data.message); setState('failed'); } };
     worker.onerror = () => setState('failed');
     worker.postMessage({ type: 'load', hex: blinkHex, runId: r.runId }); w.current = worker; setRun(r); setState('paused'); setSimNs('0'); return worker;
   }, []);
