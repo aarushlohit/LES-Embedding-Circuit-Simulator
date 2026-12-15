@@ -19,6 +19,6 @@ fn main() {
                 seq[c] += 1;
             }
         }
-        s = p.step(s, vt, dt);
+        s = match p.step(s, vt, dt) { Ok(n) => n, Err(e) => { eprintln!("solver error: {e:?}"); std::process::exit(1) } };
     }
 }

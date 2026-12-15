@@ -104,7 +104,7 @@ function rcReference(p: { r: number; c: number; v: number }): Reference {
 }
 
 function MotorCard({ motor }: { motor: ReturnType<typeof useMotor> }) {
-  const [inp, setInp] = useState<MotorInputs>({ supplyV: 12, duty: 191, loadNm: 0.05, speed: 1 });
+  const [inp, setInp] = useState<MotorInputs>({ supplyV: 12, duty: 191, pumpK: 2, speed: 1 });
   const running = motor.state === 'running' || motor.state === 'paused';
   const field = (id: keyof MotorInputs, label: string, min: number, max: number, step: number, unit: string) => (
     <label>{label}<input type="range" min={min} max={max} step={step} value={inp[id]} aria-label={label}
@@ -113,8 +113,8 @@ function MotorCard({ motor }: { motor: ReturnType<typeof useMotor> }) {
   return (
     <div className="section"><h3>DC motor · numerical model</h3>
       <div className="card">
-        <div className="note">Exp 1 pump motor. Manual PWM override (not firmware-controlled — ESP32 firmware mode is unavailable). Averaged-PWM approximation; parameters uncalibrated. RPM is a model output, not a measurement.</div>
-        {field('supplyV', 'Supply', 0, 24, 0.5, 'V')}{field('duty', 'PWM duty', 0, 255, 1, '')}{field('loadNm', 'Load torque', -0.2, 0.3, 0.005, 'N·m')}{field('speed', 'Sim speed', 0.1, 5, 0.1, '×')}
+        <div className="note">Exp 1 pump motor with a centrifugal-pump load (T = k·ω|ω| + dry friction 5 mN·m, stiction 8 mN·m). Manual PWM override (not firmware-controlled — ESP32 firmware mode is unavailable). Averaged-PWM approximation; parameters uncalibrated. RPM is a model output, not a measurement.</div>
+        {field('supplyV', 'Supply', 0, 24, 0.5, 'V')}{field('duty', 'PWM duty', 0, 255, 1, '')}{field('pumpK', 'Pump load k', 0, 10, 0.1, 'µN·m·s²')}{field('speed', 'Sim speed', 0.1, 5, 0.1, '×')}
         <div className="row">
           <button className="pill primary" onClick={() => motor.start(inp)} disabled={motor.state === 'running'}>{running ? 'Restart' : 'Run'}</button>
           <button className="pill" onClick={() => motor.pause(motor.state !== 'paused')} disabled={!running}>{motor.state === 'paused' ? 'Resume' : 'Pause'}</button>

@@ -3,6 +3,11 @@
 //! Parameter changes are acknowledged with the simulation time at which they take effect.
 
 use les_motor::{averaged_pwm_voltage, rpm, torque, LoadLaw, Params, State};
+
+/// Exp 1 pump load (T12): centrifugal pump torque k*w|w| plus dry friction. k is set in micro-units by the UI.
+pub const PUMP_KINETIC_NM: f64 = 0.005;
+pub const PUMP_STICTION_NM: f64 = 0.008;
+pub fn pump_params(k_micro: f64) -> Params { Params { load: LoadLaw::Pump { k: k_micro * 1e-6, kinetic: PUMP_KINETIC_NM, stiction: PUMP_STICTION_NM }, ..PARAMS } }
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -28,7 +33,9 @@ pub struct Sample {
 pub struct MotorInputs {
     pub supply_v: f64,
     pub duty: u8,
-    pub load_nm: f64,
+    /// pump coefficient k in micro N*m*s^2/rad^2 (0..=10)
+    #[serde(rename = "pumpK")]
+    pub pump_k_micro: f64,
     /// simulated seconds per host second (0.05..=20)
     pub speed: f64,
 }
@@ -53,6 +60,7 @@ struct RunHandle {
     paused: Arc<AtomicBool>,
     inputs: Arc<Mutex<MotorInputs>>,
     sim_ns: Arc<AtomicU64>,
+    failed: Arc<Mutex<Option<String>>>,
 }
 
 pub const DT: f64 = 1e-5; // 10 us RK4 step
@@ -66,7 +74,7 @@ pub fn validate_input(id: &str, v: f64) -> Result<f64, String> {
     let (lo, hi) = match id {
         "supplyV" => (0.0, 24.0),
         "duty" => (0.0, 255.0),
-        "loadNm" => (-0.5, 0.5),
+        "pumpK" => (0.0, 10.0),
         "speed" => (0.05, 20.0),
         _ => return Err(format!("unknown parameter {id}")),
     };
@@ -85,8 +93,10 @@ pub struct Sim {
 }
 
 impl Sim {
-    pub fn advance(&mut self, inp: &MotorInputs, steps: u64, out: &mut Vec<Sample>) {
-        let p = Params { load: LoadLaw::Constant(inp.load_nm), ..PARAMS };
+    /// Advance `steps` solver steps. A solver error (instability, non-finite state) stops the run; it is never hidden.
+    pub fn advance(&mut self, inp: &MotorInputs, steps: u64, out: &mut Vec<Sample>) -> Result<(), String> {
+        let p = pump_params(inp.pump_k_micro);
+        let k = inp.pump_k_micro * 1e-6;
         let v = averaged_pwm_voltage(inp.duty, inp.supply_v);
         for _ in 0..steps {
             if self.k % EMIT_EVERY == 0 {
@@ -102,18 +112,20 @@ impl Sim {
                 push("motor.power", v * s.i, "W", "estimated");
                 push("motor.voltage", v, "V", "valid");
                 push("motor.duty", f64::from(inp.duty) / 255.0 * 100.0, "%", "valid");
-                push("motor.load", inp.load_nm, "N*m", "valid");
+                let friction = if s.omega != 0.0 { PUMP_KINETIC_NM * s.omega.signum() } else { 0.0 };
+                push("motor.load", k * s.omega * s.omega.abs() + friction, "N*m", "estimated");
                 self.seq += 1;
             }
-            self.state = p.step(self.state, v, DT);
+            self.state = p.step(self.state, v, DT).map_err(|e| format!("motor solver stopped at t = {} s: {e:?}", self.k as f64 * DT))?;
             self.k += 1;
         }
+        Ok(())
     }
 }
 
 #[tauri::command]
 pub fn motor_start(state: tauri::State<'_, MotorState>, inputs: MotorInputs, on_batch: Channel<Vec<Sample>>) -> Result<String, String> {
-    for (id, v) in [("supplyV", inputs.supply_v), ("duty", f64::from(inputs.duty)), ("loadNm", inputs.load_nm), ("speed", inputs.speed)] {
+    for (id, v) in [("supplyV", inputs.supply_v), ("duty", f64::from(inputs.duty)), ("pumpK", inputs.pump_k_micro), ("speed", inputs.speed)] {
         validate_input(id, v)?;
     }
     let mut g = state.inner.lock().map_err(|_| "state poisoned")?;
@@ -126,7 +138,8 @@ pub fn motor_start(state: tauri::State<'_, MotorState>, inputs: MotorInputs, on_
     let paused = Arc::new(AtomicBool::new(false));
     let shared = Arc::new(Mutex::new(inputs));
     let sim_ns = Arc::new(AtomicU64::new(0));
-    *g = Some(RunHandle { stop: stop.clone(), paused: paused.clone(), inputs: shared.clone(), sim_ns: sim_ns.clone() });
+    let failed = Arc::new(Mutex::new(None));
+    *g = Some(RunHandle { stop: stop.clone(), paused: paused.clone(), inputs: shared.clone(), sim_ns: sim_ns.clone(), failed: failed.clone() });
     let rid = run_id.clone();
     std::thread::spawn(move || {
         let mut sim = Sim { state: State { i: 0.0, omega: 0.0 }, k: 0, seq: 0, run_id: rid };
@@ -148,7 +161,12 @@ pub fn motor_start(state: tauri::State<'_, MotorState>, inputs: MotorInputs, on_
             let target_k = (sim_s_done / DT) as u64;
             let mut batch = Vec::new();
             if target_k > sim.k {
-                sim.advance(&inp, target_k - sim.k, &mut batch);
+                if let Err(e) = sim.advance(&inp, target_k - sim.k, &mut batch) {
+                    eprintln!("{e}");
+                    *failed.lock().unwrap() = Some(e);
+                    let _ = on_batch.send(batch);
+                    break;
+                }
             }
             sim_ns.store(sim.k * 10_000, Ordering::SeqCst);
             if !batch.is_empty() && on_batch.send(batch).is_err() {
@@ -166,6 +184,9 @@ pub fn motor_set(state: tauri::State<'_, MotorState>, id: String, value: f64) ->
     let Some(h) = g.as_ref() else {
         return ParameterAck { id, requested: value, applied: None, effective_time_ns: None, rejected: Some("no active run".into()) };
     };
+    if let Some(e) = h.failed.lock().unwrap().clone() {
+        return ParameterAck { id, requested: value, applied: None, effective_time_ns: None, rejected: Some(e) };
+    }
     match validate_input(&id, value) {
         Err(e) => ParameterAck { id, requested: value, applied: None, effective_time_ns: None, rejected: Some(e) },
         Ok(v) => {
@@ -173,7 +194,7 @@ pub fn motor_set(state: tauri::State<'_, MotorState>, id: String, value: f64) ->
             match id.as_str() {
                 "supplyV" => inp.supply_v = v,
                 "duty" => inp.duty = v as u8,
-                "loadNm" => inp.load_nm = v,
+                "pumpK" => inp.pump_k_micro = v,
                 _ => inp.speed = v,
             }
             // applied from the next integration step after the current simulated time
@@ -204,13 +225,13 @@ mod tests {
     use super::*;
     #[test]
     fn sim_emits_seven_channels_every_ms_and_matches_engine_steady_state() {
-        let inp = MotorInputs { supply_v: 12.0, duty: 255, load_nm: 0.05, speed: 1.0 };
+        let inp = MotorInputs { supply_v: 12.0, duty: 255, pump_k_micro: 2.0, speed: 1.0 };
         let mut sim = Sim { state: State { i: 0.0, omega: 0.0 }, k: 0, seq: 0, run_id: "t".into() };
         let mut out = Vec::new();
-        sim.advance(&inp, 1_500_000, &mut out); // 15 s simulated
+        sim.advance(&inp, 1_500_000, &mut out).unwrap(); // 15 s simulated
         assert_eq!(out.len(), 7 * 15_000);
-        let p = Params { load: LoadLaw::Constant(0.05), ..PARAMS };
-        let (_, w) = p.steady_state_constant(12.0, 0.05);
+        let (_, w) = les_motor::pump_steady_state(&pump_params(2.0), 12.0).unwrap();
+        assert!(out.iter().filter(|s| s.channel_id == "motor.rpm").all(|s| s.value >= 0.0), "pump must never run backwards");
         let last_rpm = out.iter().rev().find(|s| s.channel_id == "motor.rpm").unwrap().value;
         assert!((last_rpm - rpm(w)).abs() / rpm(w) < 1e-6);
         assert!(out.iter().all(|s| s.value.is_finite() && s.source == "behavioral"));

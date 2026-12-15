@@ -25,21 +25,21 @@ fn analytic(p: &Params, v: f64, t_load: f64, t: f64) -> (f64, f64) {
 #[test]
 fn steady_state_matches_formula_and_no_load_back_emf() {
     let m = p(LoadLaw::Constant(0.0));
-    let s = integrate(&m, State { i: 0.0, omega: 0.0 }, 12.0, 1e-4, 15.0);
-    let (iss, wss) = m.steady_state_constant(12.0, 0.0);
+    let s = integrate(&m, State { i: 0.0, omega: 0.0 }, 12.0, 1e-4, 15.0).unwrap();
+    let (iss, wss) = m.steady_state_constant(12.0, 0.0).unwrap();
     assert!((s.omega - wss).abs() / wss < 1e-6, "omega {} vs {}", s.omega, wss);
     assert!((s.i - iss).abs() < 1e-6);
     // ideal no-load limit (b -> 0): omega -> V/Ke
     let mut ideal = p(LoadLaw::Constant(0.0)); ideal.b = 1e-9;
-    let (_, w0) = ideal.steady_state_constant(12.0, 0.0);
+    let (_, w0) = ideal.steady_state_constant(12.0, 0.0).unwrap();
     assert!((w0 - 12.0 / 0.05).abs() / (12.0 / 0.05) < 1e-5);
 }
 
 #[test]
 fn loaded_steady_state() {
     let m = p(LoadLaw::Constant(0.1));
-    let s = integrate(&m, State { i: 0.0, omega: 0.0 }, 12.0, 1e-4, 15.0);
-    let (iss, wss) = m.steady_state_constant(12.0, 0.1);
+    let s = integrate(&m, State { i: 0.0, omega: 0.0 }, 12.0, 1e-4, 15.0).unwrap();
+    let (iss, wss) = m.steady_state_constant(12.0, 0.1).unwrap();
     assert!((s.omega - wss).abs() / wss < 1e-6);
     assert!((s.i - iss).abs() / iss < 1e-6);
     // energy balance: Kt*i = b*w + T_load
@@ -50,7 +50,7 @@ fn loaded_steady_state() {
 fn transient_matches_closed_form() {
     let m = p(LoadLaw::Constant(0.05));
     for t in [0.002, 0.01, 0.05, 0.2] {
-        let s = integrate(&m, State { i: 0.0, omega: 0.0 }, 12.0, 1e-6, t);
+        let s = integrate(&m, State { i: 0.0, omega: 0.0 }, 12.0, 1e-6, t).unwrap();
         let (ia, wa) = analytic(&m, 12.0, 0.05, t);
         assert!((s.omega - wa).abs() <= 1e-6 * (1.0 + wa.abs()), "t={t} w {} vs {}", s.omega, wa);
         assert!((s.i - ia).abs() <= 1e-6 * (1.0 + ia.abs()), "t={t} i {} vs {}", s.i, ia);
@@ -61,7 +61,7 @@ fn transient_matches_closed_form() {
 fn step_halving_shows_fourth_order_convergence() {
     let m = p(LoadLaw::Constant(0.05));
     let t = 0.01; let (_, wa) = analytic(&m, 12.0, 0.05, t);
-    let err = |dt: f64| (integrate(&m, State { i: 0.0, omega: 0.0 }, 12.0, dt, t).omega - wa).abs();
+    let err = |dt: f64| (integrate(&m, State { i: 0.0, omega: 0.0 }, 12.0, dt, t).unwrap().omega - wa).abs();
     let (e1, e2, e3) = (err(2e-4), err(1e-4), err(5e-5));
     let (r1, r2) = (e1 / e2, e2 / e3);
     assert!(r1 > 12.0 && r1 < 20.0, "ratio {r1}");
@@ -81,11 +81,11 @@ fn invalid_parameters_are_rejected() {
 #[test]
 fn coulomb_load_stalls_without_reversing_and_runs_when_torque_sufficient() {
     let m = p(LoadLaw::Coulomb(0.5)); // stall current = Tc/Kt = 10 A; V/R at 12 V = 6 A -> stalls
-    let s = integrate(&m, State { i: 0.0, omega: 0.0 }, 12.0, 1e-5, 1.0);
+    let s = integrate(&m, State { i: 0.0, omega: 0.0 }, 12.0, 1e-5, 1.0).unwrap();
     assert_eq!(s.omega, 0.0, "must stall");
     assert!(s.omega >= 0.0);
     let m2 = p(LoadLaw::Coulomb(0.05));
-    let s2 = integrate(&m2, State { i: 0.0, omega: 0.0 }, 12.0, 1e-5, 1.0);
+    let s2 = integrate(&m2, State { i: 0.0, omega: 0.0 }, 12.0, 1e-5, 1.0).unwrap();
     assert!(s2.omega > 100.0, "should spin, got {}", s2.omega);
 }
 
@@ -93,7 +93,7 @@ fn coulomb_load_stalls_without_reversing_and_runs_when_torque_sufficient() {
 fn duty_does_not_map_linearly_to_rpm_under_load() {
     // 75% duty must NOT give 75% of full-duty speed once a load is present.
     let m = p(LoadLaw::Constant(0.2));
-    let w = |duty| { let v = averaged_pwm_voltage(duty, 12.0); integrate(&m, State { i: 0.0, omega: 0.0 }, v, 1e-4, 15.0).omega };
+    let w = |duty| { let v = averaged_pwm_voltage(duty, 12.0); integrate(&m, State { i: 0.0, omega: 0.0 }, v, 1e-4, 15.0).unwrap().omega };
     let ratio = w(191) / w(255);
     assert!((ratio - 191.0 / 255.0).abs() > 0.02, "ratio {ratio} looks falsely proportional");
     assert!((rpm(2.0 * std::f64::consts::PI) - 60.0).abs() < 1e-12);

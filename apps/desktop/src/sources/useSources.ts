@@ -34,7 +34,7 @@ export function useAvr() {
   };
 }
 
-export type MotorInputs = { supplyV: number; duty: number; loadNm: number; speed: number };
+export type MotorInputs = { supplyV: number; duty: number; /** pump k in µN·m·s²/rad² */ pumpK: number; speed: number };
 export type Ack = { id: string; requested: number; applied: number | null; effectiveTimeNs: string | null; rejected: string | null };
 export function useMotor() {
   const [run, setRun] = useState<TelemetryRun | null>(null); const [state, setState] = useState<RunState>('idle'); const [acks, setAcks] = useState<Ack[]>([]); const [err, setErr] = useState('');
