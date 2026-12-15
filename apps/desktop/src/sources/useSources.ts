@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { TelemetryRun } from '../telemetry.ts';
 import { call, Channel } from '../host.ts';
 import type { Sample } from '../../../../packages/protocol/index.ts';
+import { spiceTableToSamples } from './spiceTable.ts';
 import { parseVcd, vcdToTelemetry } from '../../../../engines/vhdl/vcd.ts';
 import blinkHex from '../../../../firmware/reference/avr-blink/build/blink.hex?raw';
 
@@ -63,10 +64,8 @@ export function useSpiceRc() {
       setErr(''); setState('running');
       try {
         const out = await call<{ table: string; tauS: number; engine: string }>('spice_rc', { r, c, v });
-        const lines = out.table.trim().split('\n'); const cols = lines[0].trim().split(/\s+/);
-        const tr = new TelemetryRun(nextId('rc'), `${out.engine} · transient, max step τ/1000`); const ss: Sample[] = [];
-        lines.slice(1).forEach((l, i) => { const row = l.trim().split(/\s+/).map(Number);
-          cols.slice(1).forEach((col, k) => ss.push({ runId: tr.runId, channelId: `spice.${col.replace(/[()]/g, '_').replace(/_$/, '')}`, seq: i, timeNs: String(Math.round(row[0] * 1e9)), clock: 'simulation', value: row[k + 1], unit: col.startsWith('v') ? 'V' : 'A', quality: 'estimated', source: 'behavioral' })); });
+        const tr = new TelemetryRun(nextId('rc'), `${out.engine} · transient, max step τ/1000`);
+        const { samples: ss } = spiceTableToSamples(out.table, tr.runId); // refuses unrepresentable times (T07)
         tr.ingest(ss, (id) => (id.includes('v_c') ? 'V(capacitor)' : id.includes('i_Vs') ? 'I(source)' : id));
         setP({ r, c, v }); setRun(tr); setState('completed');
       } catch (e) { setErr(String(e)); setState('failed'); }

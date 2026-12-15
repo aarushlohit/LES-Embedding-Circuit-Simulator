@@ -4,6 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { secondsToContractNs } from './timebase.ts';
+export { TimeResolutionError } from './timebase.ts';
 import type { Sample } from '../../packages/protocol/index.ts';
 
 export type Element =
@@ -70,9 +72,9 @@ export function runSpice(n: Netlist, timeoutMs = 20_000): SpiceResult {
 export function toSamples(r: SpiceResult, runId: string): Sample[] {
   if (r.columns[0] !== 'time') throw new Error('not a transient result');
   const out: Sample[] = [];
+  const { ns } = secondsToContractNs(r.rows.map((row) => row[0])); // throws TimeResolutionError instead of collapsing (T07)
   r.columns.slice(1).forEach((col, k) => r.rows.forEach((row, i) => {
-    const tNs = Math.round(row[0] * 1e9);
-    out.push({ runId, channelId: `spice.${col.replace(/[^A-Za-z0-9_.:-]/g, '_')}`.slice(0, 64), seq: i, timeNs: String(tNs), clock: 'simulation',
+    out.push({ runId, channelId: `spice.${col.replace(/[^A-Za-z0-9_.:-]/g, '_')}`.slice(0, 64), seq: i, timeNs: ns[i], clock: 'simulation',
       value: row[k + 1], unit: col.startsWith('v') ? 'V' : 'A', quality: 'estimated', source: 'behavioral' });
   }));
   return out;
