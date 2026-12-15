@@ -1,0 +1,12 @@
+# T10 red run against e116fa9 (unfixed projects.rs; tests appended only)
+test projects::tests::names_reject_traversal_and_separators ... ok
+test projects::tests::save_load_roundtrip_and_refusals ... ok
+test projects::tests::a_failed_save_never_leaves_a_mixed_project ... FAILED
+test projects::tests::symlinked_project_directory_is_refused ... FAILED
+test projects::tests::planted_symlink_at_a_temp_path_cannot_redirect_writes ... FAILED
+test projects::tests::concurrent_saves_produce_one_complete_generation ... FAILED
+thread 'projects::tests::a_failed_save_never_leaves_a_mixed_project' (250257) panicked at src/projects.rs:172:9:
+thread 'projects::tests::symlinked_project_directory_is_refused' (250262) panicked at src/projects.rs:145:9:
+thread 'projects::tests::planted_symlink_at_a_temp_path_cannot_redirect_writes' (250260) panicked at src/projects.rs:161:9:
+thread 'projects::tests::concurrent_saves_produce_one_complete_generation' (250258) panicked at src/projects.rs:182:9:
+test result: FAILED. 2 passed; 4 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s

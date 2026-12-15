@@ -1,80 +1,284 @@
-//! Local project workspace: <app-data>/projects/<name>/{project.json, diagram.json, tuning.json}.
-//! Names are validated, file names are fixed, writes are atomic (temp + fsync + rename).
-//! Never deletes anything. Folder-based layout only; .lesproj ZIP import/export not yet implemented.
+//! Local project workspace (T10). Created by AarushLohit.
+//! Layout: <app-data>/projects/<name>/{.lock, current, g-NNNNNNNN/{project.json, diagram.json, tuning.json}}.
+//! - Confinement: every path step is opened relative to a directory handle with O_NOFOLLOW (openat); symlinks anywhere
+//!   below the projects root are refused, so nothing can redirect reads or writes outside it.
+//! - Transactions: a save writes a complete new generation directory (exclusive, randomly named temp, fsync'd), then
+//!   atomically replaces the `current` pointer file (temp + fsync + rename + directory fsync). An interrupted save leaves
+//!   the previous generation current. The newest two generations are kept.
+//! - Concurrency: an advisory flock on `.lock` serialises saves (exclusive) and loads (shared), across processes too.
+//! - Legacy flat projects (files directly in the folder) are still readable; the next save migrates them.
+//! - Exports never overwrite: a hard link from a private temp file claims the first free name.
+//! Unix only; other platforms return an explicit "not supported" error until implemented and tested there.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use tauri::Manager;
 
 pub const FILES: [&str; 3] = ["project.json", "diagram.json", "tuning.json"];
 pub const MAX_FILE: usize = 1_000_000;
+const KEEP_GENERATIONS: usize = 2;
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
 pub fn valid_name(n: &str) -> bool {
     !n.is_empty() && n.len() <= 64 && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == ' ')
         && !n.starts_with(' ') && !n.ends_with(' ')
 }
 
-pub fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
-    let tmp = path.with_extension("tmp-les");
-    {
-        let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(data)?;
-        f.sync_all()?;
+#[cfg(unix)]
+mod fsx {
+    //! Minimal openat-style helpers over libc. Every open uses O_NOFOLLOW | O_CLOEXEC.
+    use std::ffi::CString;
+    use std::fs::File;
+    use std::io::{Read, Write};
+    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
+    use std::path::Path;
+
+    fn c(name: &str) -> Result<CString, String> {
+        if name.is_empty() || name.contains('/') || name == "." || name == ".." { return Err(format!("invalid path component {name:?}")); }
+        CString::new(name).map_err(|_| "NUL in name".to_string())
     }
-    std::fs::rename(&tmp, path)
+    fn err(what: &str) -> String { format!("{what}: {}", std::io::Error::last_os_error()) }
+    fn fd(r: libc::c_int, what: &str) -> Result<OwnedFd, String> {
+        if r < 0 { Err(err(what)) } else { Ok(unsafe { OwnedFd::from_raw_fd(r) }) }
+    }
+    pub struct Dir(pub OwnedFd);
+    impl Dir {
+        /// Open (creating if needed) an absolute base directory. The base itself is trusted (OS-provided app-data or
+        /// Downloads location); it must be a directory owned by the current user.
+        pub fn open_base(p: &Path, create: bool) -> Result<Dir, String> {
+            if create { std::fs::create_dir_all(p).map_err(|e| format!("{}: {e}", p.display()))?; }
+            let cp = CString::new(p.as_os_str().as_encoded_bytes()).map_err(|_| "NUL in path")?;
+            let d = Dir(fd(unsafe { libc::open(cp.as_ptr(), libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC) }, &p.display().to_string())?);
+            let st = d.stat()?;
+            if st.st_uid != unsafe { libc::geteuid() } { return Err(format!("{} is not owned by the current user", p.display())); }
+            Ok(d)
+        }
+        pub fn stat(&self) -> Result<libc::stat, String> {
+            let mut st: libc::stat = unsafe { std::mem::zeroed() };
+            if unsafe { libc::fstat(self.0.as_raw_fd(), &mut st) } != 0 { return Err(err("fstat")); }
+            Ok(st)
+        }
+        pub fn raw(&self) -> RawFd { self.0.as_raw_fd() }
+        /// Open a sub-directory; refuses symlinks and non-directories.
+        pub fn dir(&self, name: &str) -> Result<Dir, String> {
+            let n = c(name)?;
+            Ok(Dir(fd(unsafe { libc::openat(self.raw(), n.as_ptr(), libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC) }, name)?))
+        }
+        pub fn mkdir(&self, name: &str) -> Result<bool, String> {
+            let n = c(name)?;
+            if unsafe { libc::mkdirat(self.raw(), n.as_ptr(), 0o700) } == 0 { return Ok(true); }
+            let e = std::io::Error::last_os_error();
+            if e.raw_os_error() == Some(libc::EEXIST) { Ok(false) } else { Err(format!("mkdir {name}: {e}")) }
+        }
+        pub fn dir_create(&self, name: &str) -> Result<Dir, String> { self.mkdir(name)?; self.dir(name) }
+        pub fn exists(&self, name: &str) -> bool {
+            let Ok(n) = c(name) else { return false };
+            let mut st: libc::stat = unsafe { std::mem::zeroed() };
+            unsafe { libc::fstatat(self.raw(), n.as_ptr(), &mut st, libc::AT_SYMLINK_NOFOLLOW) == 0 }
+        }
+        /// Read a regular file (no symlinks) of at most `limit` bytes; size checked on the open handle.
+        pub fn read(&self, name: &str, limit: usize) -> Result<Option<String>, String> {
+            let n = c(name)?;
+            let r = unsafe { libc::openat(self.raw(), n.as_ptr(), libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK) };
+            if r < 0 {
+                let e = std::io::Error::last_os_error();
+                return if e.raw_os_error() == Some(libc::ENOENT) { Ok(None) } else { Err(format!("{name}: {e}")) };
+            }
+            let f = File::from(unsafe { OwnedFd::from_raw_fd(r) });
+            let m = f.metadata().map_err(|e| e.to_string())?;
+            if !m.is_file() { return Err(format!("{name} is not a regular file")); }
+            if m.len() as usize > limit { return Err(format!("{name} exceeds {limit} bytes")); }
+            let mut s = String::new();
+            f.take(limit as u64 + 1).read_to_string(&mut s).map_err(|e| format!("{name}: {e}"))?;
+            if s.len() > limit { return Err(format!("{name} grew while being read")); }
+            Ok(Some(s))
+        }
+        /// Create a new file exclusively (fails if anything exists at that name, including a symlink), write, fsync.
+        pub fn write_new(&self, name: &str, data: &[u8]) -> Result<(), String> {
+            let n = c(name)?;
+            let mut f = File::from(fd(unsafe { libc::openat(self.raw(), n.as_ptr(), libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC, 0o600) }, name)?);
+            f.write_all(data).map_err(|e| format!("{name}: {e}"))?;
+            f.sync_all().map_err(|e| format!("{name}: {e}"))
+        }
+        pub fn rename(&self, from: &str, to: &str) -> Result<(), String> {
+            let (a, b) = (c(from)?, c(to)?);
+            if unsafe { libc::renameat(self.raw(), a.as_ptr(), self.raw(), b.as_ptr()) } != 0 { return Err(err(&format!("rename {from} -> {to}"))); }
+            Ok(())
+        }
+        /// Hard-link `from` to `to` in this directory; fails with Ok(false) if `to` exists (never overwrites).
+        pub fn link_new(&self, from: &str, to: &str) -> Result<bool, String> {
+            let (a, b) = (c(from)?, c(to)?);
+            if unsafe { libc::linkat(self.raw(), a.as_ptr(), self.raw(), b.as_ptr(), 0) } == 0 { return Ok(true); }
+            let e = std::io::Error::last_os_error();
+            if e.raw_os_error() == Some(libc::EEXIST) { Ok(false) } else { Err(format!("link {to}: {e}")) }
+        }
+        pub fn unlink(&self, name: &str, dir: bool) -> Result<(), String> {
+            let n = c(name)?;
+            if unsafe { libc::unlinkat(self.raw(), n.as_ptr(), if dir { libc::AT_REMOVEDIR } else { 0 }) } != 0 { return Err(err(&format!("remove {name}"))); }
+            Ok(())
+        }
+        /// Remove a directory tree created by LES (regular files only, one level), never following symlinks.
+        pub fn remove_tree(&self, name: &str) -> Result<(), String> {
+            let d = self.dir(name)?;
+            for e in d.list()? { d.unlink(&e, false)?; }
+            self.unlink(name, true)
+        }
+        pub fn sync(&self) -> Result<(), String> {
+            if unsafe { libc::fsync(self.raw()) } != 0 { return Err(err("fsync dir")); }
+            Ok(())
+        }
+        pub fn list(&self) -> Result<Vec<String>, String> {
+            let dup = unsafe { libc::dup(self.raw()) };
+            if dup < 0 { return Err(err("dup")); }
+            let dp = unsafe { libc::fdopendir(dup) };
+            if dp.is_null() { unsafe { libc::close(dup) }; return Err(err("fdopendir")); }
+            unsafe { libc::rewinddir(dp) };
+            let mut out = Vec::new();
+            loop {
+                let ent = unsafe { libc::readdir(dp) };
+                if ent.is_null() { break; }
+                let name = unsafe { std::ffi::CStr::from_ptr((*ent).d_name.as_ptr()) }.to_string_lossy().into_owned();
+                if name != "." && name != ".." { out.push(name); }
+            }
+            unsafe { libc::closedir(dp) };
+            Ok(out)
+        }
+        /// Advisory lock on `.lock` inside this directory (exclusive for writers, shared for readers), bounded wait.
+        pub fn lock(&self, exclusive: bool, wait: std::time::Duration) -> Result<File, String> {
+            let n = c(".lock")?;
+            let f = File::from(fd(unsafe { libc::openat(self.raw(), n.as_ptr(), libc::O_RDWR | libc::O_CREAT | libc::O_NOFOLLOW | libc::O_CLOEXEC, 0o600) }, ".lock")?);
+            let start = std::time::Instant::now();
+            loop {
+                if unsafe { libc::flock(f.as_raw_fd(), if exclusive { libc::LOCK_EX } else { libc::LOCK_SH } | libc::LOCK_NB) } == 0 { return Ok(f); }
+                if start.elapsed() > wait { return Err("project is busy (another save or load is in progress); try again".into()); }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        }
+    }
+    pub fn rand_suffix() -> String {
+        use std::hash::{BuildHasher, Hasher};
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        format!("{:016x}", h.finish())
+    }
 }
 
-pub fn save_to(root: &Path, name: &str, files: &BTreeMap<String, String>) -> Result<(), String> {
-    if !valid_name(name) {
-        return Err("invalid project name".into());
-    }
-    for (k, v) in files {
-        if !FILES.contains(&k.as_str()) {
-            return Err(format!("file {k} is not part of the project layout"));
-        }
-        if v.len() > MAX_FILE {
-            return Err(format!("{k} exceeds {MAX_FILE} bytes"));
-        }
-        serde_json::from_str::<serde_json::Value>(v).map_err(|e| format!("{k} is not valid JSON: {e}"))?;
-    }
-    let dir = root.join(name);
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    for (k, v) in files {
-        atomic_write(&dir.join(k), v.as_bytes()).map_err(|e| e.to_string())?;
-    }
-    Ok(())
-}
+fn gen_name(n: u64) -> String { format!("g-{n:08}") }
+fn parse_gen(s: &str) -> Option<u64> { s.strip_prefix("g-").filter(|d| d.len() == 8 && d.bytes().all(|b| b.is_ascii_digit())).and_then(|d| d.parse().ok()) }
 
-pub fn load_from(root: &Path, name: &str) -> Result<BTreeMap<String, String>, String> {
-    if !valid_name(name) {
-        return Err("invalid project name".into());
-    }
-    let dir = root.join(name);
+#[cfg(unix)]
+fn read_set(dir: &fsx::Dir) -> Result<BTreeMap<String, String>, String> {
     let mut out = BTreeMap::new();
-    for f in FILES {
-        let p = dir.join(f);
-        if let Ok(meta) = std::fs::symlink_metadata(&p) {
-            if !meta.is_file() {
-                return Err(format!("{f} is not a regular file"));
-            }
-            if meta.len() as usize > MAX_FILE {
-                return Err(format!("{f} too large"));
-            }
-            out.insert(f.to_string(), std::fs::read_to_string(&p).map_err(|e| e.to_string())?);
-        }
-    }
-    if out.is_empty() {
-        return Err("project not found".into());
-    }
+    for f in FILES { if let Some(s) = dir.read(f, MAX_FILE)? { out.insert(f.to_string(), s); } }
     Ok(out)
 }
 
+#[cfg(unix)]
+fn current_gen(p: &fsx::Dir) -> Result<Option<u64>, String> {
+    match p.read("current", 64)? {
+        None => Ok(None),
+        Some(s) => parse_gen(s.trim()).map(Some).ok_or_else(|| "project pointer file is corrupt".to_string()),
+    }
+}
+
+#[cfg(unix)]
+pub fn save_to(root: &Path, name: &str, files: &BTreeMap<String, String>) -> Result<(), String> {
+    if !valid_name(name) { return Err("invalid project name".into()); }
+    for (k, v) in files {
+        if !FILES.contains(&k.as_str()) { return Err(format!("file {k} is not part of the project layout")); }
+        if v.len() > MAX_FILE { return Err(format!("{k} exceeds {MAX_FILE} bytes")); }
+        serde_json::from_str::<serde_json::Value>(v).map_err(|e| format!("{k} is not valid JSON: {e}"))?;
+    }
+    let base = fsx::Dir::open_base(root, true)?;
+    let created = base.mkdir(name)?;
+    let p = base.dir(name)?; // O_NOFOLLOW: a planted symlink here is refused
+    if created { base.sync()?; }
+    let _lock = p.lock(true, LOCK_WAIT)?;
+    let entries = p.list()?;
+    // previous complete set: current generation, else legacy flat files
+    let (prev, prev_gen) = match current_gen(&p)? {
+        Some(g) => (read_set(&p.dir(&gen_name(g))?)?, g),
+        None => (read_set(&p)?, entries.iter().filter_map(|e| parse_gen(e)).max().unwrap_or(0)),
+    };
+    let mut merged = prev;
+    for (k, v) in files { merged.insert(k.clone(), v.clone()); }
+    // leftovers of interrupted saves are private temp names starting with '.'
+    for e in &entries { if e.starts_with(".tmp-") { let _ = p.remove_tree(e).or_else(|_| p.unlink(e, false)); } }
+    let next = gen_name(prev_gen + 1);
+    let tmp = format!(".tmp-{}", fsx::rand_suffix());
+    let g = p.dir_create(&tmp)?;
+    let res = (|| {
+        for (k, v) in &merged { g.write_new(k, v.as_bytes())?; }
+        g.sync()?;
+        p.rename(&tmp, &next)?;
+        p.sync()?;
+        let ptr = format!(".tmp-{}", fsx::rand_suffix());
+        p.write_new(&ptr, format!("{next}\n").as_bytes())?;
+        p.rename(&ptr, "current")?; // commit point
+        p.sync()
+    })();
+    if res.is_err() { let _ = p.remove_tree(&tmp); }
+    res?;
+    // prune: keep the newest KEEP_GENERATIONS generations; remove legacy flat files once a generation exists
+    let mut gens: Vec<u64> = p.list()?.iter().filter_map(|e| parse_gen(e)).collect();
+    gens.sort_unstable();
+    for old in gens.iter().rev().skip(KEEP_GENERATIONS) { let _ = p.remove_tree(&gen_name(*old)); }
+    for f in FILES { if p.exists(f) { let _ = p.unlink(f, false); } }
+    Ok(())
+}
+
+#[cfg(unix)]
+pub fn load_from(root: &Path, name: &str) -> Result<BTreeMap<String, String>, String> {
+    if !valid_name(name) { return Err("invalid project name".into()); }
+    let base = fsx::Dir::open_base(root, true)?;
+    let p = base.dir(name).map_err(|e| if e.contains("No such file") { "project not found".to_string() } else { e })?;
+    let _lock = p.lock(false, LOCK_WAIT)?;
+    let out = match current_gen(&p)? { Some(g) => read_set(&p.dir(&gen_name(g))?)?, None => read_set(&p)? };
+    if out.is_empty() { return Err("project not found".into()); }
+    Ok(out)
+}
+
+#[cfg(unix)]
+pub fn list_in(root: &Path) -> Result<Vec<String>, String> {
+    let base = fsx::Dir::open_base(root, true)?;
+    let mut v: Vec<String> = base.list()?.into_iter().filter(|n| valid_name(n) && base.dir(n).is_ok()).collect();
+    v.sort();
+    Ok(v)
+}
+
+/// Write an export into `dir` without ever overwriting: claims `name`, else `stem-2.ext`, `stem-3.ext`, ...
+#[cfg(unix)]
+pub fn export_to(dir: &Path, file_name: &str, content: &[u8]) -> Result<PathBuf, String> {
+    let d = fsx::Dir::open_base(dir, true)?;
+    let tmp = format!(".tmp-{}", fsx::rand_suffix());
+    d.write_new(&tmp, content)?;
+    let (stem, ext) = file_name.rsplit_once('.').unwrap_or((file_name, ""));
+    let mut out = Err("no free export name".to_string());
+    for k in 1..=999 {
+        let cand = if k == 1 { file_name.to_string() } else { format!("{stem}-{k}.{ext}") };
+        match d.link_new(&tmp, &cand) {
+            Ok(true) => { out = Ok(dir.join(&cand)); break; }
+            Ok(false) => continue,
+            Err(e) => { out = Err(e); break; }
+        }
+    }
+    let _ = d.unlink(&tmp, false);
+    let _ = d.sync();
+    out
+}
+
+#[cfg(not(unix))]
+pub fn save_to(_: &Path, _: &str, _: &BTreeMap<String, String>) -> Result<(), String> { Err("project storage is not implemented on this platform yet".into()) }
+#[cfg(not(unix))]
+pub fn load_from(_: &Path, _: &str) -> Result<BTreeMap<String, String>, String> { Err("project storage is not implemented on this platform yet".into()) }
+#[cfg(not(unix))]
+pub fn list_in(_: &Path) -> Result<Vec<String>, String> { Err("project storage is not implemented on this platform yet".into()) }
+#[cfg(not(unix))]
+pub fn export_to(_: &Path, _: &str, _: &[u8]) -> Result<PathBuf, String> { Err("export is not implemented on this platform yet".into()) }
+
 fn root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let r = app.path().app_data_dir().map_err(|e| e.to_string())?.join("projects");
-    std::fs::create_dir_all(&r).map_err(|e| e.to_string())?;
-    Ok(r)
+    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("projects"))
 }
 
 #[derive(Serialize, Deserialize)]
@@ -83,23 +287,38 @@ pub struct ProjectEntry {
 }
 
 #[tauri::command]
-pub fn project_list(app: tauri::AppHandle) -> Result<Vec<ProjectEntry>, String> {
+pub async fn project_list(app: tauri::AppHandle) -> Result<Vec<ProjectEntry>, String> {
     let r = root(&app)?;
-    let mut v: Vec<ProjectEntry> = std::fs::read_dir(&r).map_err(|e| e.to_string())?.flatten()
-        .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
-        .filter_map(|e| e.file_name().into_string().ok()).filter(|n| valid_name(n)).map(|name| ProjectEntry { name }).collect();
-    v.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(v)
+    tauri::async_runtime::spawn_blocking(move || list_in(&r)).await.map_err(|e| e.to_string())?.map(|v| v.into_iter().map(|name| ProjectEntry { name }).collect())
 }
 
 #[tauri::command]
-pub fn project_load(app: tauri::AppHandle, name: String) -> Result<BTreeMap<String, String>, String> {
-    load_from(&root(&app)?, &name)
+pub async fn project_load(app: tauri::AppHandle, name: String) -> Result<BTreeMap<String, String>, String> {
+    let r = root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || load_from(&r, &name)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub fn project_save(app: tauri::AppHandle, name: String, files: BTreeMap<String, String>) -> Result<(), String> {
-    save_to(&root(&app)?, &name, &files)
+pub async fn project_save(app: tauri::AppHandle, name: String, files: BTreeMap<String, String>) -> Result<(), String> {
+    let r = root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || save_to(&r, &name, &files)).await.map_err(|e| e.to_string())?
+}
+
+pub fn valid_export_name(file_name: &str) -> bool {
+    file_name.len() <= 96
+        && (file_name.ends_with(".csv") || file_name.ends_with(".json"))
+        && file_name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+        && !file_name.starts_with('.') && !file_name.contains("..")
+}
+
+/// Export a text artifact (CSV/JSON) to <Downloads>/LES-exports/, never overwriting; returns the path written.
+#[tauri::command]
+pub async fn export_text(app: tauri::AppHandle, file_name: String, content: String) -> Result<String, String> {
+    if !valid_export_name(&file_name) { return Err("invalid export file name".into()); }
+    if content.len() > 64 * 1024 * 1024 { return Err("export too large".into()); }
+    let dir = app.path().download_dir().map_err(|e| e.to_string())?.join("LES-exports");
+    tauri::async_runtime::spawn_blocking(move || export_to(&dir, &file_name, content.as_bytes())).await.map_err(|e| e.to_string())?
+        .map(|p| p.display().to_string())
 }
 
 #[cfg(test)]
@@ -128,24 +347,97 @@ mod tests {
         assert_eq!(load_from(d.path(), "p1").unwrap(), f, "failed save must not corrupt existing data");
         assert!(load_from(d.path(), "../p1").is_err());
     }
-}
 
-/// Export a text artifact (CSV/JSON) to <Downloads>/LES-exports/<name>. Name is validated; returns the path.
-#[tauri::command]
-pub fn export_text(app: tauri::AppHandle, file_name: String, content: String) -> Result<String, String> {
-    let ok = file_name.len() <= 96
-        && (file_name.ends_with(".csv") || file_name.ends_with(".json"))
-        && file_name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
-        && !file_name.starts_with('.') && !file_name.contains("..");
-    if !ok {
-        return Err("invalid export file name".into());
+    // ---- T10 regression tests (Created by AarushLohit) ----
+    fn files(p: &str, t: &str) -> BTreeMap<String, String> {
+        let mut f = BTreeMap::new();
+        f.insert("project.json".to_string(), format!("{{\"v\":\"{p}\"}}"));
+        f.insert("tuning.json".to_string(), format!("{{\"v\":\"{t}\"}}"));
+        f
     }
-    if content.len() > 64 * 1024 * 1024 {
-        return Err("export too large".into());
+    #[cfg(unix)]
+    #[test]
+    fn symlinked_project_directory_is_refused() {
+        let d = crate::tools::TempDir::new("proj").unwrap();
+        let outside = crate::tools::TempDir::new("outside").unwrap();
+        std::os::unix::fs::symlink(outside.path(), d.path().join("evil")).unwrap();
+        assert!(save_to(d.path(), "evil", &files("a", "a")).is_err(), "save followed a symlinked project dir");
+        assert!(std::fs::read_dir(outside.path()).unwrap().next().is_none(), "data was written outside the project root");
+        std::fs::write(outside.path().join("project.json"), "{}").unwrap();
+        assert!(load_from(d.path(), "evil").is_err(), "load followed a symlinked project dir");
     }
-    let dir = app.path().download_dir().map_err(|e| e.to_string())?.join("LES-exports");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let p = dir.join(&file_name);
-    atomic_write(&p, content.as_bytes()).map_err(|e| e.to_string())?;
-    Ok(p.display().to_string())
+    #[cfg(unix)]
+    #[test]
+    fn planted_symlink_at_a_temp_path_cannot_redirect_writes() {
+        let d = crate::tools::TempDir::new("proj").unwrap();
+        save_to(d.path(), "p", &files("a", "a")).unwrap();
+        let victim = d.path().join("victim.txt");
+        std::fs::write(&victim, "original").unwrap();
+        for n in ["project.tmp-les", "tuning.tmp-les", "project.json.tmp-les"] {
+            let _ = std::os::unix::fs::symlink(&victim, d.path().join("p").join(n));
+        }
+        let _ = save_to(d.path(), "p", &files("b", "b"));
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "original");
+    }
+    #[test]
+    fn a_failed_save_never_leaves_a_mixed_project() {
+        let d = crate::tools::TempDir::new("proj").unwrap();
+        save_to(d.path(), "p", &files("A", "A")).unwrap();
+        // obstacle that makes a path-based writer fail on the second file
+        std::fs::create_dir_all(d.path().join("p").join("tuning.tmp-les")).unwrap();
+        let r = save_to(d.path(), "p", &files("B", "B"));
+        let got = load_from(d.path(), "p").unwrap();
+        let (p, t) = (got["project.json"].clone(), got["tuning.json"].clone());
+        assert_eq!(p, t, "mixed generation after save result {r:?}");
+        if r.is_err() { assert!(p.contains('A')); } else { assert!(p.contains('B')); }
+    }
+    #[test]
+    fn concurrent_saves_produce_one_complete_generation() {
+        let d = std::sync::Arc::new(crate::tools::TempDir::new("proj").unwrap());
+        save_to(d.path(), "p", &files("0", "0")).unwrap();
+        let hs: Vec<_> = (1..=8).map(|k| { let d = d.clone(); std::thread::spawn(move || { let _ = save_to(d.path(), "p", &files(&k.to_string(), &k.to_string())); }) }).collect();
+        for h in hs { h.join().unwrap(); }
+        let got = load_from(d.path(), "p").unwrap();
+        assert_eq!(got["project.json"], got["tuning.json"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn exports_never_overwrite_and_pick_the_next_free_name() {
+        let d = crate::tools::TempDir::new("exp").unwrap();
+        let a = export_to(d.path(), "run-1.csv", b"first").unwrap();
+        let b = export_to(d.path(), "run-1.csv", b"second").unwrap();
+        assert_ne!(a, b);
+        assert_eq!(std::fs::read_to_string(&a).unwrap(), "first");
+        assert_eq!(std::fs::read_to_string(&b).unwrap(), "second");
+        assert!(b.ends_with("run-1-2.csv"));
+        assert!(!valid_export_name("../x.csv") && !valid_export_name(".x.csv") && !valid_export_name("x.sh"));
+    }
+    #[cfg(unix)]
+    #[test]
+    fn interrupted_save_keeps_previous_generation_current() {
+        let d = crate::tools::TempDir::new("proj").unwrap();
+        save_to(d.path(), "p", &files("A", "A")).unwrap();
+        // simulate a crash after a new generation was written but before the pointer was replaced
+        let pdir = d.path().join("p");
+        std::fs::create_dir(pdir.join("g-00000099")).unwrap();
+        std::fs::write(pdir.join("g-00000099").join("project.json"), "{\"v\":\"B\"}").unwrap();
+        std::fs::create_dir(pdir.join(".tmp-deadbeef")).unwrap();
+        let got = load_from(d.path(), "p").unwrap();
+        assert!(got["project.json"].contains('A') && got["tuning.json"].contains('A'));
+        save_to(d.path(), "p", &files("C", "C")).unwrap(); // recovers: cleans temp, commits a new generation
+        assert!(load_from(d.path(), "p").unwrap()["project.json"].contains('C'));
+        assert!(!pdir.join(".tmp-deadbeef").exists());
+    }
+    #[test]
+    fn legacy_flat_projects_still_load_and_migrate_on_save() {
+        let d = crate::tools::TempDir::new("proj").unwrap();
+        std::fs::create_dir(d.path().join("old")).unwrap();
+        std::fs::write(d.path().join("old").join("diagram.json"), "{\"version\":1}").unwrap();
+        assert_eq!(load_from(d.path(), "old").unwrap()["diagram.json"], "{\"version\":1}");
+        save_to(d.path(), "old", &files("x", "x")).unwrap();
+        let got = load_from(d.path(), "old").unwrap();
+        assert_eq!(got["diagram.json"], "{\"version\":1}", "unchanged files carry over");
+        assert!(!d.path().join("old").join("diagram.json").exists(), "migrated into a generation");
+    }
 }
