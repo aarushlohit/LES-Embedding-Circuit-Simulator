@@ -1,0 +1,84 @@
+{
+  "generatedAt": "2026-12-15T18:05:40.075Z",
+  "host": {
+    "platform": "linux",
+    "arch": "x64",
+    "release": "7.2.11+parrot7.1-amd64"
+  },
+  "tools": {
+    "avr-gcc": {
+      "present": true,
+      "version": "avr-gcc (GCC) 14.2.0"
+    },
+    "avr-objcopy": {
+      "present": true,
+      "version": "GNU objcopy (GNU Binutils) 2.43.90.20250122"
+    },
+    "arduino-cli": {
+      "present": false
+    },
+    "qemu-system-xtensa": {
+      "present": false
+    },
+    "qemu-system-arm": {
+      "present": false
+    },
+    "arm-none-eabi-gcc": {
+      "present": false
+    },
+    "xtensa-esp32-elf-gcc": {
+      "present": false
+    },
+    "ghdl": {
+      "present": false
+    },
+    "ngspice": {
+      "present": false
+    },
+    "cargo-tauri": {
+      "present": false
+    },
+    "node": {
+      "present": true,
+      "version": "v22.24.0"
+    },
+    "cargo": {
+      "present": true,
+      "version": "cargo 1.100.1 (3acc79c0c 2026-11-05)"
+    },
+    "python3": {
+      "present": true,
+      "version": "Python 3.13.5"
+    }
+  },
+  "capabilities": {
+    "avr-firmware-emulation": {
+      "status": "available",
+      "why": "avr-gcc + avr8js (npm) executed; see engines/avr tests"
+    },
+    "esp32-firmware-emulation": {
+      "status": "blocked",
+      "why": "no Xtensa QEMU or ESP32 compiler on this host; irrigation uses explicitly BEHAVIORAL model"
+    },
+    "arm7-lpc2148": {
+      "status": "blocked",
+      "why": "no ARM toolchain/QEMU on this host; LPC2148 peripherals not verified anywhere"
+    },
+    "vhdl": {
+      "status": "blocked",
+      "why": "ghdl missing"
+    },
+    "analog-spice": {
+      "status": "blocked",
+      "why": "ngspice missing"
+    },
+    "tinyml": {
+      "status": "not-investigated",
+      "why": "Gate A item 6 deferred"
+    },
+    "desktop-packaging": {
+      "status": "blocked",
+      "why": "tauri-cli not installed; only this Linux host available, no Windows/macOS runners"
+    }
+  }
+}

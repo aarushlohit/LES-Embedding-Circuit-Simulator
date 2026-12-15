@@ -1,0 +1,15 @@
+{
+  "name": "lohit-embedded-studio",
+  "version": "0.1.0-alpha",
+  "private": true,
+  "type": "module",
+  "description": "Lohit Embedded Studio (LES) - Created by AarushLohit",
+  "author": "AarushLohit",
+  "license": "UNLICENSED",
+  "workspaces": ["packages/*", "engines/avr"],
+  "scripts": {
+    "build:firmware": "node tools/build-reference-firmware.mjs",
+    "probe": "node tools/probe-capabilities.mjs",
+    "test": "node --test --test-reporter=spec packages/*/test/*.test.ts engines/avr/test/*.test.ts tests/contract/*.test.ts"
+  }
+}

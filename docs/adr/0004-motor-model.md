@@ -1,0 +1,3 @@
+# ADR 0004: Motor model and PWM approximation
+Equations per blueprint section 5; RK4 fixed step. PWM is **averaged** (V = duty*Vsupply), documented approximation: ignores ripple, flyback, driver drop. Switching mode is NOT implemented. RPM is a model output; speed is never derived from duty alone (test `duty_does_not_map_linearly_to_rpm_under_load`). Pump flow is not modeled. Parameters in the Gate A binary are illustrative, **not calibrated** to any physical motor; model uncertainty is not yet quantified.
+Coulomb load stall handling is a first approximation (zero-crossing hold) and is verified only for gross stall/no-reverse behavior.
