@@ -1,0 +1,10 @@
+# T08 red run against 2b07b1d (unfixed tools.rs; tests appended only)
+test tools::tests::rc_deck_rejects_bad_values ... ok
+test tools::tests::tool_allowlist_refuses_other_names ... ok
+test tools::tests::temp_dirs_are_private_and_unpredictable ... FAILED
+test tools::tests::child_environment_is_normalised_and_does_not_inherit_secrets ... FAILED
+test tools::tests::timeout_kills_process ... ok
+test tools::tests::timeout_kills_the_whole_process_tree ... FAILED
+test tools::tests::large_output_is_drained_while_running_not_mistaken_for_timeout ... FAILED
+test tools::tests::engine_cannot_write_unbounded_files ... FAILED
+test result: FAILED. 3 passed; 5 failed; 0 ignored; 0 measured; 4 filtered out; finished in 20.08s

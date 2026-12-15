@@ -20,22 +20,34 @@ export type Netlist = { title: string; elements: Element[]; models?: Model[]; ic
 const NAME = /^[A-Za-z0-9_]{1,31}$/; // suffix after the SPICE type letter
 const NODE = /^([A-Za-z0-9_]{1,32})$/;
 const PROBE = /^(v\([A-Za-z0-9_]{1,32}\)|i\([A-Za-z][A-Za-z0-9_]{0,31}\))$/;
-const num = (x: number) => { if (!Number.isFinite(x)) throw new Error('non-finite netlist value'); return x.toExponential(12); };
+const MODEL = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
+const KINDS = new Set(['R', 'C', 'L', 'V', 'D', 'Q']);
+const MODEL_TYPES = new Set(['D', 'NPN']);
+const num = (x: unknown) => { if (typeof x !== 'number' || !Number.isFinite(x)) throw new Error('netlist value must be a finite number'); return x.toExponential(12); };
+const str = (x: unknown, re: RegExp, what: string) => { if (typeof x !== 'string' || !re.test(x)) throw new Error(`bad ${what} ${JSON.stringify(x)?.slice(0, 40)}`); return x; };
 
 export function render(n: Netlist): string {
-  const L = [`* ${n.title.replace(/[^\w .-]/g, '')}`];
+  // Runtime validation of every field (T08 / X-H3): callers may be untyped JS, so unions are not trusted.
+  if (typeof n !== 'object' || n === null || !Array.isArray(n.elements) || !Array.isArray(n.probes)) throw new Error('bad netlist');
+  if (typeof n.title !== 'string') throw new Error('bad title');
+  if (!n.analysis || (n.analysis.kind !== 'op' && n.analysis.kind !== 'tran')) throw new Error('analysis must be op or tran');
+  if (n.analysis.kind === 'tran') { for (const k of ['stepS', 'stopS', 'maxStepS'] as const) if (!(Number(num(n.analysis[k])) > 0)) throw new Error(`${k} must be > 0`); if (typeof n.analysis.uic !== 'boolean') throw new Error('uic must be boolean'); }
+  const L = [`* ${n.title.replace(/[^\w .-]/g, '').slice(0, 80)}`];
   for (const e of n.elements) {
-    if (!NAME.test(e.name)) throw new Error(`bad element name ${e.name}`);
+    if (!e || !KINDS.has((e as { kind: string }).kind)) throw new Error(`unknown element kind ${JSON.stringify((e as { kind?: unknown })?.kind)}`);
+    str(e.name, NAME, 'element name');
     const nodes = e.kind === 'D' ? [e.anode, e.cathode] : e.kind === 'Q' ? [e.c, e.b, e.e] : [e.a, e.b];
-    for (const x of nodes) if (!NODE.test(x)) throw new Error(`bad node ${x}`);
+    for (const x of nodes) str(x, NODE, 'node');
     const id = e.kind + e.name;
     if (e.kind === 'V') L.push(`${id} ${e.a} ${e.b} DC ${num(e.dc)}`);
-    else if (e.kind === 'D') L.push(`${id} ${e.anode} ${e.cathode} ${e.model}`);
-    else if (e.kind === 'Q') L.push(`${id} ${e.c} ${e.b} ${e.e} ${e.model}`);
-    else { if (e.value <= 0) throw new Error(`${id} must be > 0`); L.push(`${id} ${e.a} ${e.b} ${num(e.value)}`); }
+    else if (e.kind === 'D') L.push(`${id} ${e.anode} ${e.cathode} ${str(e.model, MODEL, 'model reference')}`);
+    else if (e.kind === 'Q') L.push(`${id} ${e.c} ${e.b} ${e.e} ${str(e.model, MODEL, 'model reference')}`);
+    else { const v = num(e.value); if (!(e.value > 0)) throw new Error(`${id} must be > 0`); L.push(`${id} ${e.a} ${e.b} ${v}`); }
   }
   for (const m of n.models ?? []) {
-    if (!/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(m.name)) throw new Error('bad model name');
+    str(m.name, MODEL, 'model name');
+    if (!MODEL_TYPES.has(m.type)) throw new Error(`bad model type ${JSON.stringify(m.type)?.slice(0, 20)}`);
+    if (typeof m.params !== 'object' || m.params === null) throw new Error('bad model params');
     L.push(`.model ${m.name} ${m.type}(${Object.entries(m.params).map(([k, v]) => { if (!/^[A-Za-z]{1,8}$/.test(k)) throw new Error('bad param'); return `${k}=${num(v)}`; }).join(' ')})`);
   }
   for (const [k, v] of Object.entries(n.options ?? {})) { if (!/^[a-z]{1,10}$/.test(k)) throw new Error('bad option'); L.push(`.options ${k}=${num(v)}`); }

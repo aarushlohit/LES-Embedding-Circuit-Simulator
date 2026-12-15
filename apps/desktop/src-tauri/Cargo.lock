@@ -1588,6 +1588,7 @@ name = "lohit-studio"
 version = "0.1.0-alpha"
 dependencies = [
  "les-motor",
+ "libc",
  "serde",
  "serde_json",
  "tauri",
