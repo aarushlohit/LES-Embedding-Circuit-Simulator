@@ -1,0 +1,73 @@
+{
+  "_comment": "T11 license policy for SHIPPED components. 'permissive' licenses are acceptable with notice reproduction. Anything else must be listed in 'reviewed' with a recorded decision; tools/license-inventory.mjs --check fails otherwise. Decisions here are engineering reviews, not legal opinions; see docs/legal/LICENSING_REVIEW.md. Created by AarushLohit.",
+  "permissive": [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "0BSD",
+    "Unlicense",
+    "CC0-1.0",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "BSL-1.0"
+  ],
+  "reviewed": {
+    "cargo:cssparser": {
+      "decision": "accepted (unmodified MPL-2.0, file-level copyleft; does not extend to LES code)",
+      "obligations": "reproduce license in THIRD_PARTY_NOTICES; state where the exact source of the MPL-covered files is available (crates.io source for the pinned version, listed in the SBOM); any modification to these files must be published under MPL-2.0",
+      "reviewed": "2026-12-16 engineering review, not legal advice"
+    },
+    "cargo:cssparser-macros": {
+      "decision": "accepted (unmodified MPL-2.0, file-level copyleft; does not extend to LES code)",
+      "obligations": "reproduce license in THIRD_PARTY_NOTICES; state where the exact source of the MPL-covered files is available (crates.io source for the pinned version, listed in the SBOM); any modification to these files must be published under MPL-2.0",
+      "reviewed": "2026-12-16 engineering review, not legal advice"
+    },
+    "cargo:dtoa-short": {
+      "decision": "accepted (unmodified MPL-2.0, file-level copyleft; does not extend to LES code)",
+      "obligations": "reproduce license in THIRD_PARTY_NOTICES; state where the exact source of the MPL-covered files is available (crates.io source for the pinned version, listed in the SBOM); any modification to these files must be published under MPL-2.0",
+      "reviewed": "2026-12-16 engineering review, not legal advice"
+    },
+    "cargo:selectors": {
+      "decision": "accepted (unmodified MPL-2.0, file-level copyleft; does not extend to LES code)",
+      "obligations": "reproduce license in THIRD_PARTY_NOTICES; state where the exact source of the MPL-covered files is available (crates.io source for the pinned version, listed in the SBOM); any modification to these files must be published under MPL-2.0",
+      "reviewed": "2026-12-16 engineering review, not legal advice"
+    },
+    "cargo:option-ext": {
+      "decision": "accepted (unmodified MPL-2.0, file-level copyleft; does not extend to LES code)",
+      "obligations": "reproduce license in THIRD_PARTY_NOTICES; state where the exact source of the MPL-covered files is available (crates.io source for the pinned version, listed in the SBOM); any modification to these files must be published under MPL-2.0",
+      "reviewed": "2026-12-16 engineering review, not legal advice"
+    },
+    "firmware:libgcc (AVR runtime routines in bundled blink.hex)": {
+      "decision": "accepted: GCC Runtime Library Exception 3.1 permits distributing the compiled firmware under any terms (eligible compilation with GCC)",
+      "obligations": "none for the hex itself; keep this entry",
+      "reviewed": "2026-12-16 engineering review, not legal advice",
+      "noticeText": "not required by the exception"
+    },
+    "firmware:avr-libc (crt startup code in bundled blink.hex)": {
+      "decision": "accepted (BSD-style)",
+      "obligations": "binary redistribution must reproduce the avr-libc copyright notice and license: text must be added to THIRD_PARTY_NOTICES before release (OPEN: not in repo)",
+      "reviewed": "2026-12-16 engineering review, not legal advice"
+    }
+  },
+  "extraComponents": [
+    {
+      "ecosystem": "firmware",
+      "name": "avr-libc (crt startup code in bundled blink.hex)",
+      "version": "from les-dev sysroot (see docs/validation/toolchains.md)",
+      "license": "BSD-3-Clause",
+      "purl": "pkg:generic/avr-libc"
+    },
+    {
+      "ecosystem": "firmware",
+      "name": "libgcc (AVR runtime routines in bundled blink.hex)",
+      "version": "avr-gcc 14.2.0",
+      "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "purl": "pkg:generic/libgcc@14.2.0"
+    }
+  ]
+}
