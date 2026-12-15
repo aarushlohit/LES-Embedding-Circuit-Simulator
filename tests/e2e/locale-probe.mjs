@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
-const APP = '/home/aarush/Myoffice/Opensource/LES/apps/desktop/src-tauri/target/debug/lohit-studio';
+// Locale probe for T01 (Created by AarushLohit). Usage: env LC_ALL=C.UTF-8 node tests/e2e/locale-probe.mjs
+// Launches the real app and prints navigator.language, #root child count and any Intl error.
+const APP = process.env.LES_APP ?? new URL('../../apps/desktop/src-tauri/target/debug/lohit-studio', import.meta.url).pathname;
 const port = 4500 + Math.floor(Math.random() * 300);
 const driver = spawn('tauri-driver', ['--port', String(port), '--native-port', String(port + 400)], { stdio: ['ignore', 'ignore', 'ignore'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
