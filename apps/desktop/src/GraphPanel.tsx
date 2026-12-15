@@ -4,25 +4,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
-import { view, provenance, toCsv, type TelemetryRun } from './telemetry.ts';
+import { view, provenance, toCsv, stats, valueAt, type TelemetryRun } from './telemetry.ts';
 import { exportText } from './host.ts';
 
 export type Reference = { label: string; unit: string; f: (t: number) => number };
-type Props = { run: TelemetryRun | null; ids: string[]; title: string; stepped?: boolean; reference?: Reference; height?: number; liveWindowS?: number };
+export type Props = { run: TelemetryRun | null; ids: string[]; title: string; stepped?: boolean; reference?: Reference; height?: number; liveWindowS?: number };
 
 const DASH: number[][] = [[], [7, 4], [2, 3], [10, 3, 2, 3], [1, 5]];
 const css = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || '#888';
 
-function lowerBound(t: Float64Array, n: number, x: number) { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (t[m] < x) lo = m + 1; else hi = m; } return lo; }
-function valueAt(run: TelemetryRun, id: string, t: number) {
-  const c = run.channels.get(id); if (!c || !c.s.n) return null; const i = lowerBound(c.s.t, c.s.n, t + 1e-15) - 1; return i >= 0 ? c.s.v[i] : null;
-}
-function stats(run: TelemetryRun, id: string, t0: number, t1: number) {
-  const c = run.channels.get(id); if (!c) return null; const a = lowerBound(c.s.t, c.s.n, t0), b = lowerBound(c.s.t, c.s.n, t1 + 1e-15);
-  if (b <= a) return null; let mn = Infinity, mx = -Infinity, s = 0, s2 = 0;
-  for (let i = a; i < b; i++) { const v = c.s.v[i]; if (v < mn) mn = v; if (v > mx) mx = v; s += v; s2 += v * v; }
-  const n = b - a; return { n, min: mn, max: mx, mean: s / n, rms: Math.sqrt(s2 / n) };
-}
 const fmt = (v: number | null | undefined, d = 4) => (v == null || !Number.isFinite(v) ? '—' : Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(3) : v.toPrecision(d));
 
 export function GraphPanel({ run, ids, title, stepped, reference, height = 220, liveWindowS = 5 }: Props) {
@@ -38,7 +28,9 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
   const st = useRef({ follow, range, cur, placing, hoverT: null as number | null, panFrom: null as null | { x: number; r: [number, number] } });
   st.current.follow = follow; st.current.range = range; st.current.cur = cur; st.current.placing = placing;
 
-  const metas = useMemo(() => ids.map((id) => run?.channels.get(id)?.meta).filter(Boolean), [run, ids, tick]);
+  const structure = run?.structure ?? 0; // bumps when a channel first appears (delayed/partial channel sets, T03)
+  const plotGen = useRef(0);
+  const metas = useMemo(() => ids.map((id) => run?.channels.get(id)?.meta).filter(Boolean), [run, ids.join('|'), structure, tick]);
   const units = [...new Set(metas.map((m) => m!.unit))];
 
   // (Re)create plot when channel set / theme-affecting structure changes
@@ -60,7 +52,9 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
       const names = metas.filter((m) => m!.unit === u).map((m) => m!.label).join(', ');
       axes.push({ scale: u, label: `${names || u} (${u})`, stroke: fg, side: i === 0 ? 3 : 1, grid: { show: i === 0, stroke: grid }, ticks: { stroke: grid }, size: 64 });
     });
-    const u = new uPlot({
+    let u: uPlot;
+    try {
+    u = new uPlot({
       width: host.current.clientWidth || 800, height, scales, series, axes, legend: { live: true },
       cursor: { drag: { x: true, y: false, setScale: false }, focus: { prox: 16 } },
       hooks: {
@@ -80,7 +74,8 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
         }],
       },
     }, [[], ...series.slice(1).map(() => [])] as unknown as uPlot.AlignedData, host.current);
-    plot.current = u;
+    } catch (e) { plot.current = null; setFrameErr(`graph could not be created: ${String((e as Error)?.message ?? e).slice(0, 300)}`); return; } // T02: contained, shown in this panel
+    plot.current = u; plotGen.current++;
     const over = u.over;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault(); const x = u.scales.x; if (x.min == null || x.max == null) return;
@@ -98,14 +93,15 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
     ro.observe(host.current);
     return () => { ro.disconnect(); window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); u.destroy(); plot.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run, ids.join('|'), units.join('|'), stepped, reference?.label, height, document.documentElement.dataset.theme]);
+  }, [run, ids.join('|'), structure, units.join('|'), stepped, reference?.label, height, document.documentElement.dataset.theme]);
 
   // Display refresh loop (~30 Hz), decoupled from simulation rate
   useEffect(() => {
-    let raf = 0, last = 0, lastVer = -1;
+    let raf = 0, last = 0, lastVer = -1, lastGen = -1;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const u = plot.current; if (!u || !run || now - last < 33) return; last = now;
+      if (plotGen.current !== lastGen) { lastGen = plotGen.current; lastVer = -1; } // plot was rebuilt: redraw even if data is unchanged
       const s = st.current; if (!s.follow && lastVer === run.version && !s.range) return;
       const tMax = run.tMax;
       const [t0, t1] = s.follow ? [Math.max(0, tMax - liveWindowS), Math.max(tMax, 1e-9)] : s.range ?? [0, Math.max(tMax, 1e-9)];
@@ -160,12 +156,14 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
       {!run && <p className="note">No data. Start the source on the left. Nothing is shown until a real engine produces samples.</p>}
       {run && (
         <table className="readout num">
-          <thead><tr><th>channel</th><th>unit</th><th>@A</th><th>@B</th><th>Δ(B−A)</th><th>min</th><th>max</th><th>mean</th><th>RMS</th><th>n (visible raw)</th></tr></thead>
+          <thead><tr><th>channel</th><th>unit</th><th>@A</th><th>@B</th><th>Δ(B−A)</th><th>min</th><th>max</th><th>mean</th><th>RMS</th><th>n (visible raw)</th><th>missing</th></tr></thead>
           <tbody>
             {ids.map((id) => { const m = run.channels.get(id)?.meta; const s = stats(run, id, xr[0], xr[1]);
-              const a = cur.a != null ? valueAt(run, id, cur.a) : null, b = cur.b != null ? valueAt(run, id, cur.b) : null;
-              return <tr key={id}><td>{m?.label ?? id}</td><td>{m?.unit}</td><td>{fmt(a)}</td><td>{fmt(b)}</td><td>{a != null && b != null ? fmt(b - a) : '—'}</td>
-                <td>{fmt(s?.min)}</td><td>{fmt(s?.max)}</td><td>{fmt(s?.mean)}</td><td>{fmt(s?.rms)}</td><td>{s?.n ?? 0}</td></tr>; })}
+              const ha = cur.a != null ? valueAt(run, id, cur.a) : null, hb = cur.b != null ? valueAt(run, id, cur.b) : null;
+              const a = ha?.v ?? null, b = hb?.v ?? null;
+              const show = (h: typeof ha) => (h == null ? '—' : h.v == null ? `unknown${h.raw ? ` (${h.raw})` : ''}` : fmt(h.v) + (h.raw && h.raw.length > 1 ? ` (${h.raw})` : ''));
+              return <tr key={id}><td>{m?.label ?? id}</td><td>{m?.unit ?? 'no data yet'}</td><td>{show(ha)}</td><td>{show(hb)}</td><td>{a != null && b != null ? fmt(b - a) : '—'}</td>
+                <td>{fmt(s?.min)}</td><td>{fmt(s?.max)}</td><td>{fmt(s?.mean)}</td><td>{fmt(s?.rms)}</td><td>{s?.n ?? 0}</td><td>{s?.missing ?? 0}</td></tr>; })}
           </tbody>
         </table>
       )}
@@ -173,7 +171,7 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
         {cur.a != null && <span>A = {fmt(cur.a, 7)} s</span>}{cur.b != null && <span>B = {fmt(cur.b, 7)} s</span>}
         {dt != null && <span>Δt = {fmt(dt, 7)} s{dt !== 0 ? ` · 1/Δt = ${fmt(1 / Math.abs(dt))} Hz` : ''}</span>}
         {run && <span>dropped: {run.dropped} · rejected: {run.rejected}</span>}
-        <span>Display is decimated (min/max envelope); statistics and CSV use raw samples.</span>
+        <span>Display is decimated (min/max envelope); statistics and CSV use raw samples. Unknown observations (quality missing) are gaps and are excluded from statistics.</span>
         {msg && <span role="status">{msg}</span>}
         {frameErr && <span role="alert">Display error: {frameErr}</span>}
       </div>

@@ -23,3 +23,10 @@ test('mock source is never genuine', () => {
   const s = validateSample({ ...good, source: 'mock' });
   assert.ok(s.ok && !isGenuine(s.value));
 });
+test('1.1: optional raw logic state is validated (ADR 0008)', () => {
+  assert.equal(validateSample({ ...good, raw: 'U' }).ok, true);
+  assert.equal(validateSample({ ...good, raw: '10XZWLH-u' }).ok, true);
+  assert.equal(validateSample({ ...good, raw: '' }).ok, false);
+  assert.equal(validateSample({ ...good, raw: '2' }).ok, false);
+  assert.equal(validateSample({ ...good, raw: 'x'.repeat(65) }).ok, false);
+});

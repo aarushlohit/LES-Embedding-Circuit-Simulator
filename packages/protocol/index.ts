@@ -1,5 +1,13 @@
 // LES telemetry contract v1 (blueprint section 4). Created by AarushLohit.
 export const PROTOCOL_VERSION = 1;
+/** Contract revision 1.1 (ADR 0008): optional `raw` logic state; time resolution policy. Additive, v1 readers unaffected. */
+export const CONTRACT_REVISION = '1.1';
+/** Contract time resolution: integer nanoseconds. Sources whose distinct times collide at this resolution must refuse (ADR 0008). */
+export const TIME_RESOLUTION_NS = 1n;
+/** IEEE-754 doubles represent integers exactly up to 2^53; consumers that convert timeNs to float64 must reject beyond this. */
+export const MAX_EXACT_FLOAT_NS = 2n ** 53n;
+/** Raw logic state for HDL samples: one char per bit, IEEE 1164 nine-value alphabet (lower-case accepted from VCD). */
+export const RAW_LOGIC = /^[01UXZWLHuxzwlh-]{1,64}$/;
 // 'hdl' extends blueprint §4 (ADR 0006): executed user HDL is neither firmware nor a behavioral model.
 export const MODES = ['firmware', 'hdl', 'behavioral', 'replay', 'mock'] as const;
 export const CLOCKS = ['simulation', 'host_monotonic'] as const;
@@ -9,9 +17,11 @@ export type Sample = {
   runId: string; channelId: string; seq: number; timeNs: string;
   clock: (typeof CLOCKS)[number]; value: number; unit: string;
   quality: (typeof QUALITIES)[number]; source: Mode;
+  /** Optional (1.1): original logic state, e.g. 'U' or '10X1'. When quality is 'missing', `value` is a placeholder and must not be plotted or aggregated. */
+  raw?: string;
 };
 export const MAX_SAMPLE_BYTES = 1024;
-const KEYS = ['runId', 'channelId', 'seq', 'timeNs', 'clock', 'value', 'unit', 'quality', 'source'];
+const KEYS = ['runId', 'channelId', 'seq', 'timeNs', 'clock', 'value', 'unit', 'quality', 'source', 'raw'];
 const ID = /^[A-Za-z0-9_.:-]{1,64}$/;
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; errors: string[] };
@@ -30,6 +40,7 @@ export function validateSample(input: unknown): Validation<Sample> {
   if (typeof o.unit !== 'string' || o.unit.length > 16) errors.push('unit must be a string of at most 16 chars');
   if (!QUALITIES.includes(o.quality as never)) errors.push('quality invalid');
   if (!MODES.includes(o.source as never)) errors.push('source invalid');
+  if (o.raw !== undefined && (typeof o.raw !== 'string' || !RAW_LOGIC.test(o.raw))) errors.push('raw must be 1-64 IEEE 1164 logic characters');
   return errors.length ? { ok: false, errors } : { ok: true, value: o as unknown as Sample };
 }
 

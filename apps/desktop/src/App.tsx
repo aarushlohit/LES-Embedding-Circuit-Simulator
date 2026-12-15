@@ -1,6 +1,8 @@
 // Lohit Embedded Studio — desktop shell. Created by AarushLohit.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GraphPanel, type Reference } from './GraphPanel.tsx';
+import { Graph as GraphPanel } from './Graph.tsx';
+import type { Reference } from './GraphPanel.tsx';
+import { localeFix } from './locale-guard.ts';
 import { CircuitView } from './CircuitView.tsx';
 import { useAvr, useMotor, useSpiceRc, useVhdl, type MotorInputs } from './sources/useSources.ts';
 import { call, inTauri, type Capability } from './host.ts';
@@ -167,6 +169,7 @@ function About({ caps }: { caps: Capability[] }) {
       <h2 style={{ margin: 0 }}>{PRODUCT.name} ({PRODUCT.short})</h2>
       <p><strong>{PRODUCT.credit}</strong> · version {PRODUCT.version}<br />{PRODUCT.tagline}</p>
       <p className="note">Pre-alpha prototype. Not affiliated with or endorsed by any university or by Wokwi; diagram.json support is a documented subset. Numerical models are not certified hardware measurements.</p>
+      {localeFix?.replaced && <p className="note" data-locale-fix="">System locale "{localeFix.original ?? '(none)'}" is not a valid language tag; number formatting uses {localeFix.language}.</p>}
       <h3>Engines on this machine</h3>
       <table className="table"><tbody>{caps.map((c) => <tr key={c.id}><td>{c.id}</td><td>{c.available ? 'available' : 'unavailable'}</td><td className="note">{c.detail}</td></tr>)}</tbody></table>
       <h3>Third-party</h3><p className="note">avr8js (MIT), uPlot (MIT), React (MIT), Tauri (MIT/Apache-2.0). External tools (ngspice, GHDL) are invoked as separate programs and are not bundled.</p>
