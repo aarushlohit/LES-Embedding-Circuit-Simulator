@@ -1,0 +1,6 @@
+# T09 red run against 1728263 (build.rs = tauri_build::build(), capability core:default)
+test acl_test::tests::app_manifest_lists_every_registered_command ... FAILED
+test acl_test::tests::main_window_capability_grants_exactly_the_app_commands ... FAILED
+thread 'acl_test::tests::app_manifest_lists_every_registered_command' (248977) panicked at src/acl_test.rs:18:55:
+thread 'acl_test::tests::main_window_capability_grants_exactly_the_app_commands' (248978) panicked at src/acl_test.rs:33:9:
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s

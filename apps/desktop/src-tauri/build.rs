@@ -1,1 +1,19 @@
-fn main() { tauri_build::build() }
+// T09: every custom command is declared in the app manifest so Tauri generates allow-/deny- permissions for it;
+// capabilities/default.json then grants them to the main window only. Created by AarushLohit.
+fn main() {
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
+        "about",
+        "capabilities",
+        "spice_rc",
+        "ghdl_run",
+        "motor_start",
+        "motor_set",
+        "motor_stop",
+        "motor_pause",
+        "export_text",
+        "project_list",
+        "project_load",
+        "project_save",
+    ])))
+    .expect("failed to run tauri-build");
+}

@@ -1,7 +1,20 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: only LES's own typed commands plus core events. No shell, no fs, no http plugins.",
+  "description": "Main window only: exactly LES's own typed commands. No core:default, no shell/fs/http plugins, no remote origins (T09).",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "allow-about",
+    "allow-capabilities",
+    "allow-spice-rc",
+    "allow-ghdl-run",
+    "allow-motor-start",
+    "allow-motor-set",
+    "allow-motor-stop",
+    "allow-motor-pause",
+    "allow-export-text",
+    "allow-project-list",
+    "allow-project-load",
+    "allow-project-save"
+  ]
 }
