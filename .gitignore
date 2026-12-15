@@ -3,3 +3,5 @@ target/
 *.elf
 build/
 .DS_Store
+apps/desktop/dist/
+apps/desktop/src-tauri/gen/

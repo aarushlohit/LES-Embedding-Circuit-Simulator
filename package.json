@@ -6,10 +6,15 @@
   "description": "Lohit Embedded Studio (LES) - Created by AarushLohit",
   "author": "AarushLohit",
   "license": "UNLICENSED",
-  "workspaces": ["packages/*", "engines/avr"],
+  "workspaces": [
+    "packages/*",
+    "engines/avr",
+    "apps/desktop"
+  ],
   "scripts": {
     "build:firmware": "node tools/build-reference-firmware.mjs",
     "probe": "node tools/probe-capabilities.mjs",
-    "test": "node --test --test-reporter=spec packages/*/test/*.test.ts engines/avr/test/*.test.ts tests/contract/*.test.ts"
+    "test": "node --test --test-concurrency=1 --test-reporter=spec 'packages/*/test/*.test.ts' 'engines/*/test/*.test.ts' 'tests/*/*.test.ts'",
+    "test:rust": "cargo test --release --manifest-path engines/motor/Cargo.toml && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml"
   }
 }

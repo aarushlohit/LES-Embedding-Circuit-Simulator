@@ -7,7 +7,7 @@ const tools = {
   'avr-gcc': t('avr-gcc'), 'avr-objcopy': t('avr-objcopy'), 'arduino-cli': t('arduino-cli', ['version']),
   'qemu-system-xtensa': t('qemu-system-xtensa'), 'qemu-system-arm': t('qemu-system-arm'),
   'arm-none-eabi-gcc': t('arm-none-eabi-gcc'), 'xtensa-esp32-elf-gcc': t('xtensa-esp32-elf-gcc'),
-  ghdl: t('ghdl'), ngspice: t('ngspice'), 'cargo-tauri': t('cargo', ['tauri', '--version']), node: t('node'), cargo: t('cargo'), python3: t('python3'),
+  ghdl: t('ghdl'), 'arduino-cli-esp32': t('arduino-cli', ['core', 'list']), unicorn: t(process.env.LES_EMU_PY ?? 'python3', ['-c', 'import unicorn;print("unicorn",unicorn.__version__)']), tensorflow: t(process.env.LES_PY ?? 'python3', ['-c', 'import os;os.environ["TF_CPP_MIN_LOG_LEVEL"]="3";import tensorflow as tf;print("tensorflow",tf.__version__)']), ngspice: t('ngspice'), 'cargo-tauri': t('cargo', ['tauri', '--version']), node: t('node'), cargo: t('cargo'), python3: t('python3'),
 };
 const p = (k) => tools[k].present;
 const cap = (status, why) => ({ status, why });
@@ -15,12 +15,13 @@ const out = {
   generatedAt: new Date().toISOString(), host: { platform: os.platform(), arch: os.arch(), release: os.release() }, tools,
   capabilities: {
     'avr-firmware-emulation': p('avr-gcc') ? cap('available', 'avr-gcc + avr8js (npm) executed; see engines/avr tests') : cap('blocked', 'avr-gcc missing'),
-    'esp32-firmware-emulation': cap('blocked', p('qemu-system-xtensa') && p('xtensa-esp32-elf-gcc') ? 'toolchain present but peripheral (ADC/PWM/timer) tests not yet written' : 'no Xtensa QEMU or ESP32 compiler on this host; irrigation uses explicitly BEHAVIORAL model'),
-    'arm7-lpc2148': cap('blocked', p('arm-none-eabi-gcc') && p('qemu-system-arm') ? 'toolchain present; LPC2148 MMIO model not implemented' : 'no ARM toolchain/QEMU on this host; LPC2148 peripherals not verified anywhere'),
-    'vhdl': p('ghdl') ? cap('available-untested', 'ghdl present, no testbench yet') : cap('blocked', 'ghdl missing'),
-    'analog-spice': p('ngspice') ? cap('available-untested', 'ngspice present, no netlist tests yet') : cap('blocked', 'ngspice missing'),
-    'tinyml': cap('not-investigated', 'Gate A item 6 deferred'),
-    'desktop-packaging': p('cargo-tauri') ? cap('available-untested', 'tauri-cli present') : cap('blocked', 'tauri-cli not installed; only this Linux host available, no Windows/macOS runners'),
+    'esp32-firmware-emulation': p('qemu-system-xtensa') && p('arduino-cli') ? cap('partial', 'boot/UART/timers verified; GPIO, LEDC, ADC unsupported in Espressif QEMU (engines/esp32 tests)') : cap('blocked', 'Espressif QEMU or arduino-cli missing'),
+    'arm-instruction': p('arm-none-eabi-gcc') && p('unicorn') ? cap('available', 'Unicorn ARM926 + QEMU cross-check; NOT ARM7TDMI (engines/arm tests)') : cap('blocked', 'ARM toolchain or unicorn missing'),
+    'lpc2148-gpio': p('unicorn') ? cap('behavioral-model', 'LES MMIO model, unverified against datasheet') : cap('blocked', 'unicorn missing'),
+    'vhdl': p('ghdl') ? cap('available', 'GHDL testbenches + VCD telemetry (engines/vhdl tests)') : cap('blocked', 'ghdl missing'),
+    'analog-spice': p('ngspice') ? cap('available', 'ngspice DC/RC/diode/BJT reference tests (engines/analog)') : cap('blocked', 'ngspice missing'),
+    'tinyml': p('tensorflow') ? cap('host-only', 'INT8 conversion + host TFLite interpreter; TFLite Micro not built') : cap('blocked', 'tensorflow missing'),
+    'desktop-packaging': p('cargo-tauri') ? cap('linux-x64-only', 'tauri-cli present; Windows/macOS untested') : cap('blocked', 'tauri-cli not installed; only this Linux host available, no Windows/macOS runners'),
   },
 };
 writeFileSync(new URL('../docs/validation/capability-probe.json', import.meta.url), JSON.stringify(out, null, 2) + '\n');

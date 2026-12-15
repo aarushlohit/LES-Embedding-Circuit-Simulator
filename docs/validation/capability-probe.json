@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T18:05:40.075Z",
+  "generatedAt": "2026-12-15T18:52:30.952Z",
   "host": {
     "platform": "linux",
     "arch": "x64",
@@ -15,28 +15,47 @@
       "version": "GNU objcopy (GNU Binutils) 2.43.90.20250122"
     },
     "arduino-cli": {
-      "present": false
+      "present": true,
+      "version": "arduino-cli  Version: 1.6.0 Commit: 50a0e80da Date: 2026-11-10T15:30:50Z"
     },
     "qemu-system-xtensa": {
-      "present": false
+      "present": true,
+      "version": "QEMU emulator version 9.2.2 (esp_develop_9.2.2_20261109)"
     },
     "qemu-system-arm": {
-      "present": false
+      "present": true,
+      "version": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1+b1)"
     },
     "arm-none-eabi-gcc": {
-      "present": false
+      "present": true,
+      "version": "arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119"
     },
     "xtensa-esp32-elf-gcc": {
       "present": false
     },
     "ghdl": {
-      "present": false
+      "present": true,
+      "version": "GHDL 5.0.1 (Debian 5.0.1+dfsg-1+b1) [Dunoon edition]"
+    },
+    "arduino-cli-esp32": {
+      "present": true,
+      "version": "ID          Installed Latest Name"
+    },
+    "unicorn": {
+      "present": true,
+      "version": "unicorn 2.1.4"
+    },
+    "tensorflow": {
+      "present": true,
+      "version": "tensorflow 2.22.0"
     },
     "ngspice": {
-      "present": false
+      "present": true,
+      "version": "******"
     },
     "cargo-tauri": {
-      "present": false
+      "present": true,
+      "version": "tauri-cli 2.13.1"
     },
     "node": {
       "present": true,
@@ -57,28 +76,32 @@
       "why": "avr-gcc + avr8js (npm) executed; see engines/avr tests"
     },
     "esp32-firmware-emulation": {
-      "status": "blocked",
-      "why": "no Xtensa QEMU or ESP32 compiler on this host; irrigation uses explicitly BEHAVIORAL model"
+      "status": "partial",
+      "why": "boot/UART/timers verified; GPIO, LEDC, ADC unsupported in Espressif QEMU (engines/esp32 tests)"
     },
-    "arm7-lpc2148": {
-      "status": "blocked",
-      "why": "no ARM toolchain/QEMU on this host; LPC2148 peripherals not verified anywhere"
+    "arm-instruction": {
+      "status": "available",
+      "why": "Unicorn ARM926 + QEMU cross-check; NOT ARM7TDMI (engines/arm tests)"
+    },
+    "lpc2148-gpio": {
+      "status": "behavioral-model",
+      "why": "LES MMIO model, unverified against datasheet"
     },
     "vhdl": {
-      "status": "blocked",
-      "why": "ghdl missing"
+      "status": "available",
+      "why": "GHDL testbenches + VCD telemetry (engines/vhdl tests)"
     },
     "analog-spice": {
-      "status": "blocked",
-      "why": "ngspice missing"
+      "status": "available",
+      "why": "ngspice DC/RC/diode/BJT reference tests (engines/analog)"
     },
     "tinyml": {
-      "status": "not-investigated",
-      "why": "Gate A item 6 deferred"
+      "status": "host-only",
+      "why": "INT8 conversion + host TFLite interpreter; TFLite Micro not built"
     },
     "desktop-packaging": {
-      "status": "blocked",
-      "why": "tauri-cli not installed; only this Linux host available, no Windows/macOS runners"
+      "status": "linux-x64-only",
+      "why": "tauri-cli present; Windows/macOS untested"
     }
   }
 }

@@ -1,6 +1,7 @@
 // LES telemetry contract v1 (blueprint section 4). Created by AarushLohit.
 export const PROTOCOL_VERSION = 1;
-export const MODES = ['firmware', 'behavioral', 'replay', 'mock'] as const;
+// 'hdl' extends blueprint §4 (ADR 0006): executed user HDL is neither firmware nor a behavioral model.
+export const MODES = ['firmware', 'hdl', 'behavioral', 'replay', 'mock'] as const;
 export const CLOCKS = ['simulation', 'host_monotonic'] as const;
 export const QUALITIES = ['valid', 'estimated', 'missing', 'overrange'] as const;
 export type Mode = (typeof MODES)[number];
