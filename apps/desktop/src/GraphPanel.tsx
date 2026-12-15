@@ -35,7 +35,9 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
 
   // (Re)create plot when channel set / theme-affecting structure changes
   useEffect(() => {
-    if (!host.current) return;
+    // No uPlot until at least one requested channel has data: WebKitGTK drew an empty plot's axes before uPlot had sized
+    // them (uncaught TypeError outside React, one per empty panel; T02 red evidence). The note below covers this state.
+    if (!host.current || !run || metas.length === 0) { plot.current = null; return; }
     const fg = css('--fg'), grid = css('--grid'), fg3 = css('--fg-3');
     const scales: uPlot.Scales = { x: { time: false } };
     const unitList = units.length ? units : ['—'];
@@ -97,10 +99,13 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
 
   // Display refresh loop (~30 Hz), decoupled from simulation rate
   useEffect(() => {
-    let raf = 0, last = 0, lastVer = -1, lastGen = -1;
+    let raf = 0, last = 0, lastVer = -1, lastGen = -1, seenStructure = -1;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const u = plot.current; if (!u || !run || now - last < 33) return; last = now;
+      if (!run || now - last < 33) return; last = now;
+      const u = plot.current;
+      // no plot yet (no requested channel has data): re-render when a channel appears so the plot gets created (T03)
+      if (!u) { if (run.structure !== seenStructure) { seenStructure = run.structure; setTick((x) => (x + 1) % 1_000_000); } return; }
       if (plotGen.current !== lastGen) { lastGen = plotGen.current; lastVer = -1; } // plot was rebuilt: redraw even if data is unchanged
       const s = st.current; if (!s.follow && lastVer === run.version && !s.range) return;
       const tMax = run.tMax;
@@ -119,7 +124,9 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
     return () => cancelAnimationFrame(raf);
   }, [run, ids.join('|'), liveWindowS, reference]);
 
-  useEffect(() => { plot.current?.redraw(false, false); }, [cur]);
+  // Cursor overlay redraw. Only once uPlot has completed its first sized commit (status 1): redraw(false, false) before that
+  // drew axes that had never been laid out, an uncaught TypeError in WebKitGTK on every panel remount (T02 red evidence).
+  useEffect(() => { const u = plot.current; if (u && u.status === 1) u.redraw(false, false); }, [cur]);
 
   const onKey = (e: React.KeyboardEvent) => {
     const t = st.current.hoverT; const k = e.key.toLowerCase();
@@ -154,6 +161,7 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
       </header>
       <div className="plot" ref={host} tabIndex={0} onKeyDown={onKey} aria-label={`${title} plot. Drag to zoom, wheel to zoom, Shift-drag to pan, double-click for live, A/B to place cursors.`} />
       {!run && <p className="note">No data. Start the source on the left. Nothing is shown until a real engine produces samples.</p>}
+      {run && metas.length === 0 && <p className="note" data-waiting="">Run started; waiting for the first samples of these channels.</p>}
       {run && (
         <table className="readout num">
           <thead><tr><th>channel</th><th>unit</th><th>@A</th><th>@B</th><th>Δ(B−A)</th><th>min</th><th>max</th><th>mean</th><th>RMS</th><th>n (visible raw)</th><th>missing</th></tr></thead>
