@@ -1,0 +1,14 @@
+// Thin typed bridge to the Rust host. Outside Tauri (plain browser dev) host-only features report unavailable.
+import { invoke, Channel } from '@tauri-apps/api/core';
+export const inTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+export async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  if (!inTauri()) throw new Error('Desktop host not available (running in a plain browser)');
+  return invoke<T>(cmd, args);
+}
+export { Channel };
+export type Capability = { id: string; available: boolean; detail: string };
+export async function exportText(fileName: string, content: string): Promise<string> {
+  if (inTauri()) return call<string>('export_text', { fileName, content });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type: 'text/csv' })); a.download = fileName; a.click();
+  return `browser download: ${fileName}`;
+}

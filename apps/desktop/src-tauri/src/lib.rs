@@ -1,0 +1,53 @@
+//! Lohit Embedded Studio desktop host. Created by AarushLohit.
+//!
+//! Security posture (see docs/threat-model.md):
+//! - Only the typed commands below are exposed. No shell/fs/http plugins.
+//! - External tools come from a fixed allowlist, take only Rust-built arguments, run on BUNDLED
+//!   fixtures inside a fresh temp dir, with a timeout and kill. Student code is never compiled or run
+//!   here until sandboxing exists (threat T4).
+//! - Project files are restricted to fixed names under the app's projects root, written atomically.
+
+pub mod motor_run;
+pub mod projects;
+pub mod tools;
+
+use serde::Serialize;
+
+pub const PRODUCT: &str = "Lohit Embedded Studio";
+pub const CREDIT: &str = "Created by AarushLohit";
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct About {
+    product: &'static str,
+    credit: &'static str,
+    version: &'static str,
+    motor_model: &'static str,
+}
+
+#[tauri::command]
+fn about() -> About {
+    About { product: PRODUCT, credit: CREDIT, version: VERSION, motor_model: les_motor::MODEL_VERSION }
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .manage(motor_run::MotorState::default())
+        .invoke_handler(tauri::generate_handler![
+            about,
+            tools::capabilities,
+            tools::spice_rc,
+            tools::ghdl_run,
+            motor_run::motor_start,
+            motor_run::motor_set,
+            motor_run::motor_stop,
+            motor_run::motor_pause,
+            projects::export_text,
+            projects::project_list,
+            projects::project_load,
+            projects::project_save,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Lohit Embedded Studio");
+}

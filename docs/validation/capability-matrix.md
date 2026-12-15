@@ -24,6 +24,5 @@ Tolerances were chosen by the implementer before running and are recorded in eac
 ## Desktop / product
 | Capability | Status | Notes |
 |---|---|---|
-| Tauri 2 host (Linux x64) | implemented, host unit tests | builds against WebKitGTK 2.54.3 via dev sysroot; Windows/macOS **untested** |
-| Graph Studio, circuit canvas, JSON editor, undo/redo, projects | see docs/validation/desktop.md | |
+| Tauri 2 desktop slice (Linux x64) | implemented, host unit tests + real-app e2e (12 checks; flaky 2/9 runs, unexplained) | details in docs/validation/desktop.md; Windows/macOS **untested** |
 | Installers, signing, updater, sandbox, Firebase, AutoFix, Agent Prompt, .lesproj ZIP | **not implemented** | |

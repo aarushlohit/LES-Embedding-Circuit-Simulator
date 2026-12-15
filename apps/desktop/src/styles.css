@@ -1,0 +1,116 @@
+/* Lohit Embedded Studio — monochrome Liquid Glass-inspired design tokens. Created by AarushLohit.
+   Chrome is translucent; plots, code, canvas and numbers sit on opaque surfaces (blueprint §2). */
+:root, [data-theme='light'] {
+  --bg: #ffffff; --fg: #0a0a0a; --fg-2: #3d3d3d; --fg-3: #6b6b6b; --line: rgba(0, 0, 0, 0.12); --line-strong: rgba(0, 0, 0, 0.28);
+  --glass: rgba(255, 255, 255, 0.62); --glass-hi: rgba(255, 255, 255, 0.85); --surface: #ffffff; --surface-2: #f4f4f4;
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9) inset; --invert-bg: #0a0a0a; --invert-fg: #ffffff;
+  --grid: rgba(0, 0, 0, 0.08); --focus: #000000;
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  --bg: #000000; --fg: #f5f5f5; --fg-2: #c8c8c8; --fg-3: #8e8e8e; --line: rgba(255, 255, 255, 0.14); --line-strong: rgba(255, 255, 255, 0.32);
+  --glass: rgba(28, 28, 28, 0.58); --glass-hi: rgba(44, 44, 44, 0.8); --surface: #0d0d0d; --surface-2: #171717;
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.06) inset; --invert-bg: #f5f5f5; --invert-fg: #000000;
+  --grid: rgba(255, 255, 255, 0.09); --focus: #ffffff;
+  color-scheme: dark;
+}
+:root { --r-lg: 16px; --r-md: 12px; --r-sm: 8px; --s1: 8px; --s2: 16px; --s3: 24px; --blur: 18px; --dur: 160ms;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, Cantarell, sans-serif; font-size: 13px; }
+[data-reduce-transparency='true'] { --glass: var(--surface-2); --glass-hi: var(--surface); --blur: 0px; }
+[data-reduce-motion='true'] { --dur: 0ms; }
+@media (prefers-reduced-motion: reduce) { :root { --dur: 0ms; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --glass: var(--surface-2); --glass-hi: var(--surface); } }
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; }
+.mono, code, textarea, .num { font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+
+.app { display: grid; grid-template-rows: auto 1fr auto; height: 100%; }
+.glass { background: var(--glass); -webkit-backdrop-filter: blur(var(--blur)) saturate(1.2); backdrop-filter: blur(var(--blur)) saturate(1.2);
+  border: 1px solid var(--line); box-shadow: var(--shadow); }
+.topbar { margin: var(--s1); border-radius: var(--r-lg); padding: 6px 10px; display: flex; align-items: center; gap: var(--s2); position: relative; z-index: 2; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -0.01em; }
+.brand img { width: 22px; height: 22px; border-radius: 6px; }
+.brand small { font-weight: 450; color: var(--fg-3); }
+.tabs { display: flex; gap: 4px; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass-hi); }
+.tabs button { border: 0; background: transparent; padding: 5px 14px; border-radius: 999px; cursor: pointer; color: var(--fg-2); transition: background var(--dur); }
+.tabs button[aria-selected='true'] { background: var(--invert-bg); color: var(--invert-fg); }
+.spacer { flex: 1; }
+.pill { border: 1px solid var(--line-strong); background: var(--glass-hi); border-radius: 999px; padding: 4px 12px; cursor: pointer; white-space: nowrap; }
+.pill:hover:not(:disabled) { border-color: var(--fg); }
+.pill:disabled { opacity: 0.45; cursor: not-allowed; }
+.pill.primary { background: var(--invert-bg); color: var(--invert-fg); border-color: var(--invert-bg); }
+.pill.on { background: var(--fg); color: var(--bg); }
+
+.main { display: grid; grid-template-columns: 320px 1fr; gap: var(--s1); padding: 0 var(--s1); min-height: 0; }
+.side { border-radius: var(--r-lg); padding: var(--s2); overflow: auto; display: flex; flex-direction: column; gap: var(--s2); }
+.content { overflow: auto; display: flex; flex-direction: column; gap: var(--s1); min-width: 0; padding-bottom: var(--s1); }
+.section h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-3); font-weight: 600; }
+.card { border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px; background: var(--glass-hi); display: flex; flex-direction: column; gap: 8px; }
+.card .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.card label { display: grid; grid-template-columns: 92px 1fr 64px; gap: 6px; align-items: center; color: var(--fg-2); }
+.card input[type='range'] { accent-color: var(--fg); width: 100%; }
+.card input[type='number'], .field { border: 1px solid var(--line-strong); background: var(--surface); border-radius: var(--r-sm); padding: 4px 6px; width: 100%; }
+.note { color: var(--fg-3); font-size: 12px; line-height: 1.4; }
+.ack { font-size: 11px; color: var(--fg-2); }
+.unavailable { border-style: dashed; }
+.unavailable::before { content: 'Unavailable'; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--fg-3); color: var(--fg-3); border-radius: 999px; padding: 1px 6px; align-self: flex-start; }
+
+/* Provenance badges: shape + text, never colour alone */
+.badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; border-radius: 999px; padding: 2px 8px; border: 1px solid var(--line-strong); white-space: nowrap; }
+.badge::before { content: ''; width: 8px; height: 8px; display: inline-block; border: 1.5px solid currentColor; }
+.badge.firmware::before { background: currentColor; }               /* filled square  = executed firmware */
+.badge.hdl::before { background: currentColor; transform: rotate(45deg) scale(0.85); } /* filled diamond = HDL */
+.badge.model::before { border-radius: 50%; }                         /* hollow circle  = numerical model */
+.badge.replay::before { border-style: dashed; }
+.badge.mock { background: var(--invert-bg); color: var(--invert-fg); }
+
+/* Graph: opaque surface for legibility */
+.graph { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 10px 12px; }
+.graph header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.graph header h4 { margin: 0; font-size: 13px; font-weight: 600; }
+.graph .tools { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.graph .tools .pill { padding: 2px 9px; font-size: 12px; }
+.graph .plot { position: relative; }
+.graph .plot:focus-visible { outline-offset: 4px; }
+.readout { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11.5px; }
+.readout th, .readout td { text-align: right; padding: 2px 6px; border-top: 1px solid var(--line); }
+.readout th:first-child, .readout td:first-child { text-align: left; }
+.graph .meta { font-size: 11px; color: var(--fg-3); display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+.uplot, .u-wrap { font-family: inherit; }
+.u-legend { font-size: 11.5px; }
+.u-select { background: rgba(127, 127, 127, 0.18); }
+
+/* Circuit */
+.circuit { display: grid; grid-template-columns: 1fr 420px; gap: var(--s1); min-height: 560px; }
+.canvas { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); position: relative; overflow: hidden; }
+.canvas svg { width: 100%; height: 100%; display: block; touch-action: none; }
+.canvas .grid-bg { stroke: var(--grid); }
+.part-body { fill: var(--surface-2); stroke: var(--fg); stroke-width: 1.2; }
+.part-label { fill: var(--fg); font-size: 11px; font-weight: 600; }
+.pin { fill: var(--surface); stroke: var(--fg); stroke-width: 1; cursor: crosshair; }
+.pin.armed { fill: var(--fg); }
+.pin-label { fill: var(--fg-3); font-size: 8px; }
+.wire { stroke-width: 2.2; fill: none; cursor: pointer; }
+.wire.selected { stroke-width: 4; stroke-dasharray: 6 3; }
+.led-glow { fill: var(--fg); }
+.editor { display: flex; flex-direction: column; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 10px; }
+.editor textarea { flex: 1; min-height: 360px; resize: none; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); padding: 8px; font-size: 12px; line-height: 1.45; tab-size: 2; }
+.diag { font-size: 12px; max-height: 140px; overflow: auto; margin: 0; padding-left: 18px; }
+.diag li.error::marker { content: '✕ '; }
+.diag li.warning::marker { content: '! '; }
+.toolbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+.statusbar { margin: var(--s1); border-radius: var(--r-md); padding: 4px 12px; display: flex; gap: var(--s2); font-size: 12px; color: var(--fg-2); align-items: center; }
+.statusbar .credit { font-weight: 600; color: var(--fg); }
+.toast { position: fixed; right: 16px; bottom: 52px; max-width: 520px; border-radius: var(--r-md); padding: 10px 14px; z-index: 10; font-size: 12px; }
+.about { max-width: 720px; line-height: 1.55; }
+.table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.table td, .table th { border-top: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+
+/* uPlot defaults use a coloured cursor; keep chrome monochrome */
+.u-cursor-x, .u-cursor-y { border-color: var(--fg-3) !important; }
+.u-cursor-pt { border-color: var(--fg) !important; }
