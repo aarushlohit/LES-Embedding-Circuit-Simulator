@@ -26,6 +26,7 @@ An [independent engineering review](independent-engineering-review.md) assessed 
 |---|---|---|
 | Tauri 2 desktop slice (Linux x64) | automated-verified on this host | 24 host tests; **52/52 isolated e2e runs** (19 asserted checks each) across en_US.UTF-8, LANG=C, LC_ALL=C.UTF-8 and LC_ALL=C on Xvfb (docs/validation/e2e-matrix-2026-12-16.md). Least-privilege IPC is enforced at runtime. Projects are transactional and confined. | Windows/macOS **untested**. A locked or hidden display stalls WebKit rendering (the plot catches up when shown). The historical flake's root cause is not provable. Not packaged or signed. |
 | Installers, signing, updater, sandbox, Firebase, AutoFix, Agent Prompt, .lesproj ZIP | **not implemented** | |
+| Security verification (fuzz/property tests, CSP audit, dependency + secret scans) | automated-verified (implementer, 2026-12-16) | tests/security (22/22 pass); 3 fuzz-found telemetry defects fixed (SEC-01..03); npm audit, cargo-audit, cargo-deny: 0 advisories; trufflehog/grep: 0 secrets — docs/validation/security-scan-2026-12-16.md. Bounded random testing, not proof; CSP runtime enforcement not verified (needs e2e); `.lesproj` and Rust IPC not fuzzed; gitleaks unavailable. |
 
 ## Independent review run (16 December 2026)
 

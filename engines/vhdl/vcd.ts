@@ -2,7 +2,7 @@
 // Guarantees (T06): every IEEE 1164 state is preserved in `raw`; U/X/Z/W/- become quality 'missing' (never a valid number);
 // L/H resolve to 0/1 with raw kept; signedness only from the VCD `integer` type or explicit caller metadata;
 // channel ids are unique, bounded and stable; malformed or unsupported input throws a diagnostic; resource use is bounded.
-import type { Sample } from '../../packages/protocol/index.ts';
+import { MAX_EXACT_FLOAT_NS, type Sample } from '../../packages/protocol/index.ts';
 
 const UNIT_FS: Record<string, bigint> = { s: 10n ** 15n, ms: 10n ** 12n, us: 10n ** 9n, ns: 10n ** 6n, ps: 1000n, fs: 1n };
 export type VcdVar = { id: string; type: string; name: string; range?: string; width: number; scope: string };
@@ -117,6 +117,7 @@ export function vcdToTelemetry(v: Vcd, runId: string, include?: (x: VcdVar) => b
   const seq = new Map<string, number>(); const samples: Sample[] = [];
   for (const ch of v.changes) for (const c of byId.get(ch.id) ?? []) {
     if (ch.tFs % 1_000_000n !== 0n) fail(`time ${ch.tFs} fs is finer than 1 ns; telemetry contract 1.1 cannot represent it (ADR 0008)`);
+    if (ch.tFs / 1_000_000n > MAX_EXACT_FLOAT_NS) fail(`time ${ch.tFs / 1_000_000n} ns is beyond 2^53 ns; telemetry consumers cannot represent it exactly (ADR 0008 §3)`);
     if (samples.length >= LIMITS.maxSamples) fail(`more than ${LIMITS.maxSamples} samples (aliases multiply changes)`);
     const raw = extendBits(ch.bits, c.width);
     const known = /^[01lh]+$/i.test(raw);

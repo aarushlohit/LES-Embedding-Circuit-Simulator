@@ -1,0 +1,92 @@
+# Security fuzz red run against ad9a128 (unfixed engines/vhdl/vcd.ts, engines/analog/timebase.ts, apps/desktop/src/sources/spiceTable.ts)
+# Command: node --test tests/security/fuzz-regressions.test.ts tests/security/vcd-fuzz.test.ts tests/security/spice-fuzz.test.ts (seed 31793190)
+
+## Minimal failing inputs (scratch repro, actual output)
+VCD 1 ns #9007199254740993 -> timeNs 9007199254740993 validateSample.ok = true
+VCD 1 s #9007199254740993 -> timeNs 9007199254740993000000000 validateSample.ok = false
+VCD 1 ns #9999999999999999999 -> timeNs 9999999999999999999 validateSample.ok = true
+VCD 1 s #9999999999999999999 -> timeNs 9999999999999999999000000000 validateSample.ok = false
+SPICE "time v(a)\n0 1\n1e7 2" -> ok 0:true:spice.v_a 10000000000000000:true:spice.v_a
+SPICE "time v(a)\n0 1\n1e12 2" -> ok 0:true:spice.v_a 1000000000000000000000:false:spice.v_a
+SPICE "time v(a)\n0 1\n1e300 2" -> threw RangeError The number Infinity cannot be converted to a BigInt because it is not an integer
+SPICE "time v(a) v(a)\n0 1 1\n1e-6 2 2" -> ok 0:true:spice.v_a 1000:true:spice.v_a 0:true:spice.v_a 1000:true:spice.v_a
+
+## Test run
+✖ SEC-01 VCD: times beyond 2^53 ns are refused with a VcdError instead of emitting contract-invalid or unplottable samples (1.977767ms)
+✖ SEC-02 SPICE: times beyond 2^53 ns (incl. float overflow to Infinity) are refused with TimeResolutionError, not RangeError or invalid samples (0.540507ms)
+✖ SEC-03 SPICE: duplicate column names are refused instead of merging two series into one channel with repeated seq (0.196083ms)
+✔ baseline: an ngspice-shaped table converts and satisfies every property (4.113836ms)
+✖ fuzz: mutated ngspice table only raises diagnostics and never emits an invalid sample (12.936662ms)
+✖ fuzz: generated tables (huge/odd times, duplicate and edge column names, odd numerics) obey the properties (0.705971ms)
+✔ adversarial: row bound, wide rows, empty and whitespace-only input (86.665285ms)
+✔ baseline: the GHDL-shaped fixture converts and satisfies every property (5.604009ms)
+✔ fuzz: mutated VCD only ever raises VcdError and never emits an invalid sample (446.909965ms)
+✖ fuzz: generated VCD (random widths, types, timescales, huge times, deep scopes) obeys the properties (1.334616ms)
+✔ adversarial: size bound, non-ASCII, unterminated blocks, many tokens (51.043539ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 5
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 611.202481
+✖ failing tests:
+test at tests/security/fuzz-regressions.test.ts:12:1
+✖ SEC-01 VCD: times beyond 2^53 ns are refused with a VcdError instead of emitting contract-invalid or unplottable samples (1.977767ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception: 1 s #9999999999999999999
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }
+test at tests/security/fuzz-regressions.test.ts:20:1
+✖ SEC-02 SPICE: times beyond 2^53 ns (incl. float overflow to Infinity) are refused with TimeResolutionError, not RangeError or invalid samples (0.540507ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception (TimeResolutionError): 1e7
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }
+test at tests/security/fuzz-regressions.test.ts:26:1
+✖ SEC-03 SPICE: duplicate column names are refused instead of merging two series into one channel with repeated seq (0.196083ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /duplicate ngspice column/,
+    operator: 'throws',
+    diff: 'simple'
+  }
+test at tests/security/spice-fuzz.test.ts:52:1
+✖ fuzz: mutated ngspice table only raises diagnostics and never emits an invalid sample (12.936662ms)
+  AssertionError [ERR_ASSERTION]: timeNs 37000000000000000000 is beyond 2^53 ns and would be dropped by every consumer
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+test at tests/security/spice-fuzz.test.ts:58:1
+✖ fuzz: generated tables (huge/odd times, duplicate and edge column names, odd numerics) obey the properties (0.705971ms)
+  AssertionError [ERR_ASSERTION]: only Error/TimeResolutionError may escape, got RangeError: The number Infinity cannot be converted to a BigInt because it is not an integer
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+test at tests/security/vcd-fuzz.test.ts:109:1
+✖ fuzz: generated VCD (random widths, types, timescales, huge times, deep scopes) obeys the properties (1.334616ms)
+  AssertionError [ERR_ASSERTION]: timeNs 214748365500000000 is beyond 2^53 ns and would be dropped by every consumer
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
