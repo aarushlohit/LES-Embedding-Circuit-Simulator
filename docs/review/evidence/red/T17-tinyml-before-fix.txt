@@ -1,0 +1,14 @@
+# T17 evidence (before fix, at d930018). Measured 2026-12-16 with TF 2.22 on the seeded fixture (400 test samples).
+# 1. Old check: per-layer, fed with the INTERPRETER's own intermediate tensors (not chained), float requantisation with
+#    np.round (ties to even) and an allowance of +-1 LSB. It could not detect a 1-LSB kernel deviation, and a layer-1
+#    error could not propagate into the layer-2 check.
+# 2. The default tf.lite.Interpreter executes through the XNNPACK delegate: op list
+#    ["FULLY_CONNECTED","FULLY_CONNECTED","DELEGATE","DELEGATE"]. The old check therefore never verified TFLite's own
+#    integer kernels (the family TFLite Micro uses) and did not report this.
+# 3. Not asserted before: output dtype, op list, weight/bias zero points, bias scale = input_scale*weight_scale.
+# 4. "accuracy" was reported without a label marking it as synthetic-fixture accuracy.
+# Rounding-variant measurement (chained, BUILTIN_REF kernels, scratch script variants.py):
+double final mismatches 6 layer1 mismatches 10
+double+f32 final mismatches 6 layer1 mismatches 10
+single final mismatches 0 layer1 mismatches 0
+single+f32 final mismatches 0 layer1 mismatches 0

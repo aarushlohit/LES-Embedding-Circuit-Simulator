@@ -1,5 +1,5 @@
-// Tolerances fixed before running: RMS/normalize vs numpy 1e-12; INT8 kernels vs independent integer
-// reference <= 1 LSB; float TFLite vs Keras 1e-4; INT8/float decision agreement >= 0.98.
+// Tolerances fixed before running: RMS/normalize vs numpy 1e-12; INT8 network vs independent chained fixed-point
+// reference: exact (T17; was <= 1 LSB per layer with interpreter intermediates); float TFLite vs Keras 1e-4; INT8/float decision agreement >= 0.98.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -24,12 +24,25 @@ test('Exp13 normalize + centered RMS: TS == independent numpy oracle (1e-12)', {
   assert.equal(o.results[windows.length - 1].rms, 1); // full-swing square wave
 });
 
-test('Exp14 genuine INT8 conversion: int8 I/O, kernels match independent integer math, float parity', { skip: hasTf ? false : 'tensorflow missing (set LES_PY)', timeout: 300_000 }, () => {
+test('Exp14 genuine INT8 conversion: whole network equals an independent chained fixed-point reference; quant params per spec', { skip: hasTf ? false : 'tensorflow missing (set LES_PY)', timeout: 300_000 }, () => {
   const r = py('int8');
   assert.match(r.runtime, /NOT TFLite Micro/); assert.match(r.data, /synthetic/);
-  assert.equal(r.input_dtype, 'int8');
-  for (const c of r.int8_kernel_checks) { assert.equal(c.dtype, 'int8'); assert.ok(c.max_lsb_diff <= 1, JSON.stringify(c)); assert.equal(c.samples, 400); }
+  assert.equal(r.input_dtype, 'int8'); assert.equal(r.output_dtype, 'int8');
+  assert.deepEqual(r.ops, ['FULLY_CONNECTED', 'FULLY_CONNECTED'], 'exactly two integer FC ops, no float fallbacks or (de)quantize ops');
+  assert.equal(r.requant_self_test, 'ok');
+  for (const c of r.int8_layer_checks) {
+    assert.equal(c.weight_dtype, 'int8'); assert.equal(c.bias_dtype, 'int32'); assert.equal(c.out_dtype, 'int8');
+    assert.equal(c.weight_zero_points_all_zero, true, 'int8 weights are symmetric (zero point 0)');
+    assert.equal(c.bias_zero_points_all_zero, true);
+    assert.ok(c.bias_scale_rel_err <= 1e-6, `bias scale must equal input_scale*weight_scale: ${c.bias_scale_rel_err}`);
+  }
+  // T17: chained reference from the quantised input only, 400 test samples + 5 saturating probes, EXACT equality
+  assert.equal(r.chained_reference.samples, 405); assert.ok(r.chained_reference.saturating_probes >= 3);
+  assert.equal(r.chained_reference.mismatches, 0, JSON.stringify(r.chained_reference.first_mismatch));
+  assert.match(r.chained_reference.kernels, /BUILTIN_REF/);
+  console.log('TINYML_ROUNDING', JSON.stringify(r.rounding_variants), 'DEFAULT_PATH', JSON.stringify(r.default_interpreter_path));
   assert.ok(r.float_vs_keras_max_abs <= 1e-4);
   assert.ok(r.decision_agreement_int8_vs_float >= 0.98, String(r.decision_agreement_int8_vs_float));
-  console.log('TINYML_REPORT', JSON.stringify({ sizes: r.sizes_bytes, acc: r.accuracy, err: r.int8_vs_float_logit_err, sat: r.input_values_saturating_int8 }));
+  assert.match(r.synthetic_fixture_accuracy.note, /SYNTHETIC/); assert.equal(r.accuracy, undefined, 'never report unlabelled accuracy');
+  console.log('TINYML_REPORT', JSON.stringify({ sizes: r.sizes_bytes, synthetic_acc: r.synthetic_fixture_accuracy, err: r.int8_vs_float_logit_err, sat: r.input_values_saturating_int8 }));
 });
