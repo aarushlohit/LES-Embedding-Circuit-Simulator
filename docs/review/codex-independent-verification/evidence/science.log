@@ -1,0 +1,47 @@
+[
+  [ '0', 'U', 'missing', null ],
+  [ '3', 'X', 'missing', null ],
+  [ '6', '0', 'valid', 0 ],
+  [ '9', '1', 'valid', 1 ],
+  [ '12', 'Z', 'missing', null ],
+  [ '15', 'W', 'missing', null ],
+  [ '18', 'L', 'valid', 0 ],
+  [ '21', 'H', 'valid', 1 ],
+  [ '24', '-', 'missing', null ]
+]
+sine 62.5 3
+square 62.5 1.281457723870753
+DC 0 4
+LED [
+  [
+    'LED_NO_RESISTOR',
+    {
+      sourceV: 5,
+      vf: 2,
+      targetMa: 10,
+      ohms: 330,
+      mA: 9.09090909090909,
+      limitMa: 20
+    }
+  ]
+]
+Registry [
+  [ 'wokwi-arduino-uno', 'firmware-capable', 26 ],
+  [ 'wokwi-led', 'behavioral', 2 ],
+  [ 'wokwi-resistor', 'behavioral', 2 ],
+  [ 'wokwi-esp32-devkit-v1', 'visual-only', 30 ],
+  [ 'wokwi-pushbutton', 'visual-only', 4 ],
+  [ 'wokwi-potentiometer', 'visual-only', 3 ],
+  [ 'wokwi-buzzer', 'visual-only', 2 ],
+  [ 'wokwi-ntc-temperature-sensor', 'visual-only', 3 ],
+  [ 'les-capacitor', 'visual-only', 2 ],
+  [ 'les-diode', 'visual-only', 2 ],
+  [ 'les-npn', 'visual-only', 3 ],
+  [ 'les-dc-motor', 'visual-only', 2 ],
+  [ 'les-soil-moisture', 'visual-only', 3 ]
+]
+import ms min/median/p95/max 0.0202 0.0628 0.2031 0.6732
+AutoFix ms min/median/p95/max 0.0586 0.0929 0.3776 0.4232
+8192 ingest including allocation ms min/median/p95/max 2.0691 2.8107 4.3618 6.9373
+8-channel aligned view 512 buckets ms min/median/p95/max 0.7135 0.8243 1.7111 2.9200
+1 s motor incl process and JSONL ms min/median/p95/max 7.1390 8.2816 10.7552 10.9670

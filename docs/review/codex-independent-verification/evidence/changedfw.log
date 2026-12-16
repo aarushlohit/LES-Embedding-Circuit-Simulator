@@ -1,0 +1,14 @@
+
+> lohit-embedded-studio@0.1.0-alpha build:firmware
+> node tools/build-reference-firmware.mjs
+
+{
+  toolchain: 'avr-gcc (GCC) 14.2.0',
+  mcu: 'atmega328p',
+  f_cpu: 16000000,
+  sha256: '4c0b03deda78f6a2050d7a63d3e93d719768fc971898780a0fdd1350642aefa4',
+  bytes: 480
+}
+built exp07 exp07dot exp08 exp08u exp09 exp11 lpcmodel
+   Compiling les-motor v0.1.0 (/tmp/tmp.ZFwVb9DiaQ/updated/engines/motor)
+    Finished `release` profile [optimized] target(s) in 1.98s

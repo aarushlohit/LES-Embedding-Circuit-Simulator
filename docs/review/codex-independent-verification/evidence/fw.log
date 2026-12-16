@@ -1,0 +1,11 @@
+
+> lohit-embedded-studio@0.1.0-alpha build:firmware
+> node tools/build-reference-firmware.mjs
+
+{
+  toolchain: 'avr-gcc (GCC) 14.2.0',
+  mcu: 'atmega328p',
+  f_cpu: 16000000,
+  sha256: '4c0b03deda78f6a2050d7a63d3e93d719768fc971898780a0fdd1350642aefa4',
+  bytes: 480
+}

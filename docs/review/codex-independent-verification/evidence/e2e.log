@@ -1,0 +1,31 @@
+
+> lohit-embedded-studio@0.1.0-alpha test:e2e
+> xvfb-run -a -s '-screen 0 1600x1000x24' env -u WAYLAND_DISPLAY GDK_BACKEND=x11 node tests/e2e/desktop.e2e.mjs
+
+ok   session starts 
+ok   app shell mounts with attribution "Created by AarushLohit"
+ok   locale: navigator.language is a valid tag for Intl (T01) {"navigatorLanguage":"en-US-u-va-posix","LC_ALL":"C.UTF-8","LANG":"en_US.UTF-8"}
+ok   host capabilities reported "Created by AarushLohitLohit Embedded Studio 0.1.0-alphaDesktop host connectedOffline · no telemetry is sent"
+ok   AVR: real firmware step; reset state is unknown (Z), not 0 V; D13 reaches 5 V (T13) {"n":"2","missing":"1","min":"0.000","max":"5.000"}
+ok   motor: live run produces numerical-model samples; pump never runs backwards (T12) {"min":"0.000","max":"1215","n":"1553"}
+ok   motor: every motor graph shows data (historical failure, T04) {"Motor current":[["Current","1805"]],"Terminal voltage":[["Terminal voltage (avg)","2057"],["PWM duty","2057"]],"Torque and load":[["Torque","2199"],["Pump load torque","2199"]]}
+ok   motor: live parameter change is acknowledged with simulation time "✓ duty = 255 from t = 2.235 s"
+ok   motor: pause freezes the simulation clock; resume continues {"whilePaused":["2307","2307"]}
+ok   motor: stop 
+ok   ngspice RC: real transient, max = 5(1 − e⁻⁵) within 1 mV, 5008 points {"min":"2.500e-4","max":4.966,"n":"5008"}
+ok   ngspice RC: τ = 1 ps is refused with a 1 ns resolution diagnostic; inputs left unchanged (T07) "Error: simulator output step 5.00e-17 s is finer than the 1 ns resolution of telemetry contract 1.1: rows 0 and 1 both map to 0 ns. The run was not converted an"
+ok   GHDL traffic: testbench passes; lights code range 1..4; clk 0..1; HDL provenance [["clk","0.000","1.000","25","0"],["rst","0.000","1.000","3","0"],["sensor","0.000","1.000","4","0"],["lights[2:0]","1.000","4.000","6","0"]]
+ok   CSV export: per-row quality/raw columns, isolated Downloads, second export does not overwrite (T05/T06/T10) {"a":"/tmp/les-e2e-D7mYSs/home/Downloads/LES-exports/traffic-mxpoe83c-4-exp-10-traffic-lights-waveform-lights-code-r-y-g-sensor-clk-.csv","b":"/tmp/les-e2e-D7mYSs/home/Downloads/LES-exports/traffic-mx
+ok   ARM registers (Exp 7): R4 = 76, R5 = 0, Z = 1 from the real Unicorn harness "Flags: N=0 Z=1 C=1 V=0 R0 0x00000000R1 0x00000005R2 0x00000004R3 0x00000014R4 0x0000004cR5 0x00000000R6 0x00000007R7 0x00000008R8 0x00000000R9 0x00000000R10 0x00000000R11 0x00000000R12 0x00000000R13 
+ok   Vibration alarm (Exp 15): square wave at full amplitude latches the alarm; ACK clears it {"on":"ALARM ON · streak 3/3 · score 0.980","off":"ALARM off · streak 0/3 · score 0.980"}
+ok   projects: save then reopen a circuit inside the isolated data dir (T10) "Opened “e2e-test-project” (undoable)."
+ok   circuit tab renders ≥ 3 parts and parseable Wokwi-style JSON {"parts":3,"jsonParts":3,"connections":3}
+ok   Check circuit: the bundled LED circuit (220 Ω, correct polarity) has no problems "Check circuitChecks the wiring only. It never changes your code.No problems found."
+ok   Projects: .lesproj export is a ZIP with project.json + diagram.json in the isolated Downloads {"path":"/tmp/les-e2e-D7mYSs/home/Downloads/LES-exports/e2e-test-project.lesproj","bytes":813}
+ok   Help: Agent Prompt contains the blueprint sentence and attribution {"chars":8075}
+ok   theme toggles both ways {"before":"dark","after":"light"}
+ok   IPC: commands outside the capability are denied at runtime (T09) {"about":"allowed","eventListen":"denied: event.listen not allowed. Permissions associated with this command: core:event:allow-listen, core:event:default","windowClose":"denied: window.close not allow
+ok   no graph panel reported a construction or display error (T02) 
+ok   no uncaught JavaScript errors during the whole session (T02) 
+
+25/25 e2e checks passed in 9925 ms (artifacts in /tmp/les-e2e-D7mYSs)

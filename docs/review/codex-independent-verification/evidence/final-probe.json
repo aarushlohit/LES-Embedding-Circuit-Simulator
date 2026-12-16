@@ -1,0 +1,123 @@
+{
+  "generatedAt": "2026-12-16T05:30:39.601Z",
+  "host": {
+    "platform": "linux",
+    "arch": "x64",
+    "release": "7.2.11+parrot7.1-amd64"
+  },
+  "inventory": {
+    "avr-gcc": {
+      "present": true,
+      "version": "14.2.0"
+    },
+    "arduino-cli": {
+      "present": true,
+      "version": "1.6.0"
+    },
+    "arduino esp32 core": {
+      "present": true,
+      "version": "4.0.0"
+    },
+    "qemu-system-xtensa": {
+      "present": true,
+      "version": "9.2.2"
+    },
+    "qemu-system-arm": {
+      "present": true,
+      "version": "10.0.13"
+    },
+    "arm-none-eabi-gcc": {
+      "present": true,
+      "version": "14.2.1"
+    },
+    "ghdl": {
+      "present": true,
+      "version": "5.0.1"
+    },
+    "ngspice": {
+      "present": true,
+      "version": "44.2"
+    },
+    "unicorn": {
+      "present": true,
+      "version": "2.1.4"
+    },
+    "tensorflow": {
+      "present": true,
+      "version": "2.22.0"
+    },
+    "cargo-tauri": {
+      "present": true,
+      "version": "2.13.1"
+    },
+    "node": {
+      "present": true,
+      "version": "24.22.3"
+    },
+    "cargo": {
+      "present": true,
+      "version": "1.100.1"
+    },
+    "python3": {
+      "present": true,
+      "version": "3.13.5"
+    }
+  },
+  "verified": {
+    "avr-firmware-emulation": {
+      "status": "verified (by implementer)",
+      "tests": 8,
+      "run": "a332a35 (dirty tree) at 2026-12-16T05:30:35.510Z",
+      "scope": "avr8js executes the bundled avr-gcc blink; exact cycle timing; strict Intel HEX. Peripherals beyond Timer0/PORTB not covered."
+    },
+    "esp32-firmware-emulation": {
+      "status": "verified (by implementer)",
+      "tests": 6,
+      "run": "a332a35 (dirty tree) at 2026-12-16T05:30:35.510Z",
+      "scope": "boot, UART, timers only; GPIO/LEDC/ADC are pinned as UNSUPPORTED. Determinism is not hardware accuracy."
+    },
+    "arm-instruction (ARM926EJ-S, not ARM7TDMI)": {
+      "status": "verified (by implementer)",
+      "tests": 7,
+      "run": "a332a35 (dirty tree) at 2026-12-16T05:30:35.510Z",
+      "scope": "Unicorn + QEMU cross-check of fixtures; ARM7TDMI unaligned/exception semantics differ (pinned)."
+    },
+    "lpc2148-gpio-model": {
+      "status": "verified (by implementer)",
+      "tests": 4,
+      "run": "a332a35 (dirty tree) at 2026-12-16T05:30:35.510Z",
+      "scope": "legacy GPIO P0/P1, PINSEL0/1, memory map per UM10139 Rev.4; fast GPIO, peripherals, MEMMAP remap NOT modelled."
+    },
+    "vhdl": {
+      "status": "verified (by implementer)",
+      "tests": 11,
+      "run": "a332a35 (dirty tree) at 2026-12-16T05:30:35.510Z",
+      "scope": "GHDL testbenches + strict VCD (9-state) telemetry."
+    },
+    "analog-spice": {
+      "status": "verified (by implementer)",
+      "tests": 14,
+      "run": "a332a35 (dirty tree) at 2026-12-16T05:30:35.510Z",
+      "scope": "ngspice reference circuits; runs finer than 1 ns are refused (contract 1.1)."
+    },
+    "tinyml (host TFLite, not TFLM)": {
+      "status": "verified (by implementer)",
+      "tests": 2,
+      "run": "a332a35 (dirty tree) at 2026-12-16T05:30:35.510Z",
+      "scope": "INT8 conversion verified exactly against an independent fixed-point reference on reference kernels; synthetic data only."
+    },
+    "circuit-import": {
+      "status": "verified (by implementer)",
+      "tests": 40,
+      "run": "a332a35 (dirty tree) at 2026-12-16T05:30:35.510Z",
+      "scope": "Wokwi v1 subset; LES registry pin names not verified against Wokwi."
+    },
+    "telemetry-contract": {
+      "status": "verified (by implementer)",
+      "tests": 51,
+      "run": "a332a35 (dirty tree) at 2026-12-16T05:30:35.510Z",
+      "scope": "contract 1.1 validation, graph data integrity."
+    }
+  },
+  "note": "inventory = tools present; verified = only what a recorded test run proved. Neither is independent verification. desktop packaging: Linux x64 debug build only; Windows/macOS untested."
+}

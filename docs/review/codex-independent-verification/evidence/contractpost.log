@@ -1,0 +1,11 @@
+✔ probe needs current evidence for every required file group (5.857812ms)
+✔ motor JSONL is contract-valid, behavioral, estimated, monotonic per channel (59.977284ms)
+✔ motor binary rejects bad usage and does not emit fake data (14.826332ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 478.930618

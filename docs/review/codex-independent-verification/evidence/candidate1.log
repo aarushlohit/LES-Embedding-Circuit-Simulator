@@ -1,0 +1,21 @@
+PASS #1 en_US.UTF-8 29/29 12123 ms
+PASS #2 LANG=C 29/29 12686 ms
+PASS #3 LC_ALL=C.UTF-8 29/29 11506 ms
+PASS #4 LC_ALL=C 29/29 11262 ms
+PASS #5 en_US.UTF-8 29/29 15431 ms
+PASS #6 LANG=C 29/29 13480 ms
+PASS #7 LC_ALL=C.UTF-8 29/29 19953 ms
+PASS #8 LC_ALL=C 29/29 20713 ms
+PASS #9 en_US.UTF-8 29/29 14781 ms
+PASS #10 LANG=C 29/29 11583 ms
+PASS #11 LC_ALL=C.UTF-8 29/29 12163 ms
+PASS #12 LC_ALL=C 29/29 11872 ms
+
+| locale config | runs | passed | navigator.language |
+|---|---|---|---|
+| en_US.UTF-8 | 3 | 3 | en-US |
+| LANG=C | 3 | 3 | en-US |
+| LC_ALL=C.UTF-8 | 3 | 3 | en-US-u-va-posix |
+| LC_ALL=C | 3 | 3 | en-US |
+
+Total 12/12 runs passed. Details: /tmp/tmp.ZFwVb9DiaQ/m1/matrix.json

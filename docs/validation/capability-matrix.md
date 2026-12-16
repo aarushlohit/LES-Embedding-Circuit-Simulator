@@ -38,3 +38,18 @@ An [independent engineering review](independent-engineering-review.md) assessed 
 
 ## Corrective sprint run (16 December 2026, implementer, not independent)
 Full results are filled in from `docs/validation/test-results.json` (`npm run test:release`). See docs/review/REMEDIATION_TRACKER.md.
+
+## Independent verification and working changes, 16 December 2026
+
+Lohit Embedded Studio — Created by AarushLohit
+
+This section supersedes historical run counts above. See the [execution log](../review/codex-independent-verification/TEST_EXECUTION_LOG.md) and [release decisions](../review/codex-independent-verification/RELEASE_READINESS.md). Local master a332a35 plus uncommitted changes, Linux x64, Tauri debug on Xvfb. The original test-results.json was left intact. Current results are in the review evidence directory.
+
+|Scope|Observed result|Limit|
+|---|---|---|
+|Baseline release|177 Node, 14 motor and 54 host passed. 52/52 desktop runs.|Initial pre-build contract invocation skipped two, both passed after build.|
+|Revised release|182 Node, 14 motor and 57 host passed, zero failed or skipped. With QEMU deliberately absent, six skipped and the gate failed.|No hosted CI or installation claim.|
+|Desktop|First revision 51/52 due to teardown timeout. After cleanup changes 52/52 across four locales, 29 checks per run.|No Windows, macOS, physical GPU or long soak evidence.|
+|Plots and Help|Red-to-green tests for inclusive endpoints, coherent units and sources, decimated gaps and extrema, zero-gain Hann refusal. Real time-chart PNG/SVG and context JSON/ZIP exports.|No complete interaction or accessibility audit.|
+|Local projects|Blank, duplicate, rename, Trash, restore and single applied-circuit draft recovery exercised. Interrupted-generation save retry passed.|Unapplied editor text excluded. Optional archive payloads still discarded. No per-project autosave guarantee.|
+|Scientific and release scope|Independent motor, nine-state GHDL and FFT references passed. License policy passed with one explicit exemption.|No hardware calibration, student-execution sandbox, distribution clearance or faculty sign-off.|

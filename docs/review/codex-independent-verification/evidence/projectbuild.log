@@ -1,0 +1,22 @@
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `npm run build`
+
+> @les/desktop@0.1.0-alpha build
+> tsc --noEmit -p . && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 70 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                        0.52 kB │ gzip:   0.32 kB
+dist/assets/avrWorker-BQ4eB-kn.js     36.73 kB
+dist/assets/GraphPanel-CnsZ1jie.css    1.64 kB │ gzip:   0.69 kB
+dist/assets/index-BHfs-uIU.css         8.46 kB │ gzip:   2.60 kB
+dist/assets/GraphPanel-BcXvWIP-.js    73.51 kB │ gzip:  30.64 kB
+dist/assets/index-Bu4FwDJG.js        344.59 kB │ gzip: 111.69 kB
+
+✓ built in 181ms
+   Compiling lohit-studio v0.1.0-alpha (/home/aarush/Myoffice/Opensource/LES/apps/desktop/src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.03s
+       Built application at: /home/aarush/Myoffice/Opensource/LES/apps/desktop/src-tauri/target/debug/lohit-studio

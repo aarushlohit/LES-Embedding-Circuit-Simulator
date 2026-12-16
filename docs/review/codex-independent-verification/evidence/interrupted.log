@@ -1,0 +1,22 @@
+   Compiling lohit-studio v0.1.0-alpha (/home/aarush/Myoffice/Opensource/LES/apps/desktop/src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.69s
+     Running unittests src/lib.rs (apps/desktop/src-tauri/target/debug/build/lohit-studio/92d7d2a711630a4f/out/lohit_studio_lib-92d7d2a711630a4f)
+
+running 1 test
+test projects::tests::interrupted_before_pointer_commit_does_not_block_next_save ... FAILED
+
+failures:
+
+---- projects::tests::interrupted_before_pointer_commit_does_not_block_next_save stdout ----
+
+thread 'projects::tests::interrupted_before_pointer_commit_does_not_block_next_save' (206251) panicked at src/projects.rs:441:50:
+called `Result::unwrap()` on an `Err` value: "rename .tmp-64fc1db84653c948 -> g-00000002: Directory not empty (os error 39)"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    projects::tests::interrupted_before_pointer_commit_does_not_block_next_save
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 55 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--lib`

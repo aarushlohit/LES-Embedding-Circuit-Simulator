@@ -1,0 +1,29 @@
+
+> lohit-embedded-studio@0.1.0-alpha probe
+> node tools/probe-capabilities.mjs
+
+INVENTORY
+  avr-gcc              present 14.2.0
+  arduino-cli          present 1.6.0
+  arduino esp32 core   present 4.0.0
+  qemu-system-xtensa   present 9.2.2
+  qemu-system-arm      present 10.0.13
+  arm-none-eabi-gcc    present 14.2.1
+  ghdl                 present 5.0.1
+  ngspice              present 44.2
+  unicorn              present 2.1.4
+  tensorflow           present 2.22.0
+  cargo-tauri          present 2.13.1
+  node                 present 24.22.3
+  cargo                present 1.100.1
+  python3              present 3.13.5
+VERIFIED (from test results)
+  avr-firmware-emulation                     verified (by implementer) 8 tests, a332a35 (dirty tree) at 2026-12-16T05:27:28.640Z
+  esp32-firmware-emulation                   verified (by implementer) 6 tests, a332a35 (dirty tree) at 2026-12-16T05:27:28.640Z
+  arm-instruction (ARM926EJ-S, not ARM7TDMI) verified (by implementer) 7 tests, a332a35 (dirty tree) at 2026-12-16T05:27:28.640Z
+  lpc2148-gpio-model                         verified (by implementer) 4 tests, a332a35 (dirty tree) at 2026-12-16T05:27:28.640Z
+  vhdl                                       verified (by implementer) 11 tests, a332a35 (dirty tree) at 2026-12-16T05:27:28.640Z
+  analog-spice                               verified (by implementer) 14 tests, a332a35 (dirty tree) at 2026-12-16T05:27:28.640Z
+  tinyml (host TFLite, not TFLM)             verified (by implementer) 2 tests, a332a35 (dirty tree) at 2026-12-16T05:27:28.640Z
+  circuit-import                             verified (by implementer) 40 tests, a332a35 (dirty tree) at 2026-12-16T05:27:28.640Z
+  telemetry-contract                         verified (by implementer) 51 tests, a332a35 (dirty tree) at 2026-12-16T05:27:28.640Z

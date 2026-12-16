@@ -1,0 +1,23 @@
+
+> lohit-embedded-studio@0.1.0-alpha probe
+> node tools/probe-capabilities.mjs
+
+node:fs:797
+  return binding.read(fd, buffer, offset, length, position);
+                 ^
+
+Error: EISDIR: illegal operation on a directory, read
+    at Object.readSync (node:fs:797:18)
+    at tryReadSync (node:fs:426:20)
+    at readFileSync (node:fs:529:19)
+    at evidenceKey (file:///tmp/tmp.ZFwVb9DiaQ/updated/tools/test-evidence.mjs:15:71)
+    at file:///tmp/tmp.ZFwVb9DiaQ/updated/tools/probe-capabilities.mjs:44:13
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'read'
+}
+
+Node.js v24.22.3

@@ -1,0 +1,46 @@
+   Compiling les-motor v0.1.0 (/tmp/tmp.ZFwVb9DiaQ/repo/engines/motor)
+    Finished `release` profile [optimized] target(s) in 0.49s
+     Running unittests src/lib.rs (engines/motor/target/release/build/les-motor/8d0eda79e69c4923/out/les_motor-8d0eda79e69c4923)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/les-motor-run.rs (engines/motor/target/release/build/les-motor/2fdf558ffc6fba4a/out/les_motor_run-2fdf558ffc6fba4a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/events_and_validation.rs (engines/motor/target/release/build/les-motor/9ae6767cb69cafbf/out/events_and_validation-9ae6767cb69cafbf)
+
+running 6 tests
+test singular_and_degenerate_steady_states ... ok
+test coulomb_breakaway_is_located_and_converges ... ok
+test coasting_rotor_stops_at_the_analytic_instant_and_then_sticks ... ok
+test unstable_steps_and_bad_inputs_are_rejected ... ok
+test underdamped_transient_matches_closed_form ... ok
+test pump_load_is_passive_and_reaches_its_closed_form_steady_state ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/reference.rs (engines/motor/target/release/build/les-motor/b09bc9eadd51fad2/out/reference-b09bc9eadd51fad2)
+
+running 8 tests
+test invalid_parameters_are_rejected ... ok
+test irrigation_boundaries_exp01 ... ok
+test step_halving_shows_fourth_order_convergence ... ok
+test loaded_steady_state ... ok
+test coulomb_load_stalls_without_reversing_and_runs_when_torque_sufficient ... ok
+test steady_state_matches_formula_and_no_load_back_emf ... ok
+test transient_matches_closed_form ... ok
+test duty_does_not_map_linearly_to_rpm_under_load ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests les_motor
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

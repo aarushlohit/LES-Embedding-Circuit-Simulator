@@ -1,0 +1,621 @@
+
+> lohit-embedded-studio@0.1.0-alpha test:release
+> node tools/test-release.mjs
+
+✔ prompt contains the blueprint §16 sentence verbatim and the attribution (3.612159ms)
+✔ version string comes from apps/desktop/package.json (1.662945ms)
+✔ context lists exactly the registry parts and their pins (no more, no fewer) (5.815668ms)
+✔ every example diagram embedded in the context passes importWokwi without errors (9.774478ms)
+✔ diagram format limits, telemetry contract and graph channels come from the code (1.906804ms)
+✔ capability limits are stated honestly; AutoFix help matches the implemented deterministic checker (2.153516ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 305.373867
+✔ fft matches an independent direct DFT (random complex-free input, N=128) (9.995692ms)
+✔ fft refuses a length that is not a power of two (0.892417ms)
+✔ Parseval holds within 1e-9 relative, both on the raw fft and on the one-sided spectrum (2.137999ms)
+✔ spectrum: bin-centred sinusoid lands in the expected bin with the expected amplitude and Hz axis (0.858073ms)
+✔ spectrum: zero-padding and Hann window match an independent windowed, padded DFT (1.326863ms)
+✔ spectrum refuses non-uniform timestamps (no resampling) (0.501782ms)
+✔ spectrum refuses records containing missing observations (no gap filling) and too-short or zero-interval records (0.263726ms)
+✔ histogram: equal-width edges, last bin closed, missing excluded and counted (1.4742ms)
+✔ histogram: constant data gives one degenerate bin, all-missing gives no bins (0.42599ms)
+✔ rawRange reads raw (undecimated) samples in range with missing as null, feeding histogram/spectrum (1.520587ms)
+✔ panel config persists through storage and rejects malformed or throwing storage (1.904308ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 217.590676
+✔ "C", "C.UTF-8" and empty are invalid BCP 47 tags ("posix" is syntactically valid and harmless); normal tags are valid (1.559891ms)
+✔ invalid navigator.language is replaced by a valid locale that Intl accepts (1.447741ms)
+✔ a valid secondary language is preferred over the runtime default; valid primary is untouched (0.431901ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 250.905313
+✔ 1 ps time constant: collapsing timestamps are refused with a diagnostic (1.373191ms)
+✔ sub-ns shifts beyond 0.1% of the step are refused (0.283463ms)
+✔ representable table converts with exact ns and keeps all rows (0.855538ms)
+✔ malformed tables are rejected (0.2871ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 207.695723
+✔ SVG is well-formed, attributed, has units and one path per series with distinct dash patterns (6.548907ms)
+✔ gaps break the path (a new M), never draw through a missing value (1.142166ms)
+✔ all-missing series still gets its (empty) path and legend entry; empty x yields a valid SVG (1.632557ms)
+✔ stepped series emit horizontal-then-vertical segments; notes are included (0.625606ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 156.648617
+✔ T03: view keeps one series per requested id, in order, even when a channel is absent (2.470954ms)
+✔ T03: a channel appearing later bumps the structure counter so graphs rebuild axes/series (0.608534ms)
+✔ T06: a missing observation is plotted as a gap, never as a valid 0 (0.556867ms)
+✔ T06: statistics exclude missing observations and report how many were excluded (0.650923ms)
+✔ T06: CSV export carries per-row quality, exact ns time and raw logic state; missing value is blank (1.053059ms)
+✔ T07: timestamps that cannot be represented exactly as float64 ns are rejected, not rounded (0.149211ms)
+✔ inclusive 60 s endpoint in cursor, statistics, CSV and FFT input (0.33536ms)
+✔ decimation retains actual extrema times, their order and unknown gaps (0.274326ms)
+✔ channel cannot silently change source or units mid-run (0.184136ms)
+✔ two-point Hann has zero gain, rectangular Nyquist remains measurable (0.476897ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 126.374574
+✔ time ticks choose a unit from the spacing, so nanosecond runs are not all "0" (2.194806ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 143.046546
+✔ same seed and config produce an identical stream; a different seed differs (5.01338ms)
+✔ windows are 32 non-overlapping samples at 100 Hz (10 ms) and RMS equals dsp centeredRms(normalize(block)) exactly (0.679727ms)
+✔ score is the RMS (documented substitute) and the latch fires on the 3rd consecutive window >= 0.80; ACK resets (0.562296ms)
+✔ every emitted sample passes validateSample, is behavioral (synthetic) and computed values are valid (2.287909ms)
+✔ provenance labels say synthetic input and that score is RMS, not the manual logistic model (0.259588ms)
+✔ config is validated: frequency above Nyquist (50 Hz) and bad amplitude are refused (0.371718ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 115.034243
+✔ model reference on D/Q elements is validated (6.261666ms)
+✔ model type is validated at runtime (1.039023ms)
+✔ unknown element kinds and missing fields are rejected, not rendered (0.80405ms)
+✔ analysis kind and numbers are validated at runtime (0.404921ms)
+✔ a valid netlist still renders (1.465525ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 243.778302
+✔ resistor divider and series current (DC op) match Ohm/Kirchhoff (41.071333ms)
+✔ unbalanced Wheatstone bridge matches independent nodal solution (49.348607ms)
+✔ RC charging matches V(1-exp(-t/RC)) and exports contract-valid telemetry (77.699585ms)
+✔ diode operating point satisfies Shockley equation + KCL (independent Newton solve) (43.396452ms)
+✔ BJT forward-active: Ic/Ib = BF for ideal Gummel-Poon parameters (32.189111ms)
+✔ netlist renderer rejects injection attempts (1.399159ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 510.136322
+✔ tau = 1 ps: conversion is refused with a resolution diagnostic instead of collapsing 5008 instants onto t = 0 (57.441736ms)
+✔ tau = 1 µs: 12 colliding instants and 0.5 ns shifts are refused, not rounded (50.678638ms)
+✔ tau = 1 ms: representable run converts with strictly increasing exact timestamps (69.238695ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 461.308216
+UNALIGNED_FINDING {"unicorn":"r2=0x443322","qemu":"mode=abt32"}
+✔ Exp7 MUL/MLA/SUBS: R4=76, R5=0, Z=1 (Unicorn) (135.745207ms)
+✔ Exp7 dot product = 125 (Unicorn) and agrees with QEMU (669.143949ms)
+✔ Exp8 load/store addressing modes: memory and registers match oracle; QEMU agrees (591.228811ms)
+✔ Exp8 unaligned LDR: ARM7TDMI rotates; record what each emulator actually does (598.153425ms)
+✔ Exp9 limitation pinned: Unicorn does not vector ARM exceptions (SWI stops emulation) (120.490693ms)
+✔ Exp9 SWI exception entry/return, banked SP, SPSR restore on QEMU arm926 (oracle = ARM ARM) (561.449527ms)
+✔ Exp11 LPC2148 GPIO (LES MMIO model): active-low switches drive P0.8-11; follows input changes (275.519496ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3801.647147
+✔ UM10139 §8.4: IOSET reads the latch; IOSET/IOCLR ignore inputs and secondary functions; IOPIN write sets the latch; port 1 (358.786952ms)
+✔ UM10139 memory map: stores to flash fault; nothing is mapped past 512 kB flash (628.574956ms)
+✔ fast GPIO (SCS GPIO0M) and MEMMAP remap are reported as not modelled, not silently emulated (343.412734ms)
+✔ all fixtures are built for ARMv4T (ARM7TDMI ISA): ELF attribute and rejection of a v5 instruction (56.610166ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2119.46074
+✔ real avr-gcc firmware toggles D13 every 500 ms of simulated time (1017.695164ms)
+✔ every emitted sample satisfies the telemetry contract and is firmware-sourced (373.134217ms)
+✔ simulation is deterministic (678.745193ms)
+✔ hex loader rejects corrupt input (0.574851ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2385.378678
+✔ pin is unknown (Z) until DDRB is set; DDR write at cycle 13, first OUT at cycle 18 (pre-instruction stamps) (13.625238ms)
+✔ every toggle is exactly 8 000 005 cycles apart (no tolerance) (953.078954ms)
+✔ Intel HEX: valid I16/I32 records, start addresses and the bundled image (2.168134ms)
+✔ Intel HEX: malformed and unsupported input is rejected with a line number (4.85801ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1134.606155
+﹣ ESP32 real firmware boots in QEMU and prints over UART (2.025396ms) # arduino-cli/esp32 core or Espressif QEMU missing
+﹣ ESP32 timers: deterministic under -icount and within tolerance (0.322927ms) # arduino-cli/esp32 core or Espressif QEMU missing
+﹣ PINNED unsupported: GPIO output/enable registers do not retain state (0.152025ms) # arduino-cli/esp32 core or Espressif QEMU missing
+﹣ PINNED unsupported: LEDC PWM duty not retained (stub device) (0.187332ms) # arduino-cli/esp32 core or Espressif QEMU missing
+﹣ PINNED unsupported: analogRead(34) never returns (no SAR ADC model) (0.309031ms) # arduino-cli/esp32 core or Espressif QEMU missing
+﹣ runner reports a QEMU that exits early instead of treating silence as a result (0.255049ms) # arduino-cli/esp32 core or Espressif QEMU missing
+ℹ tests 6
+ℹ suites 0
+ℹ pass 0
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 6
+ℹ todo 0
+ℹ duration_ms 227.590352
+✔ Exp10 traffic FSM: self-checking testbench passes in GHDL (57.83478ms)
+✔ Exp10 VCD -> telemetry: light sequence RED,GREEN,YELLOW,RED on rising edges (52.612017ms)
+✔ Exp10 a broken design is caught: testbench fails if GREEN duration is wrong (56.969275ms)
+✔ Exp12 4-bit counter: wraps 15->0, flag only at 15, async reset; bus decoded from VCD (90.615087ms)
+✔ VCD parser: x values -> missing quality; sub-ns timing refused rather than rounded (0.701628ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 429.695675
+✔ scalar std_logic U, X, Z, W, - are emitted as missing with the raw state; L/H as weak 0/1 with raw kept (3.22414ms)
+✔ vectors: any unknown bit → missing with full raw state; weak bits resolve; VCD left-extension rules (0.475184ms)
+✔ signedness comes only from explicit metadata or the VCD integer type; default is unsigned code (0.389171ms)
+✔ channel ids are unique and stable even when long hierarchical names share a 64-char prefix (0.483048ms)
+✔ malformed or unsupported input is rejected with a diagnostic, never skipped (1.042419ms)
+✔ real GHDL 5 fixture: std_logic U/H/L, signed and integer survive conversion (103.683967ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 270.33386
+✔ catalog: new P0 parts import, are honestly visual-only, existing parts unchanged (4.280645ms)
+✔ helpers: resistance parsing and E12 selection (1.988326ms)
+✔ reference fixture (D13 → 220 Ω → red LED → GND) has no findings; analysis is pure and deterministic (15.422454ms)
+✔ LED_NO_RESISTOR on UNO: definite, insert E12 330 Ω (hand calc (5−2.0)/10 mA = 300 Ω → 330 Ω → 9.09 mA) (7.300642ms)
+✔ LED_NO_RESISTOR on ESP32 at 3.3 V: (3.3−2.0)/10 mA = 130 Ω → 150 Ω → 8.67 mA; blue LED (3.3−3.0)/10 mA = 30 → 33 Ω (2.614253ms)
+✔ LED_NO_RESISTOR ambiguity: pin net shared with another part → no proposal, with reason (1.981814ms)
+✔ LED_OVERCURRENT: 100 Ω on 5 V red → (5−2)/100 = 30 mA > 20 mA → definite, set 330 Ω (5.424003ms)
+✔ LED_RESISTOR_UNKNOWN: unparseable resistor value → uncertain, no proposal (1.640634ms)
+✔ LED_REVERSED: anode on GND → definite, swap A/C; without a resistor the swap is withheld (3.512532ms)
+✔ FLOATING_INPUT: ESP32 GPIO34 + button to GND, no pull resistor → definite; UNO pin → uncertain; pull-up clears it (2.998175ms)
+✔ SUPPLY_SHORT (definite) and OUTPUT_SHORT (uncertain) (1.933874ms)
+✔ CONTENTION: 5V tied to 3V3 → definite; two GPIOs tied → uncertain; sensor into ADC pin is fine (1.082334ms)
+✔ MISSING_GROUND: powered potentiometer with GND unconnected → definite, no proposal (0.672624ms)
+✔ INPUT_ONLY_AS_OUTPUT: LED on GPIO34 → definite; same on GPIO2 → none (0.929077ms)
+✔ MOTOR_DIRECT: stall current I = V/R — 5 V / 10 Ω = 500 mA, 5 V / 25 Ω = 200 mA; NPN driver clears it (1.369855ms)
+✔ preview is a parts/wires diff and does not modify the circuit (0.900222ms)
+✔ apply + undo/redo: one AutoFix is ONE history transaction (0.787891ms)
+✔ rollback: a proposal that leaves the rule failing or adds a new definite violation is refused; history untouched (1.383009ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 237.65052
+✔ LED fixture: 3 components, 3 wires, 3 nets, all executable (14.996645ms)
+✔ import -> export -> reimport preserves graph, positions, attrs, routes, unknown metadata (4.420897ms)
+✔ malformed JSON gives line/column, no throw (1.567816ms)
+✔ duplicate ids, unknown pins/parts/types, bad version are rejected with actionable codes (4.512951ms)
+✔ oversized, too deep and prototype-pollution input are rejected (1.405993ms)
+✔ non-objects / wrong shapes do not crash (0.718992ms)
+✔ wire crossing is not a junction: two wires crossing without shared pins stay separate nets (1.493216ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 184.459966
+✔ size limit counts UTF-8 bytes, not UTF-16 code units (6.188922ms)
+✔ UTF-8 BOM is stripped with a warning, not a syntax error (1.035065ms)
+✔ duplicate keys are rejected with position, including escaped spellings (0.292209ms)
+✔ depth and node budgets are enforced before JSON.parse allocates (11.308161ms)
+✔ registry, pin and attribute lookups use own properties only (0.796146ms)
+✔ attrs, rotation, colour, route and connection arity are validated (0.97876ms)
+✔ unknown part keys are reported, never dropped silently (0.262854ms)
+✔ diagnostic output is bounded (3.629632ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 156.581121
+✔ undo/redo across visual edits and JSON apply share one history (4.101699ms)
+✔ failed transaction leaves state and history untouched (atomic) (0.818088ms)
+✔ divergent edit clears redo; limit bounds stored transactions (0.246292ms)
+✔ edit ops: add/remove wire updates nets; invalid edits rejected (7.641972ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 133.064346
+✔ fixture: D13 -> r1 -> LED, cathode GND (8.49288ms)
+✔ wrong pin, missing ground, reversed path are not driven (0.919719ms)
+✔ shorted LED is reported (0.449796ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 122.063983
+✔ normalize endpoints and rejects out-of-range ADC (2.0695ms)
+✔ centered RMS analytic cases (2.008065ms)
+✔ non-overlapping blocks report leftovers instead of padding (0.340109ms)
+✔ interval stats on 100 Hz timestamps with jitter (0.199655ms)
+✔ alarm latches on 3rd consecutive >=0.80 window, holds, ACK resets (0.241354ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 118.980066
+✔ there are exactly 15 manifests, exp01.json … exp15.json (1.723679ms)
+✔ every manifest validates and its id matches its file name (1.672433ms)
+✔ ids 1–15 are unique (0.195317ms)
+✔ validator rejects bad input instead of accepting it (0.25527ms)
+✔ runs-in-app and engine-verified claims cite at least one test file; every cited file exists and mentions what it proves (0.709213ms)
+✔ no manifest claims more than its engine (0.196169ms)
+✔ in-app claims match the Simulate tab: runs-in-app/model-only ⇔ listed in App.tsx (0.5905ms)
+✔ the pinned truth from the capability matrix (0.21801ms)
+✔ no faculty review has been done: every reviewerSignOff is null (0.142648ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 102.838271
+✔ accepts a valid sample (1.110307ms)
+✔ rejects NaN / Infinity values (0.306085ms)
+✔ rejects unknown keys, bad enums, bad time (0.298542ms)
+✔ parseSampleLine bounds size and survives garbage (0.355308ms)
+✔ mock source is never genuine (0.252134ms)
+✔ 1.1: optional raw logic state is validated (ADR 0008) (0.232537ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 185.52462
+✔ probe needs current evidence for every required file group (2.546555ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 192.382798
+✔ motor JSONL is contract-valid, behavioral, estimated, monotonic per channel (19.910048ms)
+✔ motor binary rejects bad usage and does not emit fake data (6.638817ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 173.931131
+TINYML_ROUNDING {"single_rounding_mismatches":0,"double_rounding_mismatches":6,"samples":405} DEFAULT_PATH {"ops":["FULLY_CONNECTED","FULLY_CONNECTED","DELEGATE","DELEGATE"],"mismatches_vs_reference":0,"max_lsb_diff":0}
+TINYML_REPORT {"sizes":{"float":1644,"int8":1992},"synthetic_acc":{"note":"accuracy on SEEDED SYNTHETIC windows; says nothing about real vibration data","keras":0.96,"tflite_float":0.96,"tflite_int8":0.965},"err":{"max_abs":4.329999506473541,"mean_abs":0.08837660086224787},"sat":2}
+✔ Exp13 normalize + centered RMS: TS == independent numpy oracle (1e-12) (207.042028ms)
+✔ Exp14 genuine INT8 conversion: whole network equals an independent chained fixed-point reference; quant params per spec (12358.783958ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16177.536757
+✔ SEC-01 VCD: times beyond 2^53 ns are refused with a VcdError instead of emitting contract-invalid or unplottable samples (2.951919ms)
+✔ SEC-02 SPICE: times beyond 2^53 ns (incl. float overflow to Infinity) are refused with TimeResolutionError, not RangeError or invalid samples (0.928656ms)
+✔ SEC-03 SPICE: duplicate column names are refused instead of merging two series into one channel with repeated seq (0.119745ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 96.900048
+✔ fuzz: generated valid images load byte-exactly (3044.944607ms)
+✔ fuzz: mutated images only ever raise HexError, and accepted ones are consistent (3005.019719ms)
+✔ fuzz: random records with valid checksums (any type, length, address) only raise HexError (2346.910604ms)
+✔ adversarial: oversize text, overlapping bytes, segment crossing, huge line, records after EOF (90.95867ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8660.467019
+✔ fuzz: validateSample never throws and its ok verdict implies every contract field is valid (136.322988ms)
+✔ fuzz: parseSampleLine never throws on mutated JSONL and enforces the size bound (337.440906ms)
+✔ validateSample handles null-prototype, frozen and array inputs (0.216316ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 641.172776
+✔ baseline: an ngspice-shaped table converts and satisfies every property (1.937983ms)
+✔ fuzz: mutated ngspice table only raises diagnostics and never emits an invalid sample (259.800674ms)
+✔ fuzz: generated tables (huge/odd times, duplicate and edge column names, odd numerics) obey the properties (1324.856238ms)
+✔ adversarial: row bound, wide rows, empty and whitespace-only input (200.055367ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1970.314559
+✔ baseline: the GHDL-shaped fixture converts and satisfies every property (12.719999ms)
+✔ fuzz: mutated VCD only ever raises VcdError and never emits an invalid sample (826.595142ms)
+✔ fuzz: generated VCD (random widths, types, timescales, huge times, deep scopes) obeys the properties (1117.444055ms)
+✔ adversarial: size bound, non-ASCII, unterminated blocks, many tokens (36.752913ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2216.426697
+✔ fuzz: mutated real diagram never throws, never hangs, never accepts invalid JSON (1630.400368ms)
+✔ fuzz: structured random diagrams (valid and invalid schemas) obey the accept/refuse properties (3001.581735ms)
+✔ fuzz: random JSON values of every shape are refused or accepted without throwing (452.605804ms)
+✔ adversarial: deep nesting, huge strings, unicode, duplicate keys, forbidden keys, size limit (133.36371ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5425.664379
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running unittests src/lib.rs (engines/motor/target/release/build/les-motor/8d0eda79e69c4923/out/les_motor-8d0eda79e69c4923)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/les-motor-run.rs (engines/motor/target/release/build/les-motor/2fdf558ffc6fba4a/out/les_motor_run-2fdf558ffc6fba4a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/events_and_validation.rs (engines/motor/target/release/build/les-motor/9ae6767cb69cafbf/out/events_and_validation-9ae6767cb69cafbf)
+
+running 6 tests
+test coasting_rotor_stops_at_the_analytic_instant_and_then_sticks ... ok
+test singular_and_degenerate_steady_states ... ok
+test coulomb_breakaway_is_located_and_converges ... ok
+test unstable_steps_and_bad_inputs_are_rejected ... ok
+test underdamped_transient_matches_closed_form ... ok
+test pump_load_is_passive_and_reaches_its_closed_form_steady_state ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/reference.rs (engines/motor/target/release/build/les-motor/b09bc9eadd51fad2/out/reference-b09bc9eadd51fad2)
+
+running 8 tests
+test irrigation_boundaries_exp01 ... ok
+test invalid_parameters_are_rejected ... ok
+test step_halving_shows_fourth_order_convergence ... ok
+test steady_state_matches_formula_and_no_load_back_emf ... ok
+test loaded_steady_state ... ok
+test coulomb_load_stalls_without_reversing_and_runs_when_torque_sufficient ... ok
+test transient_matches_closed_form ... ok
+test duty_does_not_map_linearly_to_rpm_under_load ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests les_motor
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s
+     Running unittests src/lib.rs (apps/desktop/src-tauri/target/debug/build/lohit-studio/8e92ec1b9b6bc7c8/out/lohit_studio_lib-8e92ec1b9b6bc7c8)
+
+running 57 tests
+test acl_test::tests::arm_run_is_registered_declared_and_granted ... ok
+test acl_test::tests::app_manifest_lists_every_registered_command ... ok
+test arm_run::tests::fixture_allow_list_rejects_anything_else ... ok
+test acl_test::tests::main_window_capability_grants_exactly_the_app_commands ... ok
+test arm_run::tests::parses_recorded_harness_output ... ok
+test arm_run::tests::malformed_elf_is_an_error_not_a_panic ... ok
+test arm_run::tests::malformed_output_is_an_error ... ok
+test arm_run::tests::parses_gpio_trace_into_led_levels ... ok
+test arm_run::tests::refuses_with_clear_error_when_tools_are_missing ... ok
+test lesproj::tests::entry_count_cap ... ok
+test lesproj::tests::absolute_paths ... ok
+test lesproj::tests::exact_duplicate_names ... ok
+test lesproj::tests::case_insensitive_duplicate_names ... ok
+test lesproj::tests::backslashes ... ok
+test lesproj::tests::hash_mismatch ... ok
+test lesproj::tests::executable_permission_bits ... ok
+test exports::context_entries_round_trip ... ok
+test lesproj::tests::archive_size_cap ... ok
+test lesproj::tests::symlink_entries ... ok
+test lesproj::tests::rejected_import_writes_nothing_and_stale_import_temps_stay_invisible ... ok
+test lesproj::tests::total_uncompressed_cap ... ok
+test lesproj::tests::parent_traversal ... ok
+test lesproj::tests::executable_content_behind_an_innocent_extension ... ok
+test lesproj::tests::diagram_that_fails_circuit_validation ... ok
+test lesproj::tests::round_trip_through_the_project_store_and_name_collisions ... ok
+test motor_run::tests::input_validation_rejects_out_of_range_and_nonfinite ... ok
+test projects::tests::a_failed_save_never_leaves_a_mixed_project ... ok
+test projects::tests::names_reject_traversal_and_separators ... ok
+test lesproj::tests::per_file_cap ... ok
+test lesproj::tests::well_formed_package_is_accepted_and_extras_are_reported_not_stored ... ok
+test projects::tests::legacy_flat_projects_still_load_and_migrate_on_save ... ok
+test projects::tests::planted_symlink_at_a_temp_path_cannot_redirect_writes ... ok
+test projects::tests::exports_never_overwrite_and_pick_the_next_free_name ... ok
+test projects::tests::save_load_roundtrip_and_refusals ... ok
+test projects::tests::copy_rename_trash_restore_preserve_project_and_refuse_collisions ... ok
+test projects::tests::interrupted_before_pointer_commit_does_not_block_next_save ... ok
+test lesproj::tests::unknown_top_level_entries ... ok
+test tools::tests::engine_job_admission_is_capped ... ok
+test projects::tests::symlinked_project_directory_is_refused ... ok
+test tools::tests::oversized_or_non_regular_outputs_are_not_read ... ok
+test tools::tests::rc_deck_rejects_bad_values ... ok
+test tools::tests::temp_dirs_are_private_and_unpredictable ... ok
+test tools::tests::tool_allowlist_refuses_other_names ... ok
+test tools::tests::child_environment_is_normalised_and_does_not_inherit_secrets ... ok
+test projects::tests::interrupted_save_keeps_previous_generation_current ... ok
+test lesproj::tests::executables_and_scripts_by_extension_and_layout ... ok
+test lesproj::tests::manifest_schema_mismatches ... ok
+test tools::tests::large_output_is_drained_while_running_not_mistaken_for_timeout ... ok
+test projects::tests::concurrent_saves_produce_one_complete_generation ... ok
+test tools::tests::output_retention_is_bounded_and_truncation_is_reported ... ok
+test lesproj::tests::zip_bomb_compression_ratio_cap ... ok
+test tools::tests::engine_cannot_write_unbounded_files ... ok
+test tools::tests::timeout_kills_process ... ok
+test arm_run::tests::real_unicorn_exp11_leds_follow_switches ... ok
+test arm_run::tests::real_unicorn_exp07_r4_76_r5_0_z_set ... ok
+test motor_run::tests::sim_emits_seven_channels_every_ms_and_matches_engine_steady_state ... ok
+/bin/kill: (267069): No such process
+test tools::tests::timeout_kills_the_whole_process_tree ... ok
+
+test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+     Running unittests src/main.rs (apps/desktop/src-tauri/target/debug/build/lohit-studio/2226219fb0505b0b/out/lohit_studio-2226219fb0505b0b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests lohit_studio_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+shipped components: 249 cargo + 6 npm + 2 other; unresolved: 0; license text missing: 1
+NO LICENSE TEXT firmware:libgcc (AVR runtime routines in bundled blink.hex)@avr-gcc 14.2.0
+ 107  MIT OR Apache-2.0
+  70  MIT
+  29  Apache-2.0 OR MIT
+  18  Unicode-3.0
+   5  MPL-2.0
+   3  Unlicense OR MIT
+   3  BSD-3-Clause
+   2  Apache-2.0/MIT
+   2  Zlib
+   2  MIT/Apache-2.0
+   2  MIT OR Zlib OR Apache-2.0
+   2  Unlicense/MIT
+   1  0BSD OR MIT OR Apache-2.0
+   1  BSD-3-Clause AND MIT
+   1  BSD-3-Clause/MIT
+   1  Apache-2.0 AND MIT
+   1  CC0-1.0 OR MIT-0 OR Apache-2.0
+   1  Apache-2.0 / MIT
+   1  ISC
+   1  MIT OR Apache-2.0 OR LGPL-2.1-or-later
+   1  MIT OR Apache-2.0 OR Zlib
+   1  Apache-2.0
+   1  (MIT OR Apache-2.0) AND Unicode-3.0
+   1  GPL-3.0-or-later WITH GCC-exception-3.1
+
+RELEASE GATE: node 176/182 passed, 6 skipped, 0 failed; cargo test les-motor (release): ok; cargo test desktop host: ok; license check: ok
+RELEASE GATE FAILED:
+- 6 test(s) SKIPPED — required engines missing: arduino-cli/esp32 core or Espressif QEMU missing
