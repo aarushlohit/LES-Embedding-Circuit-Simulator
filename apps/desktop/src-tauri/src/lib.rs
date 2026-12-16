@@ -6,8 +6,10 @@
 //!   fixtures inside a fresh temp dir, with a timeout and kill. Student code is never compiled or run
 //!   here until sandboxing exists (threat T4).
 //! - Project files are restricted to fixed names under the app's projects root, written atomically.
+//! - .lesproj archives are untrusted: validated fully in memory before a new project is committed; never executed.
 
 pub mod motor_run;
+pub mod lesproj;
 pub mod projects;
 pub mod tools;
 mod acl_test;
@@ -48,6 +50,8 @@ pub fn run() {
             projects::project_list,
             projects::project_load,
             projects::project_save,
+            lesproj::project_export_lesproj,
+            lesproj::project_import_lesproj,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lohit Embedded Studio");

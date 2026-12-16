@@ -7,6 +7,8 @@
 //!   the previous generation current. The newest two generations are kept.
 //! - Concurrency: an advisory flock on `.lock` serialises saves (exclusive) and loads (shared), across processes too.
 //! - Legacy flat projects (files directly in the folder) are still readable; the next save migrates them.
+//! - Imports (`create_new`, used by .lesproj) build the whole project in a hidden temp dir and rename it into place
+//!   without replacement, so a crash never leaves a partial visible project.
 //! - Exports never overwrite: a hard link from a private temp file claims the first free name.
 //! Unix only; other platforms return an explicit "not supported" error until implemented and tested there.
 
@@ -113,6 +115,29 @@ mod fsx {
             let e = std::io::Error::last_os_error();
             if e.raw_os_error() == Some(libc::EEXIST) { Ok(false) } else { Err(format!("link {to}: {e}")) }
         }
+        /// Rename `from` to `to` in this directory only if `to` does not exist (Ok(false) if it does).
+        /// Linux: renameat2(RENAME_NOREPLACE). Elsewhere, or where the filesystem lacks it: claim `to` with an
+        /// exclusive mkdir, then atomically rename the directory `from` over that empty claim.
+        pub fn rename_noreplace(&self, from: &str, to: &str) -> Result<bool, String> {
+            let (a, b) = (c(from)?, c(to)?);
+            #[cfg(target_os = "linux")]
+            {
+                if unsafe { libc::renameat2(self.raw(), a.as_ptr(), self.raw(), b.as_ptr(), libc::RENAME_NOREPLACE) } == 0 { return Ok(true); }
+                let e = std::io::Error::last_os_error();
+                match e.raw_os_error() {
+                    Some(libc::EEXIST) => return Ok(false),
+                    Some(libc::EINVAL) | Some(libc::ENOSYS) => {}
+                    _ => return Err(format!("rename {from} -> {to}: {e}")),
+                }
+            }
+            if !self.mkdir(to)? { return Ok(false); }
+            if unsafe { libc::renameat(self.raw(), a.as_ptr(), self.raw(), b.as_ptr()) } != 0 {
+                let e = err(&format!("rename {from} -> {to}"));
+                let _ = self.unlink(to, true);
+                return Err(e);
+            }
+            Ok(true)
+        }
         pub fn unlink(&self, name: &str, dir: bool) -> Result<(), String> {
             let n = c(name)?;
             if unsafe { libc::unlinkat(self.raw(), n.as_ptr(), if dir { libc::AT_REMOVEDIR } else { 0 }) } != 0 { return Err(err(&format!("remove {name}"))); }
@@ -182,14 +207,67 @@ fn current_gen(p: &fsx::Dir) -> Result<Option<u64>, String> {
     }
 }
 
-#[cfg(unix)]
-pub fn save_to(root: &Path, name: &str, files: &BTreeMap<String, String>) -> Result<(), String> {
-    if !valid_name(name) { return Err("invalid project name".into()); }
+fn check_files(files: &BTreeMap<String, String>) -> Result<(), String> {
     for (k, v) in files {
         if !FILES.contains(&k.as_str()) { return Err(format!("file {k} is not part of the project layout")); }
         if v.len() > MAX_FILE { return Err(format!("{k} exceeds {MAX_FILE} bytes")); }
         serde_json::from_str::<serde_json::Value>(v).map_err(|e| format!("{k} is not valid JSON: {e}"))?;
     }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn remove_import_tmp(base: &fsx::Dir, name: &str) -> Result<(), String> {
+    let t = base.dir(name)?;
+    for e in t.list()? { if t.dir(&e).is_ok() { t.remove_tree(&e)?; } else { t.unlink(&e, false)?; } }
+    base.unlink(name, true)
+}
+
+/// Create a NEW project (used by `.lesproj` import); never merges into or overwrites an existing project. The whole
+/// project (one generation + `current` pointer) is built and fsync'd inside a hidden `.tmp-import-*` directory, then
+/// renamed into place without replacement: an interrupted import leaves no visible (partial) project, and the
+/// leftover temp tree is removed by the next import. If `preferred` is taken, `name-2`, `name-3`, ... is claimed.
+/// `files_for(final_name)` produces the complete file set for the name being claimed (e.g. to set project.json name).
+#[cfg(unix)]
+pub fn create_new(root: &Path, preferred: &str, files_for: &dyn Fn(&str) -> Result<BTreeMap<String, String>, String>) -> Result<String, String> {
+    if !valid_name(preferred) { return Err("invalid project name".into()); }
+    check_files(&files_for(preferred)?)?; // validate before touching the disk
+    let base = fsx::Dir::open_base(root, true)?;
+    let _lock = base.lock(true, LOCK_WAIT)?; // serialises imports, so stale-temp cleanup never races a live import
+    for e in base.list()? { if e.starts_with(".tmp-import-") { let _ = remove_import_tmp(&base, &e); } }
+    for k in 1..=99 {
+        let cand = if k == 1 { preferred.to_string() } else { format!("{preferred}-{k}") };
+        if !valid_name(&cand) { break; }
+        if base.exists(&cand) { continue; }
+        let files = files_for(&cand)?;
+        check_files(&files)?;
+        let tmp = format!(".tmp-import-{}", fsx::rand_suffix());
+        if !base.mkdir(&tmp)? { return Err("import temp directory already exists".into()); }
+        let res = (|| {
+            let t = base.dir(&tmp)?;
+            let g = t.dir_create(&gen_name(1))?;
+            for (k, v) in &files { g.write_new(k, v.as_bytes())?; }
+            g.sync()?;
+            t.write_new("current", format!("{}\n", gen_name(1)).as_bytes())?;
+            t.sync()?;
+            base.sync()?;
+            let claimed = base.rename_noreplace(&tmp, &cand)?; // commit point
+            if claimed { base.sync()?; }
+            Ok(claimed)
+        })();
+        match res {
+            Ok(true) => return Ok(cand),
+            Ok(false) => { let _ = remove_import_tmp(&base, &tmp); } // lost a race with a concurrent save; next name
+            Err(e) => { let _ = remove_import_tmp(&base, &tmp); return Err(e); }
+        }
+    }
+    Err(format!("no free project name for {preferred:?}"))
+}
+
+#[cfg(unix)]
+pub fn save_to(root: &Path, name: &str, files: &BTreeMap<String, String>) -> Result<(), String> {
+    if !valid_name(name) { return Err("invalid project name".into()); }
+    check_files(files)?;
     let base = fsx::Dir::open_base(root, true)?;
     let created = base.mkdir(name)?;
     let p = base.dir(name)?; // O_NOFOLLOW: a planted symlink here is refused
@@ -275,9 +353,11 @@ pub fn load_from(_: &Path, _: &str) -> Result<BTreeMap<String, String>, String> 
 #[cfg(not(unix))]
 pub fn list_in(_: &Path) -> Result<Vec<String>, String> { Err("project storage is not implemented on this platform yet".into()) }
 #[cfg(not(unix))]
+pub fn create_new(_: &Path, _: &str, _: &dyn Fn(&str) -> Result<BTreeMap<String, String>, String>) -> Result<String, String> { Err("project storage is not implemented on this platform yet".into()) }
+#[cfg(not(unix))]
 pub fn export_to(_: &Path, _: &str, _: &[u8]) -> Result<PathBuf, String> { Err("export is not implemented on this platform yet".into()) }
 
-fn root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("projects"))
 }
 
