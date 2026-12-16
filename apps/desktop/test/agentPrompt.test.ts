@@ -74,10 +74,10 @@ test('diagram format limits, telemetry contract and graph channels come from the
   for (const q of QUALITIES) assert.ok(p.includes(q));
 });
 
-test('capability limits are stated honestly; AutoFix is described as not implemented', () => {
+test('capability limits are stated honestly; AutoFix help matches the implemented deterministic checker', () => {
   const p = H.buildAgentPrompt();
   assert.match(p, /ESP32 firmware mode is unavailable/);
   assert.match(p, /Student firmware compilation is disabled/);
-  assert.match(H.AUTOFIX_HELP, /not implemented/i);
+  assert.match(H.AUTOFIX_HELP, /Check circuit/); assert.match(H.AUTOFIX_HELP, /no generative AI/); assert.match(H.AUTOFIX_HELP, /never changes your firmware/);
   assert.ok(!/api key|https?:\/\//i.test(p), 'prompt must not reference network services');
 });

@@ -23,7 +23,7 @@ export const CAPABILITY_LIMITS: string[] = [
   'No hardware flashing. Nothing is uploaded; LES has no embedded AI and makes no API calls.',
 ];
 
-export const AUTOFIX_HELP = 'AutoFix is not implemented yet. When it exists it will be deterministic (no generative AI) and will never rewrite your firmware; for now, read the diagnostics shown when a diagram or project is rejected.';
+export const AUTOFIX_HELP = 'In the Circuit tab, press "Check circuit". LES checks the wiring with fixed electrical rules and Ohm\'s law (no generative AI) and lists problems in plain words. Only clear-cut problems (LED reversed, LED without a resistor, LED resistor too small) get a "Fix" button; you see a preview and must confirm, and one fix is one undo step. It never changes your firmware, and it does not guess when the intent is unclear.';
 
 /** project.json as the Projects tab writes it today (schemaVersion 1). Shared with App so docs and behaviour cannot drift. */
 export function projectManifest(name: string, createdWith = `${PRODUCT_NAME} ${APP_VERSION}`) {
