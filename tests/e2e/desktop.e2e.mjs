@@ -80,6 +80,14 @@ try {
     assert.equal(l.e, null); return { navigatorLanguage: l.lang, LC_ALL: process.env.LC_ALL ?? '', LANG: process.env.LANG ?? '' };
   });
   await check('host capabilities reported', () => until('host connected', 'return document.querySelector(".statusbar")?.textContent', (t) => /Desktop host connected/.test(t ?? '')));
+  await check('AVR: real firmware step; reset state is unknown (Z), not 0 V; D13 reaches 5 V (T13)', async () => {
+    assert.ok(await click('Step 100 ms', SECTION('AVR')));
+    const r = await until('AVR samples', READOUT, (r) => Number(row(r, 'D13 (PB5)')?.[C.n]) >= 2, 10_000, 'AVR GPIO');
+    const d = row(r, 'D13 (PB5)');
+    assert.ok(Number(d[C.missing]) >= 1, `reset (floating input) must be missing: ${JSON.stringify(d)}`);
+    assert.equal(Number(d[C.max]), 5, JSON.stringify(d));
+    return { n: d[C.n], missing: d[C.missing], min: d[C.min], max: d[C.max] };
+  });
   await check('motor: live run produces numerical-model samples; pump never runs backwards (T12)', async () => {
     assert.ok(await click('Run', SECTION('DC motor')));
     await until('motor running', `return ${SECTION('DC motor')}.querySelector('.note:last-of-type')?.textContent ?? ${SECTION('DC motor')}.textContent`, (t) => /State: running/.test(t ?? ''), 10_000);

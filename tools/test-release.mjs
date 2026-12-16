@@ -19,7 +19,8 @@ const ts = spawnSync('node', ['--test', '--test-concurrency=1', '--test-reporter
 const xml = (() => { try { return readFileSync(junit, 'utf8'); } catch { return ''; } })();
 const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const tests = [];
-for (const m of xml.matchAll(/<testcase\b([^>]*?)(\/>|>([\s\S]*?)<\/testcase>)/g)) {
+// attribute values may contain an unescaped ">" (node's junit reporter writes "a -> b" literally): match quoted values whole
+for (const m of xml.matchAll(/<testcase\b((?:"[^"]*"|[^>"])*?)(\/>|>([\s\S]*?)<\/testcase>)/g)) {
   const attr = (k) => { const a = new RegExp(`\\b${k}="([^"]*)"`).exec(m[1]); return a ? unesc(a[1]) : null; };
   const body = m[3] ?? '';
   const outcome = /<skipped\b/.test(body) ? 'skipped' : /<failure\b/.test(body) ? 'failed' : /<todo\b/i.test(body) ? 'todo' : 'passed';
@@ -41,6 +42,8 @@ writeFileSync(join(ROOT, 'docs/validation/test-results.json'), JSON.stringify(su
 const problems = [];
 if (ts.status !== 0) problems.push(`node tests exited ${ts.status}`);
 if (!tests.length) problems.push('no test results parsed (junit reporter output missing)');
+const declared = (xml.match(/<testcase\b/g) ?? []).length;
+if (declared !== tests.length) problems.push(`parsed ${tests.length} of ${declared} junit test cases (parser defect)`);
 if (summary.node.skipped) problems.push(`${summary.node.skipped} test(s) SKIPPED — required engines missing: ${[...new Set(tests.filter((t) => t.outcome === 'skipped').map((t) => t.reason))].join('; ')}`);
 if (summary.node.todo) problems.push(`${summary.node.todo} todo test(s)`);
 for (const s of rust) if (!s.ok) problems.push(`${s.name} failed (exit ${s.exit})`);
