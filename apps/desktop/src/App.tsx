@@ -5,6 +5,7 @@ import type { Reference } from './GraphPanel.tsx';
 import { localeFix } from './locale-guard.ts';
 import { CircuitView } from './CircuitView.tsx';
 import { Help } from './help/Help.tsx';
+import { ExperimentCatalog } from './ExperimentCatalog.tsx';
 import { useAvr, useMotor, useSpiceRc, useVhdl, type MotorInputs } from './sources/useSources.ts';
 import { call, inTauri, type Capability } from './host.ts';
 import { History } from '../../../packages/circuit/history.ts';
@@ -67,6 +68,7 @@ export function App() {
                   <button key={e.id} role="option" aria-selected={exp === e.id} className={`exp ${exp === e.id ? 'on' : ''}`} onClick={() => setExp(e.id)}>
                     <b>{e.name}</b><small>{e.sub}</small></button>))}
               </div></div>
+            <ExperimentCatalog />
             <details className="note"><summary>Why is ESP32 not listed?</summary>
               Espressif QEMU 9.2.2 runs real ESP32 firmware (boot, UART, timers) but not GPIO, PWM or ADC, so Exp 1 cannot run as ESP32 firmware. The pump experiment is a labelled numerical model instead.</details>
           </aside>

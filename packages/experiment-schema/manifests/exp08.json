@@ -1,0 +1,38 @@
+{
+  "id": 8,
+  "title": "ARM load/store addressing modes",
+  "manualPages": {
+    "from": 17,
+    "to": 18
+  },
+  "board": "ARM7TDMI (emulated on an ARM926 core)",
+  "engine": "arm-unicorn-qemu",
+  "availability": "engine-verified-not-in-app",
+  "availabilityReason": "The ARM engine passes its tests for this experiment, but it is not in the app yet.",
+  "appEntry": null,
+  "channels": [
+    "memory access trace",
+    "registers",
+    "instruction count"
+  ],
+  "parameterBounds": [],
+  "expectedAssertions": [
+    "Immediate, register and offset modes give memory and registers equal to an independent reference",
+    "Alignment and bounds cases recorded"
+  ],
+  "knownLimitations": [
+    "Unaligned LDR differs from ARM7TDMI: Unicorn returns v6-style data, QEMU arm926 aborts",
+    "Host runtime is never shown as CPU cycles"
+  ],
+  "evidence": [
+    {
+      "testFile": "engines/arm/test/arm.test.ts",
+      "mentions": "Exp8 load/store addressing modes"
+    },
+    {
+      "testFile": "engines/arm/test/arm.test.ts",
+      "mentions": "Exp8 unaligned LDR"
+    }
+  ],
+  "reviewerSignOff": null
+}

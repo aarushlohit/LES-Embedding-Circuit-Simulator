@@ -1,0 +1,46 @@
+{
+  "id": 5,
+  "title": "I2C master/slave control",
+  "manualPages": {
+    "from": 11,
+    "to": 12
+  },
+  "board": "ESP32 DevKit (per lab manual) ×2",
+  "engine": "esp32-qemu",
+  "availability": "unavailable",
+  "availabilityReason": "Needs two ESP32 boards talking over I2C plus LED GPIO; multi-board I2C was not investigated and GPIO does not work in the emulator.",
+  "appEntry": null,
+  "channels": [
+    "SDA",
+    "SCL",
+    "address",
+    "data",
+    "ACK/NACK",
+    "LED bits"
+  ],
+  "parameterBounds": [
+    {
+      "name": "command",
+      "unit": "",
+      "min": 0,
+      "max": 3
+    }
+  ],
+  "expectedAssertions": [
+    "Slave address 0x08",
+    "Commands 0–3 set LED bits",
+    "ACK status reported",
+    "NACK and disconnected slave handled"
+  ],
+  "knownLimitations": [
+    "Multi-device virtual execution required and not implemented",
+    "ESP32 I2C emulation not investigated"
+  ],
+  "evidence": [
+    {
+      "testFile": "engines/esp32/test/esp32.test.ts",
+      "mentions": "PINNED unsupported: GPIO output/enable"
+    }
+  ],
+  "reviewerSignOff": null
+}

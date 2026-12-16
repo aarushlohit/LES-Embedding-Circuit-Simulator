@@ -1,0 +1,42 @@
+{
+  "id": 9,
+  "title": "ARM processor modes and exceptions",
+  "manualPages": {
+    "from": 19,
+    "to": 20
+  },
+  "board": "ARM7TDMI (emulated on an ARM926 core)",
+  "engine": "arm-unicorn-qemu",
+  "availability": "engine-verified-not-in-app",
+  "availabilityReason": "Only the software-interrupt (SWI) path is tested, on QEMU; hardware IRQ is not tested and it is not in the app.",
+  "appEntry": null,
+  "channels": [
+    "CPU mode",
+    "CPSR/SPSR",
+    "banked SP/LR",
+    "exception timeline"
+  ],
+  "parameterBounds": [],
+  "expectedAssertions": [
+    "SVC entry masks IRQ",
+    "SPSR = user CPSR",
+    "Banked SP_svc/SP_usr and LR correct",
+    "Return restores CPSR"
+  ],
+  "knownLimitations": [
+    "Hardware IRQ (VIC/timer) not exercised",
+    "ARMv5 core, not ARM7TDMI",
+    "Unicorn does not vector exceptions"
+  ],
+  "evidence": [
+    {
+      "testFile": "engines/arm/test/arm.test.ts",
+      "mentions": "Exp9 SWI exception entry/return"
+    },
+    {
+      "testFile": "engines/arm/test/arm.test.ts",
+      "mentions": "Exp9 limitation pinned"
+    }
+  ],
+  "reviewerSignOff": null
+}

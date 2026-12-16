@@ -1,0 +1,37 @@
+{
+  "id": 2,
+  "title": "Fault alarm with GPIO interrupt",
+  "manualPages": {
+    "from": 5,
+    "to": 6
+  },
+  "board": "ESP32 DevKit (per lab manual)",
+  "engine": "esp32-qemu",
+  "availability": "unavailable",
+  "availabilityReason": "Needs ESP32 GPIO input and LED outputs; the ESP32 emulator does not keep GPIO state.",
+  "appEntry": null,
+  "channels": [
+    "gpio.4 fault",
+    "gpio.18 alarm",
+    "gpio.19 status",
+    "isr events"
+  ],
+  "parameterBounds": [],
+  "expectedAssertions": [
+    "Sequential baseline preserved",
+    "Fault on GPIO4 injected at several phases",
+    "Edge→ISR and edge→LED latency measured separately"
+  ],
+  "knownLimitations": [
+    "Manual uses blocking delays, so an immediate alarm is not guaranteed",
+    "Non-blocking/RTOS variant needs faculty approval",
+    "GPIO input injection in QEMU not investigated"
+  ],
+  "evidence": [
+    {
+      "testFile": "engines/esp32/test/esp32.test.ts",
+      "mentions": "PINNED unsupported: GPIO output/enable"
+    }
+  ],
+  "reviewerSignOff": null
+}

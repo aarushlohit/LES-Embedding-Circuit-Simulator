@@ -1,0 +1,48 @@
+{
+  "id": 13,
+  "title": "Vibration signal preprocessing (normalize, RMS)",
+  "manualPages": {
+    "from": 25,
+    "to": 26
+  },
+  "board": "ESP32 DevKit (per lab manual); LES checks the maths on the PC",
+  "engine": "dsp-host",
+  "availability": "engine-verified-not-in-app",
+  "availabilityReason": "The maths is tested on the PC against an independent NumPy check; ADC capture on ESP32 does not run and it is not in the app.",
+  "appEntry": null,
+  "channels": [
+    "raw ADC",
+    "normalized signal",
+    "mean",
+    "RMS",
+    "sample intervals"
+  ],
+  "parameterBounds": [
+    {
+      "name": "ADC sample",
+      "unit": "counts",
+      "min": 0,
+      "max": 4095
+    }
+  ],
+  "expectedAssertions": [
+    "32 samples per block at nominal 100 Hz",
+    "Normalize to [-1, 1]",
+    "Mean-centred RMS equals an independent calculation"
+  ],
+  "knownLimitations": [
+    "Normalization/RMS definitions are assumptions pending manual check",
+    "Original acquisition is non-overlapping blocks despite sliding-window wording"
+  ],
+  "evidence": [
+    {
+      "testFile": "packages/dsp/test/dsp.test.ts",
+      "mentions": "centered RMS analytic cases"
+    },
+    {
+      "testFile": "tests/reference/tinyml.test.ts",
+      "mentions": "Exp13 normalize + centered RMS"
+    }
+  ],
+  "reviewerSignOff": null
+}

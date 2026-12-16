@@ -1,0 +1,36 @@
+{
+  "id": 12,
+  "title": "VHDL 4-bit counter (MCU reads the bus)",
+  "manualPages": {
+    "from": 23,
+    "to": 24
+  },
+  "board": "FPGA (VHDL, simulated with GHDL)",
+  "engine": "ghdl",
+  "availability": "runs-in-app",
+  "availabilityReason": "The counter runs in the app with GHDL. The MCU side (reading GPIO16–19 and 23) is not simulated.",
+  "appEntry": "counter",
+  "channels": [
+    "clk",
+    "reset",
+    "count[3:0]",
+    "flag"
+  ],
+  "parameterBounds": [],
+  "expectedAssertions": [
+    "Asynchronous reset to 0",
+    "Flag high only at 15",
+    "Wraps 15 → 0"
+  ],
+  "knownLimitations": [
+    "MCU↔FPGA bus co-simulation (GPIO16–19/23) not implemented",
+    "Flag is terminal count, not a separate overflow pulse"
+  ],
+  "evidence": [
+    {
+      "testFile": "engines/vhdl/test/ghdl.test.ts",
+      "mentions": "Exp12 4-bit counter"
+    }
+  ],
+  "reviewerSignOff": null
+}

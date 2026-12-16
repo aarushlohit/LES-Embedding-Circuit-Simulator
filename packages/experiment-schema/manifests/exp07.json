@@ -1,0 +1,39 @@
+{
+  "id": 7,
+  "title": "ARM arithmetic (MUL/MLA/SUBS, dot product)",
+  "manualPages": {
+    "from": 15,
+    "to": 16
+  },
+  "board": "ARM7TDMI (emulated on an ARM926 core)",
+  "engine": "arm-unicorn-qemu",
+  "availability": "engine-verified-not-in-app",
+  "availabilityReason": "The ARM engine passes its tests for this experiment, but it is not in the app yet.",
+  "appEntry": null,
+  "channels": [
+    "registers",
+    "CPSR flags",
+    "instruction trace"
+  ],
+  "parameterBounds": [],
+  "expectedAssertions": [
+    "R4 = 76, R5 = 0, Z = 1 after MUL/MLA/SUBS",
+    "Dynamic dot product = 125",
+    "Matches an independent arithmetic oracle"
+  ],
+  "knownLimitations": [
+    "No ARM7TDMI model exists in Unicorn or QEMU; ARM926 core used",
+    "Instruction steps are not CPU cycles"
+  ],
+  "evidence": [
+    {
+      "testFile": "engines/arm/test/arm.test.ts",
+      "mentions": "Exp7 MUL/MLA/SUBS"
+    },
+    {
+      "testFile": "engines/arm/test/arm.test.ts",
+      "mentions": "Exp7 dot product = 125"
+    }
+  ],
+  "reviewerSignOff": null
+}

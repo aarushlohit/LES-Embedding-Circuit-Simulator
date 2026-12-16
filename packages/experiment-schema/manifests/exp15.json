@@ -1,0 +1,44 @@
+{
+  "id": 15,
+  "title": "Anomaly alarm latch",
+  "manualPages": {
+    "from": 29,
+    "to": 30
+  },
+  "board": "ESP32 DevKit (per lab manual); LES checks the logic on the PC",
+  "engine": "dsp-host",
+  "availability": "engine-verified-not-in-app",
+  "availabilityReason": "The alarm logic is tested on the PC; LED/buzzer on ESP32 do not run and it is not in the app.",
+  "appEntry": null,
+  "channels": [
+    "RMS",
+    "peak",
+    "score",
+    "streak",
+    "alarm"
+  ],
+  "parameterBounds": [
+    {
+      "name": "score",
+      "unit": "",
+      "min": 0,
+      "max": 1
+    }
+  ],
+  "expectedAssertions": [
+    "Score ≥ 0.80 for three consecutive windows latches the alarm",
+    "Alarm holds until ACK",
+    "ACK resets the latch"
+  ],
+  "knownLimitations": [
+    "Manual's static sequence is not available, so 'triggers at frame 5' is untested",
+    "Dynamic logistic formula is a fixed model, not a trained TFLite model"
+  ],
+  "evidence": [
+    {
+      "testFile": "packages/dsp/test/dsp.test.ts",
+      "mentions": "alarm latches on 3rd consecutive"
+    }
+  ],
+  "reviewerSignOff": null
+}

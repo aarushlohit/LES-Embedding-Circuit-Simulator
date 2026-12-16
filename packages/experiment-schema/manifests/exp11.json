@@ -1,0 +1,44 @@
+{
+  "id": 11,
+  "title": "LPC2148 GPIO switches and LEDs",
+  "manualPages": {
+    "from": 22,
+    "to": 23
+  },
+  "board": "LPC2148 (LES MMIO model on an ARM926 core)",
+  "engine": "lpc2148-mmio-model",
+  "availability": "engine-verified-not-in-app",
+  "availabilityReason": "Tested against LES's own LPC2148 GPIO model (from the user manual), not real silicon; not in the app yet.",
+  "appEntry": null,
+  "channels": [
+    "PINSEL0",
+    "IODIR0",
+    "IOPIN0",
+    "IOSET0",
+    "IOCLR0",
+    "P0.0–3 switches",
+    "P0.8–11 LEDs"
+  ],
+  "parameterBounds": [],
+  "expectedAssertions": [
+    "Active-low switches P0.0–3 drive LEDs P0.8–11",
+    "Output follows input changes",
+    "Register behaviour matches UM10139 rules"
+  ],
+  "knownLimitations": [
+    "Silicon untested",
+    "Fast GPIO, MEMMAP remap and other peripherals reported as not modelled",
+    "CPU is ARM926EJ-S, not ARM7TDMI-S"
+  ],
+  "evidence": [
+    {
+      "testFile": "engines/arm/test/arm.test.ts",
+      "mentions": "Exp11 LPC2148 GPIO (LES MMIO model)"
+    },
+    {
+      "testFile": "engines/arm/test/lpc2148-model.test.ts",
+      "mentions": "UM10139 §8.4"
+    }
+  ],
+  "reviewerSignOff": null
+}
