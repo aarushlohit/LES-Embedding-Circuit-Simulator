@@ -18,6 +18,7 @@
     "test:rust": "cargo test --release --manifest-path engines/motor/Cargo.toml && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml",
     "test:e2e": "xvfb-run -a -s '-screen 0 1600x1000x24' env -u WAYLAND_DISPLAY GDK_BACKEND=x11 node tests/e2e/desktop.e2e.mjs",
     "test:e2e:matrix": "node tests/e2e/run-matrix.mjs 13",
-    "license:check": "node tools/license-inventory.mjs --check"
+    "license:check": "node tools/license-inventory.mjs --check",
+    "test:release": "node tools/test-release.mjs"
   }
 }
