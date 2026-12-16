@@ -40,10 +40,13 @@ const CAPS = {
 };
 const resultsPath = new URL('../docs/validation/test-results.json', import.meta.url);
 const results = existsSync(resultsPath) ? JSON.parse(readFileSync(resultsPath, 'utf8')) : null;
+import { evidenceKey, missingEvidence } from './test-evidence.mjs';
+const key = evidenceKey();
 const verified = {};
 for (const [cap, c] of Object.entries(CAPS)) {
-  if (!results) { verified[cap] = { status: 'not verified', why: 'no recorded test:release run' }; continue; }
-  const ts = results.tests.filter((t) => c.files.some((f) => t.file.includes(f)));
+  const why = missingEvidence(results, key, c.files);
+  if (why) { verified[cap] = { status: 'not verified', why }; continue; }
+  const ts = results.tests.filter((t) => c.files.some((f) => t.file.startsWith(f)));
   const bad = ts.filter((t) => t.outcome !== 'passed');
   verified[cap] = !ts.length ? { status: 'not verified', why: 'no tests recorded for this capability' }
     : bad.length ? { status: 'not verified', why: `${bad.length}/${ts.length} tests did not pass: ${[...new Set(bad.map((b) => b.outcome))].join(', ')}` }

@@ -8,6 +8,8 @@ import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { evidenceKey } from './test-evidence.mjs';
+const initialKey = evidenceKey();
 const ROOT = new URL('..', import.meta.url).pathname;
 // One node process per test file: node's junit reporter has no per-test file attribute, and the probe maps
 // capabilities by file. Files are discovered from the same locations as `npm test`.
@@ -50,12 +52,16 @@ const rust = [
   step('cargo test desktop host', 'cargo', ['test', '--manifest-path', 'apps/desktop/src-tauri/Cargo.toml']),
   step('license check', 'node', ['tools/license-inventory.mjs', '--check']),
 ];
-const summary = { generatedAt: new Date().toISOString(), commit: spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim(),
+const unchanged = initialKey === evidenceKey();
+const summary = { evidenceKey: unchanged ? initialKey : null, generatedAt: new Date().toISOString(), commit: spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim(),
   dirty: spawnSync('git', ['status', '--porcelain'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim().length > 0, durationS: Math.round((Date.now() - t0) / 1000),
   files: fileRuns.length, node: { exit: ts.status, total: tests.length, passed: count('passed'), failed: count('failed'), skipped: count('skipped'), todo: count('todo') },
   steps: rust, tests, note: 'Executed by the implementer; not independent verification.' };
 writeFileSync(join(ROOT, 'docs/validation/test-results.json'), JSON.stringify(summary, null, 2) + '\n');
 const problems = [];
+if (!unchanged) problems.push('source changed during verification');
+if (summary.node.failed) problems.push('failed Node cases');
+for (const file of files) if (!tests.some(t => t.file === file)) problems.push(file + ' produced no test cases');
 if (ts.status !== 0) problems.push(`node tests exited ${ts.status}`);
 if (!tests.length) problems.push('no test results parsed (junit reporter output missing)');
 if (declaredTotal !== tests.filter((t) => t.name !== '(file did not produce results)').length) problems.push(`parsed ${tests.length} of ${declaredTotal} junit test cases (parser defect)`);

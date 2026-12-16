@@ -16,7 +16,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc
       - run: npm ci && npm run build:firmware
       - run: cargo test --release --manifest-path engines/motor/Cargo.toml
-      - run: npm test 2>&1 | tee test.log
+      - run: set -o pipefail && npm test 2>&1 | tee test.log
       - run: 'grep -E "ℹ (pass|fail|skipped)" test.log; echo "::warning::partial CI — skipped engine tests are NOT verified"'
   # Release gate (T18): fails if ANY test is skipped, any Rust suite fails, or the license check fails.
   # Expected to FAIL until a runner with all engine toolchains is provisioned (see docs/validation/toolchains.md).
@@ -29,4 +29,6 @@ jobs:
         with: { node-version: 22 }
       - run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc ngspice ghdl qemu-system-arm gcc-arm-none-eabi libwebkit2gtk-4.1-dev
       - run: npm ci && npm run build:firmware
+      - run: cargo build --release --manifest-path engines/motor/Cargo.toml
+      - run: node engines/arm/build.mjs
       - run: npm run test:release

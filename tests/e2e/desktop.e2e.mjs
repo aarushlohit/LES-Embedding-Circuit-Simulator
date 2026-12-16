@@ -29,7 +29,7 @@ let driverExit = null; driver.on('exit', (c, s) => { driverExit = `exit ${c ?? s
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wd = async (method, path, body) => {
-  const r = await fetch(`http://127.0.0.1:${PORT}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(method === 'POST' && path === '/session' ? 60_000 : 15_000) });
+  const r = await fetch(`http://127.0.0.1:${PORT}${path}`, { method, headers: { 'content-type': 'application/json', connection: 'close' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(method === 'POST' && path === '/session' ? 60_000 : 15_000) });
   const j = await r.json(); if (!r.ok) throw new Error(`${method} ${path}: ${JSON.stringify(j).slice(0, 400)}`); return j.value;
 };
 let sid;
@@ -185,6 +185,27 @@ try {
     return { a, b, lines: csv.split('\n').length };
   });
 
+  await check('Graph images contain the HDL chart and real PNG pixels', async () => {
+    const scope = `[...document.querySelectorAll('.graph')].find(g => g.querySelector('h4')?.textContent.startsWith('Exp 10'))`;
+    for (const fmt of ['SVG', 'PNG']) {
+      assert.ok(await click('Export ' + fmt, scope));
+      const msg = await until('image export', `return ${scope}.querySelector('.analysis [role=status]')?.textContent`,
+        t => t?.startsWith('Saved ' + fmt) || t?.startsWith('Export failed'));
+      assert.ok(msg.startsWith('Saved '), msg);
+      const path = msg.slice(('Saved ' + fmt + ' to ').length);
+      assert.ok(realpathSync(path).startsWith(realpathSync(DL) + '/'));
+      const data = readFileSync(path);
+      if (fmt === 'SVG') {
+        assert.match(data.toString(), /Created by AarushLohit.*HDL simulation/);
+        assert.match(data.toString(), /class="series"/);
+      } else {
+        assert.equal(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+        assert.equal(data.readUInt32BE(16), 1800);
+        assert.ok(data.length > 10000);
+      }
+    }
+  });
+
   await check('ARM registers (Exp 7): R4 = 76, R5 = 0, Z = 1 from the real Unicorn harness', async () => {
     await pick('ARM registers');
     assert.ok(await click('Run', SECTION('ARM registers')), 'ARM Run button (capability missing?)');
@@ -238,11 +259,40 @@ try {
     assert.ok(b.includes('project.json') && b.includes('diagram.json'));
     return { path: p, bytes: b.length };
   });
+  await check('Projects: duplicate, rename, trash and restore in isolated storage', async () => {
+    const row = name => `[...document.querySelectorAll('tr')].find(r=>r.querySelector('td')?.textContent===${JSON.stringify(name)})`;
+    const change = async (op, source, result, button) => {
+      assert.ok(await click(op, row(source)));
+      await until('confirmation', `return [...document.querySelectorAll('button')].some(b=>b.textContent==='Confirm')`);
+      if (op === 'Rename') assert.ok(await setValue('input[aria-label="New project name"]', result));
+      assert.ok(await click('Confirm'));
+      await until(op, `return ${row(result)}?.textContent`, t => t?.includes(button));
+    };
+    await change('Duplicate', 'e2e-test-project', 'e2e-test-project copy', 'Open');
+    await change('Rename', 'e2e-test-project copy', 'copy2', 'Open');
+    await change('Move to Trash', 'copy2', 'copy2', 'Restore');
+    await change('Restore', 'copy2', 'copy2', 'Open');
+    assert.ok(existsSync(join(PROJECTS, 'copy2', 'current')));
+    assert.ok(existsSync(join(PROJECTS, 'e2e-test-project', 'current')));
+  });
   await check('Help: Agent Prompt contains the blueprint sentence and attribution', async () => {
     await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Help').click()`);
     const t = await until('prompt', `return document.querySelector('textarea[aria-label="Agent Prompt"]')?.value`, (v) => (v ?? '').length > 100);
     assert.match(t, /Generate a project for Lohit Embedded Studio, Created by AarushLohit, using only the supplied versioned schemas and supported registry\./);
     return { chars: t.length };
+  });
+  await check('Help: JSON and ZIP exports', async () => {
+    for (const [label, prefix] of [['Save context file', 'Saved: '], ['Save context ZIP', 'Saved ZIP to ']]) {
+      assert.ok(await click(label));
+      const msg = await until('help export', `return document.querySelector('.about [role=status]')?.textContent`,
+        t => t?.startsWith(prefix) || t?.startsWith('Save failed'));
+      assert.ok(msg.startsWith(prefix), msg);
+      const path = msg.slice(prefix.length);
+      assert.ok(realpathSync(path).startsWith(realpathSync(DL) + '/'));
+      const data = readFileSync(path);
+      if (path.endsWith('.zip')) assert.ok(data.includes('context.json') && data.includes('prompt.md'));
+      else assert.ok(JSON.parse(data).registry.length > 0);
+    }
   });
   await check('theme toggles both ways', async () => {
     await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Simulate').click()`);
@@ -268,9 +318,35 @@ try {
   await check('no uncaught JavaScript errors during the whole session (T02)', async () => {
     assert.deepEqual(await js('return window.__lesE2eErrors'), []);
   });
+  await check('Recover an applied blank circuit after webview reload', async () => {
+    const projects = `[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Projects').click()`;
+    await js(projects);
+    await until('blank action', `return [...document.querySelectorAll('button')].some(b=>b.textContent==='New blank circuit')`);
+    assert.ok(await click('New blank circuit'));
+    await until('blank autosave', `return JSON.parse(localStorage.getItem('les.draft'))?.parts.length`, n => n === 0, 3000);
+    await wd('POST', `/session/${sid}/refresh`, {});
+    await until('reloaded', `return document.querySelector('.statusbar .credit')?.textContent`, t => t === 'Created by AarushLohit');
+    await js(projects);
+    await until('recovery action', `return [...document.querySelectorAll('button')].some(b=>b.textContent==='Recover draft')`);
+    assert.ok(await click('Recover draft'));
+    await until('recovered', `return document.querySelector('[aria-label="Project name"]')?.value`, n => n === '');
+    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Circuit').click()`);
+    await until('empty diagram', `return JSON.parse(document.querySelector('textarea')?.value ?? '{}').parts?.length`, n => n === 0);
+  });
 } catch { /* already recorded by check() */ } finally {
   if (sid) await wd('DELETE', `/session/${sid}`).catch(() => {});
-  driver.kill();
+  // Descendants may inherit a log pipe after the driver has exited. Close
+  // our readers and wait for the driver itself, with a bounded shutdown.
+  driver.stdout.destroy();
+  driver.stderr.destroy();
+  if (!driverExit) {
+    driver.kill();
+    for (let n = 0; n < 40 && !driverExit; n++) await sleep(50);
+    if (!driverExit) {
+      driver.kill('SIGKILL');
+      results.push({ name: 'driver teardown', ok: false, error: 'driver did not exit after SIGTERM' });
+    }
+  }
   const failed = results.filter((r) => !r.ok).length;
   const summary = { ok: failed === 0 && results.length > 0, passed: results.length - failed, total: results.length, ms: Date.now() - t0, out: OUT,
     locale: { LANG: process.env.LANG ?? '', LC_ALL: process.env.LC_ALL ?? '' }, ports: [PORT, NATIVE], results, driverLog: driverLog.join('').slice(-4000) };
