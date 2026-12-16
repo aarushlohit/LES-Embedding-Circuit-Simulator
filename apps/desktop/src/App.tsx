@@ -6,6 +6,8 @@ import { localeFix } from './locale-guard.ts';
 import { CircuitView } from './CircuitView.tsx';
 import { Help } from './help/Help.tsx';
 import { useAvr, useMotor, useSpiceRc, useVhdl, type MotorInputs } from './sources/useSources.ts';
+import { VibrationCard } from './VibrationCard.tsx';
+import { useVibration } from './sources/useSources.ts';
 import { call, inTauri, type Capability } from './host.ts';
 import { History } from '../../../packages/circuit/history.ts';
 import { importWokwi, exportWokwi, type Circuit } from '../../../packages/circuit/index.ts';
@@ -18,7 +20,7 @@ const LED_FIXTURE = { version: 1, author: 'AarushLohit', parts: [
 const initial = (() => { const r = importWokwi(JSON.stringify(LED_FIXTURE)); if (!r.ok) throw new Error('fixture invalid'); return r.circuit; })();
 
 type Tab = 'graphs' | 'circuit' | 'projects' | 'help' | 'about';
-type Exp = 'blink' | 'motor' | 'rc' | 'traffic' | 'counter';
+type Exp = 'blink' | 'motor' | 'rc' | 'traffic' | 'counter' | 'vibrms' | 'vibalarm';
 /** Plain-language experiment list (one at a time keeps the screen simple). */
 const EXPERIMENTS: { id: Exp; name: string; sub: string }[] = [
   { id: 'blink', name: 'Blink LED', sub: 'Arduino UNO · real firmware' },
@@ -26,6 +28,8 @@ const EXPERIMENTS: { id: Exp; name: string; sub: string }[] = [
   { id: 'rc', name: 'RC charging', sub: 'Capacitor · ngspice' },
   { id: 'traffic', name: 'Traffic light', sub: 'Exp 10 · VHDL' },
   { id: 'counter', name: '4-bit counter', sub: 'Exp 12 · VHDL' },
+  { id: 'vibrms', name: 'Vibration RMS', sub: 'Exp 13 · synthetic input' },
+  { id: 'vibalarm', name: 'Vibration alarm', sub: 'Exp 15 · synthetic input' },
 ];
 const pref = (k: string, d: string) => { try { return localStorage.getItem(`les.${k}`) ?? d; } catch { return d; } };
 
@@ -43,7 +47,7 @@ export function App() {
   const cap = (id: string) => caps.find((c) => c.id === id);
 
   const history = useRef(new History<Circuit>(initial, 500)).current; const [rev, setRev] = useState(0); const bump = () => setRev((x) => x + 1);
-  const avr = useAvr(), motor = useMotor(), rc = useSpiceRc(), vhdl = useVhdl();
+  const avr = useAvr(), motor = useMotor(), rc = useSpiceRc(), vhdl = useVhdl(), vibRms = useVibration(), vibAlarm = useVibration();
   const d13 = useMemo(() => { const c = avr.run?.channels.get('gpio.D13'); return c && c.s.n ? c.s.v[c.s.n - 1] > 2.5 : null; }, [avr.run, avr.simNs]);
   const simS = Number(BigInt(avr.simNs)) / 1e9;
 
@@ -111,6 +115,8 @@ export function App() {
                 <GraphPanel title={exp === 'counter' ? 'Exp 12 counter waveform (q, flag, clk)' : 'Exp 10 traffic lights waveform (lights code R/Y/G, sensor, clk)'} run={vhdl.run} stepped liveWindowS={1e9}
                   ids={vhdl.run ? [...vhdl.run.channels.keys()].filter((k) => /\.(lights|sensor|rst|q|flag|clk)$/.test(k)) : []} />}
             </>}
+            {exp === 'vibrms' && <VibrationCard vib={vibRms} alarm={false} />}
+            {exp === 'vibalarm' && <VibrationCard vib={vibAlarm} alarm />}
           </section>
         </main>)}
 

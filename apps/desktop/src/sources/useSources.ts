@@ -1,10 +1,11 @@
 // Telemetry sources for Graph Studio. Each produces a TelemetryRun from a REAL engine; none fabricate data.
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { TelemetryRun } from '../telemetry.ts';
 import { call, Channel } from '../host.ts';
 import type { Sample } from '../../../../packages/protocol/index.ts';
 import { spiceTableToSamples } from './spiceTable.ts';
 import { CHANNEL_LABELS } from './channels.ts';
+import { VibrationSim, DEFAULT_CONFIG, WINDOW_MS, type VibConfig } from './vibration.ts';
 import { parseVcd, vcdToTelemetry } from '../../../../engines/vhdl/vcd.ts';
 import blinkHex from '../../../../firmware/reference/avr-blink/build/blink.hex?raw';
 
@@ -89,5 +90,24 @@ export function useVhdl() {
         setDesign(d); setRun(tr); setState('completed');
       } catch (e) { setErr(String(e)); setState('failed'); }
     },
+  };
+}
+
+/** Exp 13/15: seeded synthetic ADC stream through the real packages/dsp pipeline, one 32-sample window per 320 ms (real time). */
+export function useVibration() {
+  const [run, setRun] = useState<TelemetryRun | null>(null); const [state, setState] = useState<RunState>('idle');
+  const [cfg, setCfg] = useState<VibConfig>(DEFAULT_CONFIG); const [last, setLast] = useState({ rms: NaN, score: NaN, streak: 0, alarm: false, windows: 0 });
+  const sim = useRef<VibrationSim | null>(null); const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stopTimer = () => { if (timer.current) clearInterval(timer.current); timer.current = null; };
+  useEffect(() => stopTimer, []);
+  const tick = (tr: TelemetryRun) => { const s = sim.current!; const w = s.step(); tr.ingest(w.samples, label); setLast({ rms: w.rms, score: w.score, streak: s.streak, alarm: s.latched, windows: w.index + 1 }); };
+  const fresh = (c: VibConfig) => { const s = new VibrationSim(nextId('vib'), c); const tr = new TelemetryRun(s.runId, s.engine); sim.current = s; setRun(tr); setLast({ rms: NaN, score: NaN, streak: 0, alarm: false, windows: 0 }); return tr; };
+  return {
+    run, state, cfg, last,
+    start: () => { const tr = run && sim.current ? run : fresh(cfg); stopTimer(); timer.current = setInterval(() => tick(tr), WINDOW_MS); setState('running'); },
+    pause: () => { stopTimer(); setState('paused'); },
+    reset: () => { stopTimer(); sim.current = null; setRun(null); setState('idle'); setLast({ rms: NaN, score: NaN, streak: 0, alarm: false, windows: 0 }); },
+    set: (c: Partial<VibConfig>) => { const n = { ...cfg, ...c }; setCfg(n); sim.current?.setConfig(n); },
+    ack: () => { const s = sim.current; if (!s) return; s.ack(); setLast((l) => ({ ...l, streak: s.streak, alarm: s.latched })); },
   };
 }
