@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { view, provenance, type TelemetryRun } from './telemetry.ts';
 import { rawRange, histogram, spectrum, loadConfig, saveConfig, type PanelConfig } from './analysis.ts';
 import { toSvg, type SvgInput } from './svgExport.ts';
-import { exportText } from './host.ts';
+import { exportGraphPng, exportText } from './host.ts';
 
 type Props = { run: TelemetryRun | null; ids: string[]; title: string; range: [number, number]; stepped?: boolean };
 const store = () => { try { return window.localStorage; } catch { return null; } };
@@ -31,7 +31,7 @@ function analyse(run: TelemetryRun, ids: string[], title: string, cfg: PanelConf
   }
   const sp = spectrum(raw.tNs, raw.v, { window: cfg.window, removeMean: cfg.removeMean });
   if (!sp.ok) return { msg: `Spectrum not available: ${sp.reason}` };
-  const msg = `Spectrum of ${sp.n} raw samples of ${name}; Δt = ${sp.dtNs} ns (fs = ${fmt(sp.fs)} Hz); zero-padded to ${sp.m} points (bin width ${fmt(sp.fs / sp.m)} Hz); ${sp.window === 'hann' ? 'Hann' : 'rectangular'} window${sp.removedMean != null ? `; mean ${fmt(sp.removedMean)} removed` : ''}. Amplitude = 2|X|/Σw.`;
+  const msg = `Spectrum of ${sp.n} raw samples of ${name}; Δt = ${sp.dtNs} ns (fs = ${fmt(sp.fs)} Hz); zero-padded to ${sp.m} points (bin width ${fmt(sp.fs / sp.m)} Hz); ${sp.window === 'hann' ? 'Hann' : 'rectangular'} window${sp.removedMean != null ? `; mean ${fmt(sp.removedMean)} removed` : ''}. Amplitude = 2|X|/Σw (DC and Nyquist use |X|/Σw).`;
   return { msg, svg: { title: `${title} — spectrum of ${meta.label}`, provenance: prov, xLabel: 'Frequency (Hz)', x: sp.freq,
     series: [{ label: `amplitude of ${meta.label}`, unit: meta.unit, ys: sp.amp }], notes: [msg] } };
 }
@@ -55,18 +55,22 @@ export function AnalysisView({ run, ids, title, range, stepped }: Props) {
     tick(); const h = setInterval(tick, 500); return () => clearInterval(h);
   }, [cfg, run]);
 
-  const exportSvg = async () => {
+  const exportGraph = async (format: 'SVG' | 'PNG') => {
     if (!run) return;
-    let input: SvgInput | undefined;
-    if (cfg.view === 'time') {
-      const v = view(run, ids, range[0], range[1], 1000);
-      input = { title, provenance: provLine(run, ids), xLabel: 'Simulation time (s)', x: v.x, stepped,
-        series: ids.map((id, k) => { const m = run.channels.get(id)?.meta; return { label: m?.label ?? id, unit: m?.unit ?? '?', ys: v.ys[k] }; }),
-        notes: [`Display data: ${v.raw} raw time points${v.raw > 2000 ? ', decimated to a min/max envelope' : ''}. Raw samples: use CSV export.`] };
-    } else input = out?.svg;
-    if (!input) { setMsg('Nothing to export for this view.'); return; }
-    const name = `${run.runId}-${title.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase()}-${cfg.view}`.slice(0, 88) + '.svg';
-    try { setMsg(`Saved SVG to ${await exportText(name, toSvg(input))}`); } catch (e) { setMsg(`Export failed: ${e}`); }
+    try {
+      let input: SvgInput | undefined;
+      if (cfg.view === 'time') {
+        const v = view(run, ids, range[0], range[1], 1000);
+        input = { title, provenance: provLine(run, ids), xLabel: 'Simulation time (s)', x: v.x, stepped,
+          series: ids.map((id, k) => { const m = run.channels.get(id)?.meta; return { label: m?.label ?? id, unit: m?.unit ?? '?', ys: v.ys[k] }; }),
+          notes: [`Display data: ${v.raw} raw time points${v.raw > 2000 ? ', decimated to a min/max envelope' : ''}. Raw samples: use CSV export.`] };
+      } else input = analyse(run, ids, title, cfg, range).svg;
+      if (!input) { setMsg('Nothing to export for this view.'); return; }
+      const name = `${run.runId}-${title.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase()}-${cfg.view}`.slice(0, 88) + '.svg';
+      const svg = toSvg(input);
+      const path = format === 'PNG' ? await exportGraphPng(svg) : await exportText(name, svg);
+      setMsg(`Saved ${format} to ${path}`);
+    } catch (e) { setMsg(`Export failed: ${e}`); }
   };
 
   return (
@@ -87,7 +91,8 @@ export function AnalysisView({ run, ids, title, range, stepped }: Props) {
           <select aria-label="Window" value={cfg.window} onChange={(e) => set({ window: e.target.value as PanelConfig['window'] })}><option value="hann">Hann window</option><option value="rect">No window</option></select>
           <label><input type="checkbox" checked={cfg.removeMean} onChange={(e) => set({ removeMean: e.target.checked })} /> remove mean</label>
         </>}
-        <button className="pill" onClick={exportSvg} disabled={!run} title="Vector image of this view. PNG is not available: the desktop export command writes text files only.">Export SVG</button>
+        <button className="pill" onClick={() => exportGraph('SVG')} disabled={!run}>Export SVG</button>
+        <button className="pill" onClick={() => exportGraph('PNG')} disabled={!run}>Export PNG</button>
       </div>
       {cfg.view !== 'time' && out && <>
         {out.svg && <div className="analysis-chart" style={{ background: '#fff', overflowX: 'auto' }} dangerouslySetInnerHTML={{ __html: toSvg({ ...out.svg, notes: [] }).replace(/^<\?xml[^>]*>\s*/, '') }} />}

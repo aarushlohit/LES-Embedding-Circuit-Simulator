@@ -1,12 +1,12 @@
 // Graph Studio analysis views: histogram and magnitude spectrum (FFT) of ONE channel, computed from RAW samples in the
 // visible range (never from the decimated display view). Missing observations are excluded (histogram) or refuse the
 // analysis (FFT); nothing is interpolated, resampled or gap-filled. Pure functions. Created by AarushLohit.
-import { lowerBound, type TelemetryRun } from './telemetry.ts';
+import { lowerBound, upperBound, type TelemetryRun } from './telemetry.ts';
 
 /** Raw samples of one channel with t in [t0, t1] (same range rule as stats/CSV). Missing observations are null. */
 export function rawRange(run: TelemetryRun, id: string, t0: number, t1: number): { tNs: number[]; v: (number | null)[] } | null {
   const c = run.channels.get(id); if (!c) return null;
-  const a = lowerBound(c.s.t, c.s.n, t0), b = lowerBound(c.s.t, c.s.n, t1 + 1e-15);
+  const a = lowerBound(c.s.t, c.s.n, t0), b = upperBound(c.s.t, c.s.n, t1);
   const tNs: number[] = [], v: (number | null)[] = [];
   for (let i = a; i < b; i++) { tNs.push(c.s.tNs[i]); v.push(c.s.missingAt(i) ? null : c.s.v[i]); }
   return { tNs, v };
@@ -68,6 +68,7 @@ export function spectrum(tNs: ArrayLike<number>, v: readonly (number | null)[], 
   const n = v.length;
   if (n !== tNs.length) return { ok: false, reason: 'internal: time and value lengths differ' };
   if (n < 2) return { ok: false, reason: `need at least 2 samples in the visible range (have ${n})` };
+  if (n === 2 && opts.window === 'hann') return { ok: false, reason: 'Hann window needs at least 3 samples. Select No window or widen the range.' };
   const maxN = opts.maxN ?? MAX_FFT_N;
   if (n > maxN) return { ok: false, reason: `${n} samples in the visible range exceeds the FFT limit of ${maxN}; zoom in` };
   let missing = 0; for (const x of v) if (x == null || !Number.isFinite(x)) missing++;

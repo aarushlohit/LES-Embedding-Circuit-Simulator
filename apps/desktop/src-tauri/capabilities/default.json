@@ -14,9 +14,12 @@
     "allow-motor-stop",
     "allow-motor-pause",
     "allow-export-text",
+    "allow-export-png",
+    "allow-export-context",
     "allow-project-list",
     "allow-project-load",
     "allow-project-save",
+    "allow-project-manage",
     "allow-project-export-lesproj",
     "allow-project-import-lesproj"
   ]

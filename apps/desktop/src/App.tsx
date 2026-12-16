@@ -5,6 +5,7 @@ import type { Reference } from './GraphPanel.tsx';
 import { localeFix } from './locale-guard.ts';
 import { CircuitView } from './CircuitView.tsx';
 import { ArmView } from './ArmView.tsx';
+import { projectManifest } from './help/agentPrompt.ts';
 import { Help } from './help/Help.tsx';
 import { ProjectFile } from './ProjectFile.tsx';
 import { AutoFixPanel } from './AutoFixPanel.tsx';
@@ -39,6 +40,7 @@ const EXPERIMENTS: { id: Exp; name: string; sub: string }[] = [
 const pref = (k: string, d: string) => { try { return localStorage.getItem(`les.${k}`) ?? d; } catch { return d; } };
 
 export function App() {
+  const [projectName, setProjectName] = useState('experiment-01');
   const [tab, setTab] = useState<Tab>('graphs');
   const [exp, setExp] = useState<Exp>(pref('experiment', 'blink') as Exp);
   const [moreGraphs, setMoreGraphs] = useState(false);
@@ -52,8 +54,29 @@ export function App() {
   const cap = (id: string) => caps.find((c) => c.id === id);
 
   const history = useRef(new History<Circuit>(initial, 500)).current; const [rev, setRev] = useState(0); const bump = () => setRev((x) => x + 1);
+  const [recovery, setRecovery] = useState(() => pref('draft', ''));
+  const [draftError, setDraftError] = useState('');
+  useEffect(() => {
+    // One local recovery snapshot. Never overwrite a pending recovery on launch.
+    if (!rev || recovery || !inTauri()) return;
+    try {
+      localStorage.setItem('les.draft', exportWokwi(history.state));
+      setDraftError('');
+    } catch { setDraftError('Circuit autosave unavailable. Save your work in Projects.'); }
+  }, [rev, recovery, history]);
+  const resolveDraft = (restore: boolean) => {
+    if (restore) {
+      const parsed = importWokwi(recovery);
+      if (!parsed.ok) { setDraftError('Could not read the local draft. Current circuit kept.'); return; }
+      history.apply('Recover local circuit', () => parsed.circuit);
+      setProjectName(''); bump();
+    }
+    try { localStorage.removeItem('les.draft'); }
+    catch { setDraftError('Could not clear local draft.'); }
+    setRecovery('');
+  };
   const avr = useAvr(), motor = useMotor(), rc = useSpiceRc(), vhdl = useVhdl(), vibRms = useVibration(), vibAlarm = useVibration();
-  const d13 = useMemo(() => { const c = avr.run?.channels.get('gpio.D13'); return c && c.s.n ? c.s.v[c.s.n - 1] > 2.5 : null; }, [avr.run, avr.simNs]);
+  const d13 = useMemo(() => { const c = avr.run?.channels.get('gpio.D13'); return c && c.s.n && !c.s.missingAt(c.s.n - 1) ? c.s.v[c.s.n - 1] > 2.5 : null; }, [avr.run, avr.simNs]);
   const simS = Number(BigInt(avr.simNs)) / 1e9;
 
   return (
@@ -128,7 +151,13 @@ export function App() {
         </main>)}
 
       {tab === 'circuit' && <main className="content" style={{ padding: '0 8px' }}><CircuitView history={history} rev={rev} bump={bump} d13High={d13} /><AutoFixPanel history={history} rev={rev} bump={bump} /></main>}
-      {tab === 'projects' && <main className="content" style={{ padding: '0 8px' }}><Projects history={history} bump={bump} /></main>}
+      {tab === 'projects' && <main className="content" style={{ padding: '0 8px' }}>{recovery && <div className="row">
+        <span>Previous local circuit available. Autosave paused until you choose.</span>
+        <button className="pill" onClick={() => resolveDraft(true)}>Recover draft</button>
+        <button className="pill" onClick={() => resolveDraft(false)}>Discard draft</button>
+      </div>}
+      {draftError && <p role="alert">{draftError}</p>}
+      <Projects name={projectName} setName={setProjectName} history={history} bump={bump} /></main>}
       {tab === 'help' && <main className="content" style={{ padding: '0 8px' }}><Help /></main>}
       {tab === 'about' && <main className="content" style={{ padding: '0 8px' }}><About caps={caps} rt={rt} setRt={setRt} rm={rm} setRm={setRm} /></main>}
 
@@ -179,29 +208,86 @@ function RcCard({ rc, available }: { rc: ReturnType<typeof useSpiceRc>; availabl
     </div>);
 }
 
-function Projects({ history, bump }: { history: History<Circuit>; bump: () => void }) {
-  const [list, setList] = useState<{ name: string }[]>([]); const [name, setName] = useState('experiment-01'); const [msg, setMsg] = useState('');
-  const refresh = () => call<{ name: string }[]>('project_list').then(setList).catch((e) => setMsg(String(e)));
+type ProjectEntry = { name: string; trashed: boolean };
+type Action = 'rename' | 'duplicate' | 'trash' | 'restore';
+
+function Projects({ history, bump, name, setName }: {
+  history: History<Circuit>; bump: () => void; name: string; setName: (name: string) => void;
+}) {
+  const [list, setList] = useState<ProjectEntry[]>([]);
+  const [query, setQuery] = useState('');
+  const [msg, setMsg] = useState('');
+  const [pending, setPending] = useState<{ action: Action; source: string } | null>(null);
+  const [target, setTarget] = useState('');
+  const [busy, setBusy] = useState(false);
+  const refresh = () => call<ProjectEntry[]>('project_list').then(setList).catch(e => setMsg(String(e)));
   useEffect(() => { if (inTauri()) refresh(); }, []);
+  const manage = async () => {
+    if (!pending || busy) return;
+    const { action, source } = pending;
+    setBusy(true);
+    try {
+      const result = await call<string>('project_manage', { name: source, action, target });
+      if (name === source && action === 'rename') setName(result);
+      if (name === source && action === 'trash') setName('');
+      setMsg(action === 'trash' ? `Moved “${source}” to Trash.` : `Project ready: “${result}”.`);
+      setPending(null);
+      await refresh();
+    } catch (e) { setMsg(String(e)); }
+    finally { setBusy(false); }
+  };
   const save = async () => {
-    const project = { schemaVersion: 1, name, createdWith: `${PRODUCT.name} ${PRODUCT.version}`, credit: PRODUCT.credit, files: { diagram: 'diagram.json' }, engine: 'avr', board: 'arduino-uno' };
-    try { await call('project_save', { name, files: { 'project.json': JSON.stringify(project, null, 2), 'diagram.json': exportWokwi(history.state) } }); setMsg(`Saved “${name}”.`); refresh(); } catch (e) { setMsg(`Save failed: ${e}`); }
+    try {
+      const files: Record<string, string> = { 'diagram.json': exportWokwi(history.state) };
+      // Preserve imported project metadata and tuning when updating a saved diagram.
+      if (!list.some(p => !p.trashed && p.name === name)) files['project.json'] = JSON.stringify(projectManifest(name), null, 2);
+      await call('project_save', { name, files });
+      setMsg(`Saved “${name}”.`);
+      refresh();
+    } catch (e) { setMsg(`Save failed: ${e}`); }
   };
   const load = async (n: string) => {
-    try { const f = await call<Record<string, string>>('project_load', { name: n }); const r = importWokwi(f['diagram.json'] ?? '');
-      if (!r.ok) { setMsg(`“${n}”: diagram.json invalid — ${r.diagnostics.map((d) => d.code).join(', ')}. Current circuit kept.`); return; }
-      history.apply(`Open project ${n}`, () => r.circuit); bump(); setName(n); setMsg(`Opened “${n}” (undoable).`); } catch (e) { setMsg(`Open failed: ${e}`); }
+    try {
+      const f = await call<Record<string, string>>('project_load', { name: n });
+      const r = importWokwi(f['diagram.json'] ?? '');
+      if (!r.ok) { setMsg(`“${n}”: diagram.json invalid — ${r.diagnostics.map(d => d.code).join(', ')}. Current circuit kept.`); return; }
+      history.apply(`Open project ${n}`, () => r.circuit);
+      bump(); setName(n); setMsg(`Opened “${n}” (undoable).`);
+    } catch (e) { setMsg(`Open failed: ${e}`); }
+  };
+  const blank = () => {
+    const r = importWokwi('{"version":1,"parts":[],"connections":[]}');
+    if (!r.ok) { setMsg('Could not initialize an empty circuit.'); return; }
+    history.apply('New blank circuit', () => r.circuit);
+    bump(); setName(''); setMsg('Blank circuit ready. Enter a new name to save it. Undo is available in Circuit.');
   };
   return (
     <div className="card about">
       <h3>Local projects</h3>
       {!inTauri() && <p className="note">Requires the desktop host.</p>}
-      <div className="row"><input className="field" value={name} onChange={(e) => setName(e.target.value)} aria-label="Project name" style={{ maxWidth: 260 }} />
-        <button className="pill primary" onClick={save} disabled={!inTauri()}>Save current circuit</button></div>
-      <ProjectFile name={name} onImported={(n) => { refresh(); load(n); }} />
-      <details className="note"><summary>Details</summary>Stored in the application data folder as project.json + diagram.json, written atomically. Nothing is deleted or uploaded. Autosave and trash are not implemented yet.</details>
-      <table className="table"><tbody>{list.map((p) => <tr key={p.name}><td>{p.name}</td><td><button className="pill" onClick={() => load(p.name)}>Open</button></td></tr>)}</tbody></table>
+      <div className="row">
+        <input className="field" value={name} onChange={e => setName(e.target.value)} aria-label="Project name" placeholder="Project name" maxLength={64} />
+        <button className="pill primary" onClick={save} disabled={!inTauri() || !name || busy}>Save current circuit</button>
+        <button className="pill" onClick={blank}>New blank circuit</button>
+      </div>
+      <ProjectFile name={name} onImported={n => { refresh(); load(n); }} />
+      <p className="note">Applied circuit edits autosave to one local recovery slot. Unapplied JSON is excluded. Export uses the last saved project version. Duplicate copies the saved files. Trash keeps projects locally until restored.</p>
+      <input className="field" type="search" aria-label="Search projects" placeholder="Search projects" value={query} onChange={e => setQuery(e.target.value)} />
+      {pending && <div className="row">
+        <strong>{pending.action === 'trash' ? 'Move to Trash' : pending.action} “{pending.source}”?</strong>
+        {['rename','duplicate'].includes(pending.action) && <input className="field" aria-label="New project name" maxLength={64} value={target} onChange={e => setTarget(e.target.value)} />}
+        <button className="pill primary" disabled={busy} onClick={manage}>Confirm</button>
+        <button className="pill" disabled={busy} onClick={() => setPending(null)}>Cancel</button>
+      </div>}
       {msg && <p className="note" role="status">{msg}</p>}
+      <table className="table"><tbody>{list.filter(p => p.name.toLowerCase().includes(query.toLowerCase())).map(p =>
+        <tr key={String(p.trashed) + p.name}><td>{p.name}</td><td>
+          {!p.trashed && <button className="pill" onClick={() => load(p.name)}>Open</button>}
+          {(p.trashed ? ['restore'] as const : ['rename','duplicate','trash'] as const).map(action =>
+            <button key={action} className="pill" disabled={busy} onClick={() => {
+              setPending({ action, source: p.name }); setTarget(action === 'duplicate' ? p.name.slice(0,59) + ' copy' : p.name);
+            }}>{action === 'trash' ? 'Move to Trash' : action[0].toUpperCase() + action.slice(1)}</button>)}
+        </td></tr>)}</tbody></table>
     </div>);
 }
 

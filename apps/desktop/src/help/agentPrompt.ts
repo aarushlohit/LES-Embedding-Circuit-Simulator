@@ -17,7 +17,7 @@ export const BLUEPRINT_PROMPT = 'Generate a project for Lohit Embedded Studio, C
 /** Capability limits of this build, stated plainly (they mirror the Graph Studio notes). */
 export const CAPABILITY_LIMITS: string[] = [
   'ESP32 firmware mode is unavailable: Espressif QEMU runs real firmware (boot, UART, timers) but GPIO, LEDC PWM and ADC are unsupported, so ESP32 projects cannot be executed as firmware.',
-  'Student firmware compilation is disabled until sandboxing exists. The AVR engine (avr8js, ATmega328P @ 16 MHz) only executes the bundled reference blink firmware; firmware files in a project are stored but NOT compiled or run.',
+  'Student firmware compilation is disabled until sandboxing exists. The AVR engine (avr8js, ATmega328P @ 16 MHz) only executes the bundled reference blink firmware; imported firmware is validated but not stored, compiled or run.',
   'The DC motor (motor.*) is a labelled numerical model driven by manual inputs, not by firmware.',
   'VHDL (GHDL) and RC transient (ngspice) runs use bundled designs only and require those external tools on the machine.',
   'No hardware flashing. Nothing is uploaded; LES has no embedded AI and makes no API calls.',

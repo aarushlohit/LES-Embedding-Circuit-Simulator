@@ -12,9 +12,12 @@ fn main() {
         "motor_stop",
         "motor_pause",
         "export_text",
+        "export_png",
+        "export_context",
         "project_list",
         "project_load",
         "project_save",
+        "project_manage",
         "project_export_lesproj",
         "project_import_lesproj",
     ])))

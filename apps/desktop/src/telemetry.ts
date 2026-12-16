@@ -35,13 +35,17 @@ export class TelemetryRun {
   constructor(runId: string, engine: string, startedAt = new Date()) { this.runId = runId; this.engine = engine; this.startedAt = startedAt; }
   ingest(samples: Sample[], label: (id: string) => string = (id) => id) {
     for (const x of samples) {
-      if (!validateSample(x).ok || x.runId !== this.runId) { this.rejected++; continue; }
+      if (x?.clock !== 'simulation' || !validateSample(x).ok || x.runId !== this.runId) { this.rejected++; continue; }
       const ns = BigInt(x.timeNs);
       if (ns > MAX_EXACT_FLOAT_NS) { this.rejected++; continue; } // would round in float64 (ADR 0008 §3)
       let c = this.channels.get(x.channelId);
       if (!c) {
         c = { meta: { id: x.channelId, unit: x.unit, source: x.source, quality: x.quality, label: label(x.channelId), counts: { valid: 0, estimated: 0, missing: 0, overrange: 0 } }, s: new Series() };
         this.channels.set(x.channelId, c); this.structure++;
+      }
+      if (c.meta.source !== x.source || c.meta.unit !== x.unit) {
+        this.rejected++;
+        continue;
       }
       const q = QUALITY.indexOf(x.quality);
       if (c.s.push(Number(ns), x.quality === 'missing' ? NaN : x.value, q, x.raw)) {
@@ -56,6 +60,17 @@ export class TelemetryRun {
 }
 
 export const lowerBound = (a: Float64Array, n: number, x: number) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < x) lo = m + 1; else hi = m; } return lo; };
+
+// First index strictly after x. An epsilon can vanish at large times or admit a later sample.
+export function upperBound(a: Float64Array, n: number, x: number): number {
+  let lo = 0, hi = n;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (a[mid] <= x) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
 
 /** Aligned view for plotting: exactly one y-series per requested id, in request order (absent channel → all null).
  *  Channels are step-held (sample-and-hold of the last value) on the union of timestamps; a missing sample holds a gap (null)
@@ -73,19 +88,32 @@ export function view(run: TelemetryRun, ids: string[], t0: number, t1: number, m
     return out;
   });
   if (xs.length <= maxBuckets * 2) return { x: xs, ys: held, raw: xs.length };
-  const bx: number[] = [], bys: (number | null)[][] = held.map(() => []); const per = xs.length / maxBuckets;
+  // Select shared indices, never assign a bucket's extrema to synthetic times.
+  // Preserve both sides of every gap, even when that exceeds the display budget.
+  const keep = new Uint8Array(xs.length);
+  keep[0] = keep[xs.length - 1] = 1;
   for (let b = 0; b < maxBuckets; b++) {
-    const a = Math.floor(b * per), e = Math.min(xs.length, Math.floor((b + 1) * per)); if (a >= e) continue;
-    bx.push(xs[a], xs[Math.min(e - 1, a + Math.max(1, (e - a) >> 1))]);
-    held.forEach((ys, k) => { let mn = Infinity, mx = -Infinity; for (let i = a; i < e; i++) { const v = ys[i]; if (v != null) { if (v < mn) mn = v; if (v > mx) mx = v; } }
-      bys[k].push(mn === Infinity ? null : mn, mx === -Infinity ? null : mx); });
+    const start = Math.floor(b * xs.length / maxBuckets);
+    const end = Math.floor((b + 1) * xs.length / maxBuckets);
+    for (const ys of held) {
+      let min = -1, max = -1;
+      for (let i = start; i < end; i++) {
+        const v = ys[i];
+        if (i && (v === null) !== (ys[i - 1] === null)) keep[i - 1] = keep[i] = 1;
+        if (v === null) continue;
+        if (min < 0 || v < ys[min]!) min = i;
+        if (max < 0 || v > ys[max]!) max = i;
+      }
+      if (min >= 0) keep[min] = keep[max] = 1;
+    }
   }
-  return { x: bx, ys: bys, raw: xs.length };
+  const selected = (_: unknown, i: number) => !!keep[i];
+  return { x: xs.filter(selected), ys: held.map(ys => ys.filter(selected)), raw: xs.length };
 }
 
 /** Statistics over RAW samples in [t0, t1]; missing observations are excluded and counted. */
 export function stats(run: TelemetryRun, id: string, t0: number, t1: number) {
-  const c = run.channels.get(id); if (!c) return null; const a = lowerBound(c.s.t, c.s.n, t0), b = lowerBound(c.s.t, c.s.n, t1 + 1e-15);
+  const c = run.channels.get(id); if (!c) return null; const a = lowerBound(c.s.t, c.s.n, t0), b = upperBound(c.s.t, c.s.n, t1);
   let n = 0, missing = 0, mn = Infinity, mx = -Infinity, s = 0, s2 = 0;
   for (let i = a; i < b; i++) { if (c.s.missingAt(i)) { missing++; continue; } const v = c.s.v[i]; n++; if (v < mn) mn = v; if (v > mx) mx = v; s += v; s2 += v * v; }
   if (n === 0 && missing === 0) return null;
@@ -94,7 +122,7 @@ export function stats(run: TelemetryRun, id: string, t0: number, t1: number) {
 
 /** Held observation at time t: value is null when missing; raw logic state kept for display. */
 export function valueAt(run: TelemetryRun, id: string, t: number): { v: number | null; quality: Quality; raw?: string } | null {
-  const c = run.channels.get(id); if (!c || !c.s.n) return null; const i = lowerBound(c.s.t, c.s.n, t + 1e-15) - 1; if (i < 0) return null;
+  const c = run.channels.get(id); if (!c || !c.s.n) return null; const i = upperBound(c.s.t, c.s.n, t) - 1; if (i < 0) return null;
   return { v: c.s.missingAt(i) ? null : c.s.v[i], quality: QUALITY[c.s.q[i]], raw: c.s.raw.get(i) };
 }
 
@@ -116,7 +144,7 @@ export function toCsv(run: TelemetryRun, ids: string[], t0: number, t1: number):
     `# exported: ${new Date().toISOString()}`];
   const rows = ['channel,time_ns,time_s,value,unit,quality,raw'];
   for (const c of cs) {
-    const a = lowerBound(c.s.t, c.s.n, t0), b = lowerBound(c.s.t, c.s.n, t1 + 1e-15);
+    const a = lowerBound(c.s.t, c.s.n, t0), b = upperBound(c.s.t, c.s.n, t1);
     for (let i = a; i < b; i++) rows.push([c.meta.id, String(c.s.tNs[i]), c.s.t[i].toExponential(11), c.s.missingAt(i) ? '' : String(c.s.v[i]), c.meta.unit, QUALITY[c.s.q[i]], c.s.raw.get(i) ?? ''].map(csvCell).join(','));
   }
   return head.join('\n') + '\n' + rows.join('\n') + '\n';

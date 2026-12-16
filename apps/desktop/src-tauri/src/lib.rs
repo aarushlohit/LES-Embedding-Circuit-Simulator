@@ -12,6 +12,7 @@ pub mod arm_run;
 pub mod motor_run;
 pub mod lesproj;
 pub mod projects;
+mod exports;
 pub mod tools;
 mod acl_test;
 
@@ -49,9 +50,12 @@ pub fn run() {
             motor_run::motor_stop,
             motor_run::motor_pause,
             projects::export_text,
+            exports::export_png,
+            exports::export_context,
             projects::project_list,
             projects::project_load,
             projects::project_save,
+            projects::project_manage,
             lesproj::project_export_lesproj,
             lesproj::project_import_lesproj,
         ])

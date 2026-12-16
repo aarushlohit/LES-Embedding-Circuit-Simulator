@@ -50,3 +50,35 @@ test('T07: timestamps that cannot be represented exactly as float64 ns are rejec
   run.ingest([s('hdl.x', 0, String(2n ** 53n + 1n), 1)]);
   assert.equal(run.rejected, 1);
 });
+
+import { rawRange, spectrum } from '../src/analysis.ts';
+
+test('inclusive 60 s endpoint in cursor, statistics, CSV and FFT input', () => {
+  const run = new T.TelemetryRun('r1', 'test');
+  run.ingest([s('a', 0, '0', 0), s('a', 1, '60000000000', 1)]);
+  assert.equal(T.stats(run, 'a', 0, 60)?.n, 2);
+  assert.equal(T.valueAt(run, 'a', 60)?.v, 1);
+  assert.match(T.toCsv(run, ['a'], 0, 60), /a,60000000000,/);
+  assert.deepEqual(rawRange(run, 'a', 60, 60)?.v, [1]);
+});
+
+test('decimation retains actual extrema times, their order and unknown gaps', () => {
+  const run = new T.TelemetryRun('r1', 'test');
+  run.ingest([1, 9, 3, 0, -4, 2].map((v, i) => s('a', i, String(i), v, i === 3 ? 'missing' : 'valid')));
+  const v = T.view(run, ['a'], 0, 1, 1);
+  assert.deepEqual(v.x.map((x,i) => [x * 1e9, v.ys[0][i]]), [[0,1],[1,9],[2,3],[3,null],[4,-4],[5,2]]);
+});
+
+test('channel cannot silently change source or units mid-run', () => {
+  const run = new T.TelemetryRun('r1', 'test');
+  run.ingest([s('a',0,'0',1), s('a',1,'1',2,'valid',{unit:'V'}), s('a',2,'2',3,'valid',{source:'behavioral'})]);
+  assert.equal(run.rejected, 2);
+  assert.equal(T.stats(run,'a',0,1)?.n, 1);
+});
+
+test('two-point Hann has zero gain, rectangular Nyquist remains measurable', () => {
+  assert.equal(spectrum([0,1], [2,-2], {window:'hann'}).ok, false);
+  const sp = spectrum([0,1], [2,-2], {window:'rect'});
+  assert.ok(sp.ok);
+  assert.deepEqual(sp.amp,[0,2]);
+});

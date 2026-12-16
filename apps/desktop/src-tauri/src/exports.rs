@@ -1,0 +1,81 @@
+// Fixed-format desktop exports. Created by AarushLohit
+use std::io::{Cursor, Write};
+use tauri::Manager;
+
+fn save(app: &tauri::AppHandle, name: &str, bytes: &[u8]) -> Result<String, String> {
+    let dir = app
+        .path()
+        .download_dir()
+        .map_err(|e| e.to_string())?
+        .join("LES-exports");
+    crate::projects::export_to(&dir, name, bytes).map(|p| p.display().to_string())
+}
+
+#[tauri::command]
+pub async fn export_png(
+    app: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<String, String> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("expected PNG bytes".into());
+    };
+    if data.len() > 8 * 1024 * 1024 || !data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Err("expected a PNG up to 8 MiB".into());
+    }
+    let bytes = data.clone();
+    tauri::async_runtime::spawn_blocking(move || save(&app, "graph.png", &bytes))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn archive(context: &str, prompt: &str) -> Result<Vec<u8>, String> {
+    if context.len() + prompt.len() > 2 * 1024 * 1024 {
+        return Err("context exceeds 2 MiB".into());
+    }
+    serde_json::from_str::<serde_json::Value>(context).map_err(|e| e.to_string())?;
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    for (name, text) in [("context.json", context), ("prompt.md", prompt)] {
+        writer
+            .start_file(name, options)
+            .map_err(|e| e.to_string())?;
+        writer
+            .write_all(text.as_bytes())
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(writer.finish().map_err(|e| e.to_string())?.into_inner())
+}
+
+#[tauri::command]
+pub async fn export_context(
+    app: tauri::AppHandle,
+    context: String,
+    prompt: String,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        save(&app, "les-agent-context.zip", &archive(&context, &prompt)?)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[test]
+fn context_entries_round_trip() {
+    use std::io::Read;
+    let bytes = archive("{}", "Created by AarushLohit").unwrap();
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    assert_eq!(zip.len(), 2);
+    for (name, expected) in [
+        ("context.json", "{}"),
+        ("prompt.md", "Created by AarushLohit"),
+    ] {
+        let mut text = String::new();
+        zip.by_name(name)
+            .unwrap()
+            .read_to_string(&mut text)
+            .unwrap();
+        assert_eq!(text, expected);
+    }
+    assert!(archive("invalid", "").is_err());
+}

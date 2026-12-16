@@ -269,6 +269,7 @@ pub fn save_to(root: &Path, name: &str, files: &BTreeMap<String, String>) -> Res
     if !valid_name(name) { return Err("invalid project name".into()); }
     check_files(files)?;
     let base = fsx::Dir::open_base(root, true)?;
+    let _guard = base.lock(false, LOCK_WAIT)?;
     let created = base.mkdir(name)?;
     let p = base.dir(name)?; // O_NOFOLLOW: a planted symlink here is refused
     if created { base.sync()?; }
@@ -283,7 +284,11 @@ pub fn save_to(root: &Path, name: &str, files: &BTreeMap<String, String>) -> Res
     for (k, v) in files { merged.insert(k.clone(), v.clone()); }
     // leftovers of interrupted saves are private temp names starting with '.'
     for e in &entries { if e.starts_with(".tmp-") { let _ = p.remove_tree(e).or_else(|_| p.unlink(e, false)); } }
-    let next = gen_name(prev_gen + 1);
+    // A prior interrupted save may have published a directory but never its pointer.
+    // Do not reuse that number or count the orphan as a committed backup.
+    let highest = entries.iter().filter_map(|e| parse_gen(e)).max().unwrap_or(0).max(prev_gen);
+    if highest >= 99_999_999 { return Err("project generation limit reached".into()); }
+    let next = gen_name(highest + 1);
     let tmp = format!(".tmp-{}", fsx::rand_suffix());
     let g = p.dir_create(&tmp)?;
     let res = (|| {
@@ -300,6 +305,10 @@ pub fn save_to(root: &Path, name: &str, files: &BTreeMap<String, String>) -> Res
     res?;
     // prune: keep the newest KEEP_GENERATIONS generations; remove legacy flat files once a generation exists
     let mut gens: Vec<u64> = p.list()?.iter().filter_map(|e| parse_gen(e)).collect();
+    for &g in &gens {
+        if g > prev_gen && g <= highest { let _ = p.remove_tree(&gen_name(g)); }
+    }
+    gens.retain(|&g| g <= prev_gen || g > highest);
     gens.sort_unstable();
     for old in gens.iter().rev().skip(KEEP_GENERATIONS) { let _ = p.remove_tree(&gen_name(*old)); }
     for f in FILES { if p.exists(f) { let _ = p.unlink(f, false); } }
@@ -312,8 +321,9 @@ pub fn load_from(root: &Path, name: &str) -> Result<BTreeMap<String, String>, St
     let base = fsx::Dir::open_base(root, true)?;
     let p = base.dir(name).map_err(|e| if e.contains("No such file") { "project not found".to_string() } else { e })?;
     let _lock = p.lock(false, LOCK_WAIT)?;
-    let out = match current_gen(&p)? { Some(g) => read_set(&p.dir(&gen_name(g))?)?, None => read_set(&p)? };
+    let mut out = match current_gen(&p)? { Some(g) => read_set(&p.dir(&gen_name(g))?)?, None => read_set(&p)? };
     if out.is_empty() { return Err("project not found".into()); }
+    set_manifest_name(&mut out, name)?;
     Ok(out)
 }
 
@@ -361,15 +371,89 @@ pub(crate) fn root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("projects"))
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProjectAction {
+    Rename,
+    Duplicate,
+    Trash,
+    Restore,
+}
+
+#[cfg(unix)]
+fn manage(root: &Path, name: &str, action: ProjectAction, target: Option<&str>) -> Result<String, String> {
+    if !valid_name(name) { return Err("invalid project name".into()); }
+    let trash = format!(".trash-{name}");
+    let (from, to) = match action {
+        ProjectAction::Duplicate => {
+            let files = load_from(root, name)?;
+            return create_new(root, target.ok_or("missing copy name")?, &|chosen| {
+                let mut copy = files.clone();
+                set_manifest_name(&mut copy, chosen)?;
+                Ok(copy)
+            });
+        }
+        ProjectAction::Rename => (name, target.filter(|n| valid_name(n)).ok_or("invalid new name")?),
+        ProjectAction::Trash => (name, trash.as_str()),
+        ProjectAction::Restore => (trash.as_str(), name),
+    };
+    let base = fsx::Dir::open_base(root, false)?;
+    let _guard = base.lock(true, LOCK_WAIT)?;
+    let project = base.dir(from)?;
+    let _lock = project.lock(true, LOCK_WAIT)?;
+    if !base.rename_noreplace(from, to)? {
+        return Err("Name already in use. Rename the active project before restoring or moving another copy to Trash.".into());
+    }
+    base.sync()?;
+    Ok(to.to_string())
+}
+
+// The directory is authoritative after an atomic rename. Reflect it in reads
+// and exports without rewriting the previous committed generation.
+fn set_manifest_name(files: &mut BTreeMap<String, String>, name: &str) -> Result<(), String> {
+    if let Some(text) = files.get_mut("project.json") {
+        let mut doc: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        if doc.get("name").is_some() && doc["name"] != name {
+            doc["name"] = name.into();
+            *text = serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn project_manage(app: tauri::AppHandle, name: String, action: ProjectAction, target: Option<String>) -> Result<String, String> {
+    #[cfg(unix)]
+    {
+        let r = root(&app)?;
+        tauri::async_runtime::spawn_blocking(move || manage(&r, &name, action, target.as_deref())).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(unix))]
+    Err("project management unavailable on this platform".into())
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct ProjectEntry {
     name: String,
+    trashed: bool,
 }
 
 #[tauri::command]
 pub async fn project_list(app: tauri::AppHandle) -> Result<Vec<ProjectEntry>, String> {
     let r = root(&app)?;
-    tauri::async_runtime::spawn_blocking(move || list_in(&r)).await.map_err(|e| e.to_string())?.map(|v| v.into_iter().map(|name| ProjectEntry { name }).collect())
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut entries: Vec<_> = list_in(&r)?.into_iter().map(|name| ProjectEntry { name, trashed: false }).collect();
+        #[cfg(unix)]
+        {
+            let base = fsx::Dir::open_base(&r, false)?;
+            for item in base.list()? {
+                if let Some(name) = item.strip_prefix(".trash-").filter(|n| valid_name(n)) {
+                    if base.dir(&item).is_ok() { entries.push(ProjectEntry { name: name.into(), trashed: true }); }
+                }
+            }
+        }
+        Ok(entries)
+    }).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -426,6 +510,45 @@ mod tests {
         assert!(save_to(d.path(), "p1", &notjson).is_err());
         assert_eq!(load_from(d.path(), "p1").unwrap(), f, "failed save must not corrupt existing data");
         assert!(load_from(d.path(), "../p1").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn interrupted_before_pointer_commit_does_not_block_next_save() {
+        let d = crate::tools::TempDir::new("proj").unwrap();
+        save_to(d.path(), "p", &files("a", "a")).unwrap();
+        // Power lost after publishing generation 2 but before changing current.
+        let orphan = d.path().join("p/g-00000002");
+        std::fs::create_dir(&orphan).unwrap();
+        std::fs::write(orphan.join("tuning.json"), "{}").unwrap();
+        assert_eq!(load_from(d.path(), "p").unwrap(), files("a", "a"));
+        save_to(d.path(), "p", &files("b", "b")).unwrap();
+        assert_eq!(load_from(d.path(), "p").unwrap(), files("b", "b"));
+        assert!(d.path().join("p/g-00000001").is_dir());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn copy_rename_trash_restore_preserve_project_and_refuse_collisions() {
+        use ProjectAction::*;
+        let d = crate::tools::TempDir::new("proj").unwrap();
+        let r = d.path();
+        let mut f = files("a", "t");
+        f.insert("project.json".into(), r#"{"name":"one","custom":3}"#.into());
+        save_to(r, "one", &f).unwrap();
+        assert_eq!(manage(r, "one", Duplicate, Some("two")).unwrap(), "two");
+        assert!(manage(r, "one", Rename, Some("two")).is_err());
+        manage(r, "two", Rename, Some("three")).unwrap();
+        manage(r, "three", Trash, None).unwrap();
+        assert_eq!(list_in(r).unwrap(), ["one"]);
+        save_to(r, "three", &files("new","new")).unwrap();
+        assert!(manage(r, "three", Restore, None).is_err());
+        manage(r, "three", Rename, Some("four")).unwrap();
+        manage(r, "three", Restore, None).unwrap();
+        let restored = load_from(r, "three").unwrap();
+        assert_eq!(restored["tuning.json"], f["tuning.json"]);
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&restored["project.json"]).unwrap(), serde_json::json!({"name":"three","custom":3}));
+        assert_eq!(load_from(r, "one").unwrap(), f);
     }
 
     // ---- T10 regression tests (Created by AarushLohit) ----

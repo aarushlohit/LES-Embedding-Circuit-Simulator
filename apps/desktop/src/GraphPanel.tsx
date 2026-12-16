@@ -110,10 +110,10 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
       // no plot yet (no requested channel has data): re-render when a channel appears so the plot gets created (T03)
       if (!u) { if (run.structure !== seenStructure) { seenStructure = run.structure; setTick((x) => (x + 1) % 1_000_000); } return; }
       if (plotGen.current !== lastGen) { lastGen = plotGen.current; lastVer = -1; } // plot was rebuilt: redraw even if data is unchanged
-      const s = st.current; if (!s.follow && lastVer === run.version && !s.range) return;
+      const s = st.current;
       const tMax = run.tMax;
       const [t0, t1] = s.follow ? [Math.max(0, tMax - liveWindowS), Math.max(tMax, 1e-9)] : s.range ?? [0, Math.max(tMax, 1e-9)];
-      if (!s.follow && lastVer === run.version && u.scales.x.min === t0 && u.scales.x.max === t1) return;
+      if (lastVer === run.version && u.scales.x.min === t0 && u.scales.x.max === t1) return;
       lastVer = run.version;
       try {
       const v = view(run, ids, t0, t1, Math.max(200, Math.floor(u.bbox.width / devicePixelRatio)));
@@ -131,11 +131,16 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
   // drew axes that had never been laid out, an uncaught TypeError in WebKitGTK on every panel remount (T02 red evidence).
   useEffect(() => { const u = plot.current; if (u && u.status === 1) u.redraw(false, false); }, [cur]);
 
+  const toggleFollow = () => {
+    const x = plot.current?.scales.x;
+    setRange(follow && x?.min != null && x.max != null ? [x.min, x.max] : null);
+    setFollow(!follow);
+  };
   const onKey = (e: React.KeyboardEvent) => {
     const t = st.current.hoverT; const k = e.key.toLowerCase();
     if ((k === 'a' || k === 'b') && t != null) setCur((c) => ({ ...c, [k]: t }));
     if (k === 'escape') { setCur({}); setPlacing(null); }
-    if (k === ' ') { e.preventDefault(); setFollow((f) => !f); }
+    if (k === ' ') { e.preventDefault(); toggleFollow(); }
   };
 
   const xr: [number, number] = plot.current?.scales.x.min != null ? [plot.current.scales.x.min!, plot.current.scales.x.max!] : [0, 0];
@@ -154,8 +159,8 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
         {provs.map((p) => <span key={p.label} className={`badge ${p.kind}`} title="Data provenance">{p.label}</span>)}
         <div className="tools" role="toolbar" aria-label={`${title} graph controls`}>
           {more && <>
-            <button className={`pill ${follow ? 'on' : ''}`} onClick={() => { setFollow(!follow); if (!follow) setRange(null); }} aria-pressed={follow} title="Space">{follow ? 'Live' : 'Display paused'}</button>
-            <button className="pill" onClick={() => { setRange(null); setFollow(false); setTick((x) => x + 1); st.current.range = null; }} title="Show entire run">Fit all</button>
+            <button className={`pill ${follow ? 'on' : ''}`} onClick={toggleFollow} aria-pressed={follow} title="Space">{follow ? 'Live' : 'Display paused'}</button>
+            <button className="pill" onClick={() => { setRange([0, Math.max(run?.tMax ?? 0, 1e-9)]); setFollow(false); }} title="Show entire run">Fit all</button>
             <button className={`pill ${placing === 'a' ? 'on' : ''}`} onClick={() => setPlacing('a')} title="Click on the plot, or press A while hovering">Cursor A</button>
             <button className={`pill ${placing === 'b' ? 'on' : ''}`} onClick={() => setPlacing('b')} title="Click on the plot, or press B while hovering">Cursor B</button>
             <button className="pill" onClick={() => setCur({})} disabled={cur.a == null && cur.b == null}>Clear</button>

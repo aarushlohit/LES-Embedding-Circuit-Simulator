@@ -17,3 +17,28 @@ export async function exportText(fileName: string, content: string): Promise<str
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type: fileName.endsWith('.svg') ? 'image/svg+xml' : fileName.endsWith('.json') ? 'application/json' : 'text/csv' })); a.download = fileName; a.click();
   return `browser download: ${fileName}`;
 }
+
+/** Rasterize the self-contained graph, including labels, attribution and provenance. */
+export async function exportGraphPng(svg: string): Promise<string> {
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth * 2;
+    canvas.height = image.naturalHeight * 2;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas unavailable');
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
+      b => b ? resolve(b) : reject(new Error('PNG encoding failed')), 'image/png'));
+    if (inTauri()) return callRaw<string>('export_png', new Uint8Array(await blob.arrayBuffer()));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'graph.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return 'browser download: graph.png';
+  } finally { URL.revokeObjectURL(url); }
+}
