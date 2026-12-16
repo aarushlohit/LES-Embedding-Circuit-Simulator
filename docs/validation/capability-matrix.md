@@ -25,7 +25,8 @@ An [independent engineering review](independent-engineering-review.md) assessed 
 | Capability | Status | Notes |
 |---|---|---|
 | Tauri 2 desktop slice (Linux x64) | automated-verified on this host | 24 host tests; **52/52 isolated e2e runs** (19 asserted checks each) across en_US.UTF-8, LANG=C, LC_ALL=C.UTF-8 and LC_ALL=C on Xvfb (docs/validation/e2e-matrix-2026-12-16.md). Least-privilege IPC is enforced at runtime. Projects are transactional and confined. | Windows/macOS **untested**. A locked or hidden display stalls WebKit rendering (the plot catches up when shown). The historical flake's root cause is not provable. Not packaged or signed. |
-| Installers, signing, updater, sandbox, Firebase, AutoFix, Agent Prompt, .lesproj ZIP | **not implemented** | |
+| .lesproj ZIP export/import (host) | unit-tested on this host (Linux) | 21 Rust tests in apps/desktop/src-tauri/src/lesproj_tests.rs: round-trip through the transactional store, name-collision (`name-2`), and one crafted malicious archive per rejection (size/entries/total/per-file/ratio caps, absolute, `..`, backslash, symlink, exec bits, exact and case-insensitive duplicates, unknown top-level, executables/scripts by extension and by magic bytes, manifest schema, hash mismatch, diagram shape). Rejected imports write nothing. | UI buttons are type-checked only — **not exercised in e2e**. firmware/, assets/, results/, README.md are validated but **not stored** (store keeps project.json/diagram.json/tuning.json) and the user is told. Windows/macOS untested; non-Linux Unix rename path untested. |
+| Installers, signing, updater, sandbox, Firebase, AutoFix, Agent Prompt | **not implemented** | |
 
 ## Independent review run (16 December 2026)
 

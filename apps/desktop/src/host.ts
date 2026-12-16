@@ -5,6 +5,11 @@ export async function call<T>(cmd: string, args?: Record<string, unknown>): Prom
   if (!inTauri()) throw new Error('Desktop host not available (running in a plain browser)');
   return invoke<T>(cmd, args);
 }
+/** Send raw bytes as the IPC body (e.g. a user-picked file). */
+export async function callRaw<T>(cmd: string, bytes: Uint8Array): Promise<T> {
+  if (!inTauri()) throw new Error('Desktop host not available (running in a plain browser)');
+  return invoke<T>(cmd, bytes);
+}
 export { Channel };
 export type Capability = { id: string; available: boolean; detail: string };
 export async function exportText(fileName: string, content: string): Promise<string> {

@@ -4,6 +4,7 @@ import { Graph as GraphPanel } from './Graph.tsx';
 import type { Reference } from './GraphPanel.tsx';
 import { localeFix } from './locale-guard.ts';
 import { CircuitView } from './CircuitView.tsx';
+import { ProjectFile } from './ProjectFile.tsx';
 import { useAvr, useMotor, useSpiceRc, useVhdl, type MotorInputs } from './sources/useSources.ts';
 import { call, inTauri, type Capability } from './host.ts';
 import { History } from '../../../packages/circuit/history.ts';
@@ -157,7 +158,8 @@ function Projects({ history, bump }: { history: History<Circuit>; bump: () => vo
       {!inTauri() && <p className="note">Requires the desktop host.</p>}
       <div className="row"><input className="field" value={name} onChange={(e) => setName(e.target.value)} aria-label="Project name" style={{ maxWidth: 260 }} />
         <button className="pill primary" onClick={save} disabled={!inTauri()}>Save current circuit</button></div>
-      <p className="note">Stored in the application data folder as project.json + diagram.json, written atomically. Nothing is deleted or uploaded. .lesproj ZIP import/export, autosave, trash and Agent Prompt export are not implemented yet.</p>
+      <ProjectFile name={name} onImported={(n) => { refresh(); load(n); }} />
+      <p className="note">Stored in the application data folder as project.json + diagram.json, written atomically. Nothing is deleted or uploaded. Autosave, trash and Agent Prompt export are not implemented yet.</p>
       <table className="table"><tbody>{list.map((p) => <tr key={p.name}><td>{p.name}</td><td><button className="pill" onClick={() => load(p.name)}>Open</button></td></tr>)}</tbody></table>
       {msg && <p className="note" role="status">{msg}</p>}
     </div>);
