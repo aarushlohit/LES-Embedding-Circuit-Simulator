@@ -9,6 +9,6 @@ export { Channel };
 export type Capability = { id: string; available: boolean; detail: string };
 export async function exportText(fileName: string, content: string): Promise<string> {
   if (inTauri()) return call<string>('export_text', { fileName, content });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type: 'text/csv' })); a.download = fileName; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type: fileName.endsWith('.svg') ? 'image/svg+xml' : fileName.endsWith('.json') ? 'application/json' : 'text/csv' })); a.download = fileName; a.click();
   return `browser download: ${fileName}`;
 }
