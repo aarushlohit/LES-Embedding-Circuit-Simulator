@@ -17,7 +17,12 @@ function geometry(type: string): Geo {
   }
   if (type === 'wokwi-led') return { w: 40, h: 56, pins: { A: [12, 56], C: [28, 56] } };
   if (type === 'wokwi-resistor') return { w: 80, h: 16, pins: { '1': [0, 8], '2': [80, 8] } };
-  return { w: 80, h: 40, pins: {} };
+  // Generic fallback for other registry parts: a plain box with pins along the top/bottom edges (no artwork).
+  const def = Object.hasOwn(REGISTRY, type) ? REGISTRY[type] : undefined; if (!def) return { w: 80, h: 40, pins: {} };
+  const names = Object.keys(def.pins); const perRow = names.length > 6 ? Math.ceil(names.length / 2) : names.length;
+  const w = Math.max(80, perRow * 28 + 16), h = names.length > 6 ? 60 : 40; const pins: Geo['pins'] = {};
+  names.forEach((p, i) => (pins[p] = i < perRow ? [16 + i * 28, h] : [16 + (i - perRow) * 28, 0]));
+  return { w, h, pins };
 }
 const OX = 200, OY = 220; // canvas origin offset so negative Wokwi coordinates are visible
 
@@ -97,7 +102,7 @@ export function CircuitView({ history, rev, bump, d13High }: { history: History<
                     ? <><circle cx={x + 20} cy={y + 20} r={16} className={lit ? 'led-glow' : 'part-body'} /><line x1={x + 12} y1={y + 34} x2={x + 12} y2={y + 56} stroke="currentColor" /><line x1={x + 28} y1={y + 34} x2={x + 28} y2={y + 56} stroke="currentColor" /></>
                     : <rect x={x} y={y} width={g.w} height={g.h} rx={comp.externalType === 'wokwi-arduino-uno' ? 10 : 4} className="part-body" strokeDasharray={known ? undefined : '4 3'} />}
                   <text x={x + (comp.externalType === 'wokwi-resistor' ? 18 : 8)} y={comp.externalType === 'wokwi-arduino-uno' ? y + 80 : comp.externalType === 'wokwi-resistor' ? y - 4 : y - 6} className="part-label">
-                    {comp.id}{comp.externalType === 'wokwi-resistor' ? ` ${String(comp.attrs.value ?? '')} Ω` : comp.externalType === 'wokwi-arduino-uno' ? ' · Arduino UNO' : ''}{known ? '' : ' (unsupported, not simulated)'}
+                    {comp.id}{comp.externalType === 'wokwi-resistor' ? ` ${String(comp.attrs.value ?? '')} Ω` : comp.externalType === 'wokwi-arduino-uno' ? ' · Arduino UNO' : ''}{known ? (REGISTRY[comp.externalType].fidelity === 'visual-only' ? ` · ${REGISTRY[comp.externalType].label ?? comp.externalType} (visual only, not simulated)` : '') : ' (unsupported, not simulated)'}
                   </text>
                 </g>
                 {Object.entries(g.pins).map(([pin, [px, py]]) => {

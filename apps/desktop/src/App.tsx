@@ -4,6 +4,7 @@ import { Graph as GraphPanel } from './Graph.tsx';
 import type { Reference } from './GraphPanel.tsx';
 import { localeFix } from './locale-guard.ts';
 import { CircuitView } from './CircuitView.tsx';
+import { AutoFixPanel } from './AutoFixPanel.tsx';
 import { useAvr, useMotor, useSpiceRc, useVhdl, type MotorInputs } from './sources/useSources.ts';
 import { call, inTauri, type Capability } from './host.ts';
 import { History } from '../../../packages/circuit/history.ts';
@@ -87,7 +88,7 @@ export function App() {
           </section>
         </main>)}
 
-      {tab === 'circuit' && <main className="content" style={{ padding: '0 8px' }}><CircuitView history={history} rev={rev} bump={bump} d13High={d13} /></main>}
+      {tab === 'circuit' && <main className="content" style={{ padding: '0 8px' }}><CircuitView history={history} rev={rev} bump={bump} d13High={d13} /><AutoFixPanel history={history} rev={rev} bump={bump} /></main>}
       {tab === 'projects' && <main className="content" style={{ padding: '0 8px' }}><Projects history={history} bump={bump} /></main>}
       {tab === 'about' && <main className="content" style={{ padding: '0 8px' }}><About caps={caps} /></main>}
 

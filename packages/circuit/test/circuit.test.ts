@@ -30,7 +30,7 @@ test('duplicate ids, unknown pins/parts/types, bad version are rejected with act
   assert.ok(codes(m((d) => d.parts.push({ ...d.parts[1] }))).includes('E_DUP_ID'));
   assert.ok(codes(m((d) => (d.connections[0][0] = 'uno:99'))).includes('E_UNKNOWN_PIN'));
   assert.ok(codes(m((d) => (d.connections[0][0] = 'ghost:1'))).includes('E_UNKNOWN_PART'));
-  assert.ok(codes(m((d) => (d.parts[1].type = 'wokwi-esp32-devkit-v1'))).includes('E_UNKNOWN_TYPE'));
+  assert.ok(codes(m((d) => (d.parts[1].type = 'wokwi-not-a-real-part'))).includes('E_UNKNOWN_TYPE'));
   assert.ok(codes(m((d) => (d.version = 2))).includes('E_VERSION'));
   assert.ok(codes(m((d) => (d.parts[0].left = 1e12))).includes('E_COORD'));
   assert.ok(codes(m((d) => (d.connections[0][1] = 'uno:13'))).includes('E_SELF'));
