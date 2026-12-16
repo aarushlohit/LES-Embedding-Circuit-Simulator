@@ -6,6 +6,7 @@ import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import { view, provenance, toCsv, stats, valueAt, type TelemetryRun } from './telemetry.ts';
 import { exportText } from './host.ts';
+import { timeTicks } from './timefmt.ts';
 
 export type Reference = { label: string; unit: string; f: (t: number) => number };
 export type Props = { run: TelemetryRun | null; ids: string[]; title: string; stepped?: boolean; reference?: Reference; height?: number; liveWindowS?: number };
@@ -25,6 +26,7 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
   const [tick, setTick] = useState(0);
   const [msg, setMsg] = useState('');
   const [frameErr, setFrameErr] = useState('');
+  const [more, setMore] = useState(false); // advanced tools hidden by default: keep the panel simple
   const st = useRef({ follow, range, cur, placing, hoverT: null as number | null, panFrom: null as null | { x: number; r: [number, number] } });
   st.current.follow = follow; st.current.range = range; st.current.cur = cur; st.current.placing = placing;
 
@@ -49,7 +51,7 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
         points: { show: false }, paths: stepped ? uPlot.paths.stepped!({ align: 1 }) : undefined, value: (_u, v) => fmt(v) });
     });
     if (reference) series.push({ label: `${reference.label} (${reference.unit}) — analytic reference, not simulation data`, scale: reference.unit, stroke: fg3, width: 1, dash: [3, 4], points: { show: false } });
-    const axes: uPlot.Axis[] = [{ label: 'Simulation time (s)', stroke: fg, grid: { stroke: grid }, ticks: { stroke: grid } }];
+    const axes: uPlot.Axis[] = [{ label: 'Simulation time', stroke: fg, grid: { stroke: grid }, ticks: { stroke: grid }, values: (_u, splits) => timeTicks(splits) }];
     unitList.slice(0, 2).forEach((u, i) => {
       const names = metas.filter((m) => m!.unit === u).map((m) => m!.label).join(', ');
       axes.push({ scale: u, label: `${names || u} (${u})`, stroke: fg, side: i === 0 ? 3 : 1, grid: { show: i === 0, stroke: grid }, ticks: { stroke: grid }, size: 64 });
@@ -149,20 +151,28 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
       <header>
         <h4>{title}</h4>
         {provs.map((p) => <span key={p.label} className={`badge ${p.kind}`} title="Data provenance">{p.label}</span>)}
-        {run && <span className="badge" title="Engine">{run.engine}</span>}
         <div className="tools" role="toolbar" aria-label={`${title} graph controls`}>
-          <button className={`pill ${follow ? 'on' : ''}`} onClick={() => { setFollow(!follow); if (!follow) setRange(null); }} aria-pressed={follow} title="Space">{follow ? 'Live' : 'Display paused'}</button>
-          <button className="pill" onClick={() => { setRange(null); setFollow(false); setTick((x) => x + 1); st.current.range = null; }} title="Show entire run">Fit all</button>
-          <button className={`pill ${placing === 'a' ? 'on' : ''}`} onClick={() => setPlacing('a')} title="Click on the plot, or press A while hovering">Cursor A</button>
-          <button className={`pill ${placing === 'b' ? 'on' : ''}`} onClick={() => setPlacing('b')} title="Click on the plot, or press B while hovering">Cursor B</button>
-          <button className="pill" onClick={() => setCur({})} disabled={cur.a == null && cur.b == null}>Clear</button>
-          <button className="pill" onClick={exportCsv} disabled={!run} title="Raw (undecimated) samples in the visible time range">CSV</button>
+          {more && <>
+            <button className={`pill ${follow ? 'on' : ''}`} onClick={() => { setFollow(!follow); if (!follow) setRange(null); }} aria-pressed={follow} title="Space">{follow ? 'Live' : 'Display paused'}</button>
+            <button className="pill" onClick={() => { setRange(null); setFollow(false); setTick((x) => x + 1); st.current.range = null; }} title="Show entire run">Fit all</button>
+            <button className={`pill ${placing === 'a' ? 'on' : ''}`} onClick={() => setPlacing('a')} title="Click on the plot, or press A while hovering">Cursor A</button>
+            <button className={`pill ${placing === 'b' ? 'on' : ''}`} onClick={() => setPlacing('b')} title="Click on the plot, or press B while hovering">Cursor B</button>
+            <button className="pill" onClick={() => setCur({})} disabled={cur.a == null && cur.b == null}>Clear</button>
+            <button className="pill" onClick={exportCsv} disabled={!run} title="Raw (undecimated) samples in the visible time range">CSV</button>
+          </>}
+          <button className={`pill ${more ? 'on' : ''}`} onClick={() => setMore(!more)} aria-expanded={more} data-more="">{more ? 'Less' : 'More'}</button>
         </div>
       </header>
       <div className="plot" ref={host} tabIndex={0} onKeyDown={onKey} aria-label={`${title} plot. Drag to zoom, wheel to zoom, Shift-drag to pan, double-click for live, A/B to place cursors.`} />
-      {!run && <p className="note">No data. Start the source on the left. Nothing is shown until a real engine produces samples.</p>}
+      {!run && <p className="note">No data yet. Press Run above. Nothing is shown until a real engine produces samples.</p>}
       {run && metas.length === 0 && <p className="note" data-waiting="">Run started; waiting for the first samples of these channels.</p>}
-      {run && (
+      {run && !more && (
+        <p className="summary num" aria-label={`${title} summary`}>
+          {ids.map((id) => { const m = run.channels.get(id)?.meta; const st2 = stats(run, id, xr[0], xr[1]); const now = valueAt(run, id, run.tMax);
+            return <span key={id}><b>{m?.label ?? id}</b> {now == null ? '—' : now.v == null ? 'unknown' : fmt(now.v)} {m?.unit ?? ''}
+              {st2 && st2.n > 0 && <> · min {fmt(st2.min)} · max {fmt(st2.max)}</>}{st2 && st2.missing > 0 && <> · {st2.missing} unknown</>}</span>; })}
+        </p>)}
+      {run && more && (
         <table className="readout num">
           <thead><tr><th>channel</th><th>unit</th><th>@A</th><th>@B</th><th>Δ(B−A)</th><th>min</th><th>max</th><th>mean</th><th>RMS</th><th>n (visible raw)</th><th>missing</th></tr></thead>
           <tbody>
@@ -175,14 +185,15 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
           </tbody>
         </table>
       )}
-      <div className="meta num">
+      {more && <div className="meta num">
+        {run && <span>engine: {run.engine}</span>}
         {cur.a != null && <span>A = {fmt(cur.a, 7)} s</span>}{cur.b != null && <span>B = {fmt(cur.b, 7)} s</span>}
         {dt != null && <span>Δt = {fmt(dt, 7)} s{dt !== 0 ? ` · 1/Δt = ${fmt(1 / Math.abs(dt))} Hz` : ''}</span>}
         {run && <span>dropped: {run.dropped} · rejected: {run.rejected}</span>}
         <span>Display is decimated (min/max envelope); statistics and CSV use raw samples. Unknown observations (quality missing) are gaps and are excluded from statistics.</span>
-        {msg && <span role="status">{msg}</span>}
-        {frameErr && <span role="alert">Display error: {frameErr}</span>}
-      </div>
+      </div>}
+      {msg && <p className="note" role="status">{msg}</p>}
+      {frameErr && <p className="note" role="alert">Display error: {frameErr}</p>}
     </section>
   );
 }

@@ -46,9 +46,13 @@ async function until(what, script, pred = Boolean, timeoutMs = 20_000, ...args) 
 }
 const SECTION = (name) => `[...document.querySelectorAll(".section")].find(s=>s.querySelector("h3")?.textContent.includes(${JSON.stringify(name)}))`;
 const click = (text, scope = 'document') => js(`const b=[...${scope}.querySelectorAll('button')].find(x=>x.textContent.trim()===arguments[0]&&!x.disabled); if(!b) return false; b.click(); return true;`, text);
+// The statistics table lives behind each panel's "More" toggle (simple UI): open it when needed, then read.
 const READOUT = `const g=[...document.querySelectorAll('.graph')].find(x=>x.querySelector('h4')?.textContent.startsWith(arguments[0]));
-  return g ? [...g.querySelectorAll('table.readout tbody tr')].map(r=>[...r.children].map(c=>c.textContent)) : null;`;
-const readout = (title) => js(READOUT, title);
+  if (!g) return null; const t=g.querySelector('table.readout'); if (!t) { const m=g.querySelector('[data-more]'); if (m && m.getAttribute('aria-expanded')!=='true') m.click(); return null; }
+  return [...t.querySelectorAll('tbody tr')].map(r=>[...r.children].map(c=>c.textContent));`;
+const pick = async (name) => { assert.ok(await js(`const b=[...document.querySelectorAll('.exp')].find(x=>x.querySelector('b')?.textContent===arguments[0]); if(!b) return false; b.click(); return true;`, name), `experiment ${name}`);
+  await until(`experiment ${name} shown`, `return [...document.querySelectorAll('.exp')].some(x=>x.getAttribute('aria-selected')==='true'&&x.querySelector('b')?.textContent===arguments[0])`, Boolean, 5000, name); };
+const readout = (title) => until(`${title} readout`, READOUT, Boolean, 5000, title);
 const C = { label: 0, unit: 1, min: 5, max: 6, n: 9, missing: 10 };
 const row = (r, label) => r?.find((x) => x[C.label] === label);
 const setValue = (selector, value) => js(`const i=document.querySelector(arguments[0]); if(!i) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,String(arguments[1]));
@@ -81,7 +85,8 @@ try {
   });
   await check('host capabilities reported', () => until('host connected', 'return document.querySelector(".statusbar")?.textContent', (t) => /Desktop host connected/.test(t ?? '')));
   await check('AVR: real firmware step; reset state is unknown (Z), not 0 V; D13 reaches 5 V (T13)', async () => {
-    assert.ok(await click('Step 100 ms', SECTION('AVR')));
+    await pick('Blink LED');
+    assert.ok(await click('Step 100 ms', SECTION('Blink LED')));
     const r = await until('AVR samples', READOUT, (r) => Number(row(r, 'D13 (PB5)')?.[C.n]) >= 2, 10_000, 'AVR GPIO');
     const d = row(r, 'D13 (PB5)');
     assert.ok(Number(d[C.missing]) >= 1, `reset (floating input) must be missing: ${JSON.stringify(d)}`);
@@ -89,8 +94,9 @@ try {
     return { n: d[C.n], missing: d[C.missing], min: d[C.min], max: d[C.max] };
   });
   await check('motor: live run produces numerical-model samples; pump never runs backwards (T12)', async () => {
-    assert.ok(await click('Run', SECTION('DC motor')));
-    await until('motor running', `return ${SECTION('DC motor')}.querySelector('.note:last-of-type')?.textContent ?? ${SECTION('DC motor')}.textContent`, (t) => /State: running/.test(t ?? ''), 10_000);
+    await pick('Pump motor');
+    assert.ok(await click('Run', SECTION('Pump motor')));
+    await until('motor running', `return ${SECTION('Pump motor')}.querySelector('.note:last-of-type')?.textContent ?? ${SECTION('Pump motor')}.textContent`, (t) => /State: running/.test(t ?? ''), 10_000);
     const r = await until('≥ 1500 speed samples', READOUT, (r) => Number(row(r, 'Speed')?.[C.n]) >= 1500, 30_000, 'Motor speed');
     const s = row(r, 'Speed'); assert.ok(Number(s[C.min]) >= 0, `pump ran backwards: min ${s[C.min]}`); assert.ok(Number(s[C.max]) > 300, `max ${s[C.max]}`);
     assert.equal(s[C.missing], '0');
@@ -100,6 +106,7 @@ try {
   });
   await check('motor: every motor graph shows data (historical failure, T04)', async () => {
     const out = {};
+    assert.ok(await click('Show all graphs'), 'simple view hides the extra motor graphs behind one button');
     for (const t of ['Motor current', 'Terminal voltage', 'Torque and load']) {
       const r = await until(`${t} data`, READOUT, (r) => r?.length > 0 && r.every((x) => Number(x[C.n]) > 0), 10_000, t);
       out[t] = r.map((x) => [x[C.label], x[C.n]]);
@@ -111,24 +118,25 @@ try {
     return until('ACK', 'return document.querySelector(".ack")?.textContent', (t) => /duty = 255 from t = \d+\.\d+ s/.test(t ?? ''), 5000);
   });
   await check('motor: pause freezes the simulation clock; resume continues', async () => {
-    assert.ok(await click('Pause', SECTION('DC motor')));
-    await until('paused state', `return ${SECTION('DC motor')}.textContent`, (t) => /State: paused/.test(t), 5000);
+    assert.ok(await click('Pause', SECTION('Pump motor')));
+    await until('paused state', `return ${SECTION('Pump motor')}.textContent`, (t) => /State: paused/.test(t), 5000);
     // the batch in flight when pause was acknowledged may still land: wait until the count is stable for 500 ms
     let a = null; await until('sample count to settle', `${READOUT.replace('return g ?', 'const r = g ?')}; return r`, (r) => { const n = row(r, 'Current')?.[C.n]; const ok = n === a; a = n; return ok; }, 5000, 'Motor current');
     await sleep(1500);
     const b = row(await readout('Motor current'), 'Current')[C.n];
     assert.equal(b, a, 'samples were added while paused');
-    assert.ok(await click('Resume', SECTION('DC motor')));
+    assert.ok(await click('Resume', SECTION('Pump motor')));
     await until('samples after resume', READOUT, (r) => Number(row(r, 'Current')?.[C.n]) > Number(a), 5000, 'Motor current');
     return { whilePaused: [a, b] };
   });
   await shot('motor');
-  await check('motor: stop', async () => { assert.ok(await click('Stop', SECTION('DC motor'))); await until('stopped', `return ${SECTION('DC motor')}.textContent`, (t) => /State: completed/.test(t), 5000); });
+  await check('motor: stop', async () => { assert.ok(await click('Stop', SECTION('Pump motor'))); await until('stopped', `return ${SECTION('Pump motor')}.textContent`, (t) => /State: completed/.test(t), 5000); });
 
   const RC_CARD = `[...document.querySelectorAll('.card')].find(c=>c.textContent.includes('analytic curve is a reference'))`;
   const setRc = (r, c) => js(`const [ri,ci]=${RC_CARD}.querySelectorAll('input[type=number]'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
     set.call(ri,arguments[0]); ri.dispatchEvent(new Event('input',{bubbles:true})); set.call(ci,arguments[1]); ci.dispatchEvent(new Event('input',{bubbles:true})); return [ri.value, ci.value];`, r, c);
   await check('ngspice RC: real transient, max = 5(1 − e⁻⁵) within 1 mV, 5008 points', async () => {
+    await pick('RC charging');
     assert.ok(await click('Simulate', RC_CARD));
     const r = await until('RC data', READOUT, (r) => Number(r?.[0]?.[C.n]) > 0, 20_000, 'RC charging');
     const max = Number(r[0][C.max]); assert.ok(Math.abs(max - 5 * (1 - Math.exp(-5))) < 1e-3, `max ${max}`); assert.equal(r[0][C.n], '5008');
@@ -144,7 +152,8 @@ try {
     return msg.slice(0, 160);
   });
   await check('GHDL traffic: testbench passes; lights code range 1..4; clk 0..1; HDL provenance', async () => {
-    assert.ok(await click('Exp 10 traffic FSM'));
+    await pick('Traffic light');
+    assert.ok(await click('Run testbench'));
     await until('VHDL channels', READOUT, (r) => r?.some((x) => x[C.label].startsWith('lights') && Number(x[C.n]) > 0) && Number(row(r, 'clk')?.[C.n]) > 0, 30_000, 'Exp 10');
     // readiness: the plot fits the completed run over a few frames; wait until the readout is unchanged for 3 polls
     let prev = '', same = 0;
@@ -194,7 +203,7 @@ try {
     return { parts: c.parts, jsonParts: d.parts.length, connections: d.connections?.length };
   });
   await check('theme toggles both ways', async () => {
-    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Graph Studio').click()`);
+    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Simulate').click()`);
     const before = await js('return document.documentElement.dataset.theme');
     assert.ok(await js(`const b=[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Theme:')); if(!b) return false; b.click(); return true;`));
     const after = await until('theme change', 'return document.documentElement.dataset.theme', (t) => t !== before);
