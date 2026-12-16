@@ -4,14 +4,13 @@ import { TelemetryRun } from '../telemetry.ts';
 import { call, Channel } from '../host.ts';
 import type { Sample } from '../../../../packages/protocol/index.ts';
 import { spiceTableToSamples } from './spiceTable.ts';
+import { CHANNEL_LABELS } from './channels.ts';
 import { parseVcd, vcdToTelemetry } from '../../../../engines/vhdl/vcd.ts';
 import blinkHex from '../../../../firmware/reference/avr-blink/build/blink.hex?raw';
 
 export type RunState = 'idle' | 'running' | 'paused' | 'completed' | 'failed';
 const nextId = (() => { let n = 0; return (p: string) => `${p}-${Date.now().toString(36)}-${++n}`; })();
-const LABELS: Record<string, string> = { 'gpio.D13': 'D13 (PB5)', 'motor.rpm': 'Speed', 'motor.current': 'Current', 'motor.torque': 'Torque', 'motor.power': 'Electrical power',
-  'motor.voltage': 'Terminal voltage (avg)', 'motor.duty': 'PWM duty', 'motor.load': 'Pump load torque' };
-const label = (id: string) => LABELS[id] ?? (id.startsWith('hdl.') ? id.split('.').pop()! : id.replace(/^spice\./, ''));
+const label = (id: string) => CHANNEL_LABELS[id] ?? (id.startsWith('hdl.') ? id.split('.').pop()! : id.replace(/^spice\./, ''));
 
 export function useAvr() {
   const [run, setRun] = useState<TelemetryRun | null>(null); const [state, setState] = useState<RunState>('idle'); const [simNs, setSimNs] = useState('0');
