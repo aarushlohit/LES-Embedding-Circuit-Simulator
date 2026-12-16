@@ -4,6 +4,7 @@ import { Graph as GraphPanel } from './Graph.tsx';
 import type { Reference } from './GraphPanel.tsx';
 import { localeFix } from './locale-guard.ts';
 import { CircuitView } from './CircuitView.tsx';
+import { Help } from './help/Help.tsx';
 import { useAvr, useMotor, useSpiceRc, useVhdl, type MotorInputs } from './sources/useSources.ts';
 import { call, inTauri, type Capability } from './host.ts';
 import { History } from '../../../packages/circuit/history.ts';
@@ -16,7 +17,7 @@ const LED_FIXTURE = { version: 1, author: 'AarushLohit', parts: [
   connections: [['uno:13', 'r1:1', 'green', []], ['r1:2', 'led1:A', 'green', []], ['led1:C', 'uno:GND.1', 'black', []]] };
 const initial = (() => { const r = importWokwi(JSON.stringify(LED_FIXTURE)); if (!r.ok) throw new Error('fixture invalid'); return r.circuit; })();
 
-type Tab = 'graphs' | 'circuit' | 'projects' | 'about';
+type Tab = 'graphs' | 'circuit' | 'projects' | 'help' | 'about';
 type Exp = 'blink' | 'motor' | 'rc' | 'traffic' | 'counter';
 /** Plain-language experiment list (one at a time keeps the screen simple). */
 const EXPERIMENTS: { id: Exp; name: string; sub: string }[] = [
@@ -51,7 +52,7 @@ export function App() {
       <header className="topbar glass">
         <div className="brand"><img src="/icon.png" alt="" /><span>{PRODUCT.name} <small>{PRODUCT.version}</small></span></div>
         <nav className="tabs" role="tablist" aria-label="Workspace">
-          {(['graphs', 'circuit', 'projects', 'about'] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{{ graphs: 'Simulate', circuit: 'Circuit', projects: 'Projects', about: 'About' }[t]}</button>)}
+          {(['graphs', 'circuit', 'projects', 'help', 'about'] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{{ graphs: 'Simulate', circuit: 'Circuit', projects: 'Projects', help: 'Help', about: 'About' }[t]}</button>)}
         </nav>
         <span className="spacer" />
         <button className="pill" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Theme: ${theme}. Switch to ${theme === 'dark' ? 'light' : 'dark'}`}>Theme: {theme === 'dark' ? 'Dark' : 'Light'}</button>
@@ -115,6 +116,7 @@ export function App() {
 
       {tab === 'circuit' && <main className="content" style={{ padding: '0 8px' }}><CircuitView history={history} rev={rev} bump={bump} d13High={d13} /></main>}
       {tab === 'projects' && <main className="content" style={{ padding: '0 8px' }}><Projects history={history} bump={bump} /></main>}
+      {tab === 'help' && <main className="content" style={{ padding: '0 8px' }}><Help /></main>}
       {tab === 'about' && <main className="content" style={{ padding: '0 8px' }}><About caps={caps} rt={rt} setRt={setRt} rm={rm} setRm={setRm} /></main>}
 
       <footer className="statusbar glass" role="contentinfo">
@@ -183,7 +185,7 @@ function Projects({ history, bump }: { history: History<Circuit>; bump: () => vo
       {!inTauri() && <p className="note">Requires the desktop host.</p>}
       <div className="row"><input className="field" value={name} onChange={(e) => setName(e.target.value)} aria-label="Project name" style={{ maxWidth: 260 }} />
         <button className="pill primary" onClick={save} disabled={!inTauri()}>Save current circuit</button></div>
-      <p className="note">Stored in the application data folder as project.json + diagram.json, written atomically. Nothing is deleted or uploaded. .lesproj ZIP import/export, autosave, trash and Agent Prompt export are not implemented yet.</p>
+      <p className="note">Stored in the application data folder as project.json + diagram.json, written atomically. Nothing is deleted or uploaded. .lesproj ZIP import/export, autosave and trash are not implemented yet.</p>
       <table className="table"><tbody>{list.map((p) => <tr key={p.name}><td>{p.name}</td><td><button className="pill" onClick={() => load(p.name)}>Open</button></td></tr>)}</tbody></table>
       {msg && <p className="note" role="status">{msg}</p>}
     </div>);
