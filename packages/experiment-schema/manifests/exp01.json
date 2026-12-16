@@ -1,0 +1,57 @@
+{
+  "id": 1,
+  "title": "Smart irrigation pump (PWM motor control)",
+  "manualPages": {
+    "from": 2,
+    "to": 4
+  },
+  "board": "ESP32 DevKit (per lab manual)",
+  "engine": "motor-model",
+  "availability": "model-only",
+  "availabilityReason": "Runs in the app as a labelled numerical motor model. ESP32 firmware cannot run because the ESP32 emulator has no working GPIO, PWM or ADC.",
+  "appEntry": "motor",
+  "channels": [
+    "adc.moisture",
+    "pwm.duty",
+    "motor.rpm (model)",
+    "motor.current (model)"
+  ],
+  "parameterBounds": [
+    {
+      "name": "moisture ADC",
+      "unit": "counts",
+      "min": 0,
+      "max": 4095
+    },
+    {
+      "name": "PWM duty",
+      "unit": "/255",
+      "min": 0,
+      "max": 255
+    }
+  ],
+  "expectedAssertions": [
+    "Fixed PWM 191/255, 5 s on / 5 s off",
+    "Threshold strictly > 2600: ADC 2599 and 2600 give pump off, 2601 gives pump on",
+    "Duty maps 2600..4095 to 120..255; ADC 4095 gives 255",
+    "Pump recovers to off when moisture returns below threshold"
+  ],
+  "knownLimitations": [
+    "RPM and current are model outputs, not physical measurements",
+    "75% duty is not necessarily 75% speed",
+    "Motor parameters are uncalibrated; pump friction values are assumptions",
+    "Map range is an assumption pending faculty review",
+    "Not ESP32 firmware: behavioral rule only"
+  ],
+  "evidence": [
+    {
+      "testFile": "engines/motor/tests/reference.rs",
+      "mentions": "irrigation_boundaries_exp01"
+    },
+    {
+      "testFile": "engines/esp32/test/esp32.test.ts",
+      "mentions": "PINNED unsupported: analogRead(34)"
+    }
+  ],
+  "reviewerSignOff": null
+}

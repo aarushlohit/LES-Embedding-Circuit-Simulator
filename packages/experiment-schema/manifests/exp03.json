@@ -1,0 +1,45 @@
+{
+  "id": 3,
+  "title": "Energy meter with flash save/restore",
+  "manualPages": {
+    "from": 7,
+    "to": 8
+  },
+  "board": "ESP32 DevKit (per lab manual)",
+  "engine": "esp32-qemu",
+  "availability": "unavailable",
+  "availabilityReason": "Needs ESP32 ADC and GPIO; the ESP32 emulator has no ADC result and no GPIO state. Flash (Preferences) save was not tested.",
+  "appEntry": null,
+  "channels": [
+    "adc.35 load",
+    "gpio.5 save",
+    "power kW",
+    "energy kWh",
+    "save events"
+  ],
+  "parameterBounds": [
+    {
+      "name": "load ADC",
+      "unit": "counts",
+      "min": 0,
+      "max": 4095
+    }
+  ],
+  "expectedAssertions": [
+    "Volatile counter resets on reset",
+    "Preferences save then reset restores value",
+    "Power cycle restores last saved value",
+    "Unsaved changes are lost"
+  ],
+  "knownLimitations": [
+    "Original assumes a fixed interval; corrected integration uses elapsed seconds/3600 (needs faculty approval)",
+    "Preferences/NVS flash emulation not investigated"
+  ],
+  "evidence": [
+    {
+      "testFile": "engines/esp32/test/esp32.test.ts",
+      "mentions": "PINNED unsupported: analogRead(34)"
+    }
+  ],
+  "reviewerSignOff": null
+}

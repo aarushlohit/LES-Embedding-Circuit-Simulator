@@ -1,0 +1,47 @@
+{
+  "id": 4,
+  "title": "Timer-driven temperature monitor",
+  "manualPages": {
+    "from": 9,
+    "to": 10
+  },
+  "board": "ESP32 DevKit (per lab manual)",
+  "engine": "esp32-qemu",
+  "availability": "unavailable",
+  "availabilityReason": "Needs the ESP32 ADC; the emulator never returns an ADC reading. Timers alone do work in the emulator.",
+  "appEntry": null,
+  "channels": [
+    "adc raw",
+    "temperature °C",
+    "sample jitter",
+    "alert"
+  ],
+  "parameterBounds": [
+    {
+      "name": "ADC raw",
+      "unit": "counts",
+      "min": 0,
+      "max": 4095
+    }
+  ],
+  "expectedAssertions": [
+    "1 Hz timer",
+    "T = (raw/4095·3.3 − 0.5)·100",
+    "Alert when T > 8 °C, boundary tested",
+    "JSON output well formed"
+  ],
+  "knownLimitations": [
+    "Wire is initialised but the dynamic example reads no digital sensor; LES must not claim it does"
+  ],
+  "evidence": [
+    {
+      "testFile": "engines/esp32/test/esp32.test.ts",
+      "mentions": "PINNED unsupported: analogRead(34)"
+    },
+    {
+      "testFile": "engines/esp32/test/esp32.test.ts",
+      "mentions": "ESP32 timers: deterministic"
+    }
+  ],
+  "reviewerSignOff": null
+}

@@ -1,0 +1,38 @@
+{
+  "id": 6,
+  "title": "MQTT sensor telemetry",
+  "manualPages": {
+    "from": 13,
+    "to": 14
+  },
+  "board": "ESP32 DevKit (per lab manual)",
+  "engine": "esp32-qemu",
+  "availability": "unavailable",
+  "availabilityReason": "Needs ESP32 ADC and Wi-Fi networking; the emulator has no ADC result and MQTT was not investigated.",
+  "appEntry": null,
+  "channels": [
+    "MQTT topic/payload",
+    "adc",
+    "uptime",
+    "link state",
+    "link LED"
+  ],
+  "parameterBounds": [],
+  "expectedAssertions": [
+    "Publishes ADC and uptime about every 3 s while connected",
+    "Reconnects after link loss",
+    "Link LED follows state"
+  ],
+  "knownLimitations": [
+    "Local broker only; no public broker",
+    "Network timing is measured, not guaranteed",
+    "MQTT not investigated (mosquitto 2.0.21 present)"
+  ],
+  "evidence": [
+    {
+      "testFile": "engines/esp32/test/esp32.test.ts",
+      "mentions": "PINNED unsupported: analogRead(34)"
+    }
+  ],
+  "reviewerSignOff": null
+}

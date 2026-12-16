@@ -1,0 +1,43 @@
+{
+  "id": 7,
+  "title": "ARM arithmetic (MUL/MLA/SUBS, dot product)",
+  "manualPages": {
+    "from": 15,
+    "to": 16
+  },
+  "board": "ARM7TDMI (emulated on an ARM926 core)",
+  "engine": "arm-unicorn-qemu",
+  "availability": "runs-in-app",
+  "availabilityReason": "In the app (ARM registers): the bundled Exp 7 programs run on a Unicorn ARM926EJ-S core and show registers and flags. Not an ARM7TDMI; steps are instructions, not cycles.",
+  "appEntry": "arm",
+  "channels": [
+    "registers",
+    "CPSR flags",
+    "instruction trace"
+  ],
+  "parameterBounds": [],
+  "expectedAssertions": [
+    "R4 = 76, R5 = 0, Z = 1 after MUL/MLA/SUBS",
+    "Dynamic dot product = 125",
+    "Matches an independent arithmetic oracle"
+  ],
+  "knownLimitations": [
+    "No ARM7TDMI model exists in Unicorn or QEMU; ARM926 core used",
+    "Instruction steps are not CPU cycles"
+  ],
+  "evidence": [
+    {
+      "testFile": "engines/arm/test/arm.test.ts",
+      "mentions": "Exp7 MUL/MLA/SUBS"
+    },
+    {
+      "testFile": "engines/arm/test/arm.test.ts",
+      "mentions": "Exp7 dot product = 125"
+    },
+    {
+      "testFile": "apps/desktop/src-tauri/src/arm_run.rs",
+      "mentions": "real_unicorn_exp07_r4_76_r5_0_z_set"
+    }
+  ],
+  "reviewerSignOff": null
+}

@@ -1,0 +1,41 @@
+{
+  "id": 10,
+  "title": "VHDL traffic light FSM",
+  "manualPages": {
+    "from": 21,
+    "to": 22
+  },
+  "board": "FPGA (VHDL, simulated with GHDL)",
+  "engine": "ghdl",
+  "availability": "runs-in-app",
+  "availabilityReason": "Runs in the app: real GHDL simulation with waveforms.",
+  "appEntry": "traffic",
+  "channels": [
+    "clk",
+    "reset",
+    "sensor",
+    "lights (R/Y/G)"
+  ],
+  "parameterBounds": [],
+  "expectedAssertions": [
+    "Reset gives red (100)",
+    "Sensor triggers green (001), then yellow (010), then red",
+    "Changes happen on rising clock edges",
+    "A broken design fails the testbench"
+  ],
+  "knownLimitations": [
+    "Sub-ns VCD times are refused (1 ns contract)",
+    "U/X/Z/W/- shown as missing, never as 0"
+  ],
+  "evidence": [
+    {
+      "testFile": "engines/vhdl/test/ghdl.test.ts",
+      "mentions": "Exp10 traffic FSM"
+    },
+    {
+      "testFile": "engines/vhdl/test/ghdl.test.ts",
+      "mentions": "Exp10 VCD -> telemetry"
+    }
+  ],
+  "reviewerSignOff": null
+}

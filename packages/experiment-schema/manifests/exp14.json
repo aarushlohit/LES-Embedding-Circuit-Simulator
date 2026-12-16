@@ -1,0 +1,37 @@
+{
+  "id": 14,
+  "title": "TinyML INT8 model conversion",
+  "manualPages": {
+    "from": 27,
+    "to": 28
+  },
+  "board": "ESP32 DevKit (per lab manual); LES checks conversion on the PC",
+  "engine": "tflite-host",
+  "availability": "engine-verified-not-in-app",
+  "availabilityReason": "Real INT8 conversion is tested on the PC with TensorFlow Lite, not TFLite Micro on a board; not in the app.",
+  "appEntry": null,
+  "channels": [
+    "accuracy",
+    "model size",
+    "latency",
+    "quantization error"
+  ],
+  "parameterBounds": [],
+  "expectedAssertions": [
+    "Full INT8 model (int8 input/output)",
+    "Scale and zero-point follow the spec",
+    "Whole network equals an independent fixed-point reference"
+  ],
+  "knownLimitations": [
+    "Host tf.lite, not TFLite Micro",
+    "Accuracy is on synthetic seeded data only",
+    "Manual's dynamic score is a heuristic, not TFLite inference"
+  ],
+  "evidence": [
+    {
+      "testFile": "tests/reference/tinyml.test.ts",
+      "mentions": "Exp14 genuine INT8 conversion"
+    }
+  ],
+  "reviewerSignOff": null
+}
