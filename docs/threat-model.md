@@ -3,9 +3,9 @@ Assets: student source/circuits/measurements (never uploaded), host filesystem, 
 Untrusted inputs: diagram.json, .lesproj archives, firmware source, HEX files, VHDL, ML models, MQTT payloads, update manifests, admin notifications.
 | # | Threat | Control | Status |
 |---|---|---|---|
-| T1 | Oversized/deep/prototype-polluting JSON | limits + forbidden keys in `importWokwi` | implemented, unit-tested |
-| T2 | Corrupt/malicious HEX | checksum/range/EOF validation in `loadIntelHex` | implemented, unit-tested (not fuzzed) |
-| T3 | Telemetry injection (NaN, oversized, wrong clock) | strict validator | implemented |
+| T1 | Oversized/deep/prototype-polluting JSON | limits + forbidden keys in `importWokwi` | implemented, unit-tested; seeded fuzz/property tests (`tests/security/wokwi-fuzz.test.ts`) found no defect |
+| T2 | Corrupt/malicious HEX | checksum/range/EOF validation in `loadIntelHex` | implemented, unit-tested; seeded fuzz/property tests (`tests/security/hex-fuzz.test.ts`) found no defect |
+| T3 | Telemetry injection (NaN, oversized, wrong clock) | strict validator; VCD and ngspice converters refuse times beyond 2^53 ns (SEC-01/02) and duplicate SPICE columns (SEC-03) | implemented; validator, VCD and SPICE converters fuzzed (`tests/security/`) |
 | T4 | Malicious firmware escapes via compiler/emulator (avr-gcc, arduino-cli, QEMU, GHDL, ngspice) | OS sandbox, no network, rlimits, process-tree kill | **NOT implemented.** Untrusted compile/run must stay blocked on any platform lacking a sandbox. Today avr-gcc runs as a plain subprocess on trusted fixtures only: **not a sandbox**. |
 | T5 | Zip-slip / symlink / zip-bomb in .lesproj | safe extraction, bounds | not implemented |
 | T6 | Tampered updates/dependencies | signed manifest + SHA-256 | not implemented |

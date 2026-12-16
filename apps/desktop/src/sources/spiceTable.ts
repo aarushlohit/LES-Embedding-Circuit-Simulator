@@ -9,6 +9,7 @@ export function spiceTableToSamples(table: string, runId: string): { samples: Sa
   if (lines.length - 1 > MAX_ROWS) throw new Error(`ngspice returned more than ${MAX_ROWS} rows`);
   const cols = lines[0].trim().split(/\s+/);
   if (cols[0] !== 'time' || cols.length < 2 || cols.some((c) => !/^[vi]\([A-Za-z0-9_]{1,31}\)$|^time$/.test(c))) throw new Error(`unexpected ngspice header: ${lines[0].slice(0, 80)}`);
+  if (new Set(cols).size !== cols.length) throw new Error(`duplicate ngspice column in header: ${lines[0].slice(0, 80)}`);
   const rows = lines.slice(1).map((l, i) => { const r = l.trim().split(/\s+/).map(Number);
     if (r.length !== cols.length || r.some((x) => !Number.isFinite(x))) throw new Error(`malformed ngspice row ${i + 1}`); return r; });
   const { ns, maxShiftNs } = secondsToContractNs(rows.map((r) => r[0]));
