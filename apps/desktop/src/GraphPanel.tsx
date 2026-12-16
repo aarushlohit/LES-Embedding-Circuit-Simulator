@@ -7,11 +7,12 @@ import 'uplot/dist/uPlot.min.css';
 import { view, provenance, toCsv, stats, valueAt, type TelemetryRun } from './telemetry.ts';
 import { exportText } from './host.ts';
 import { timeTicks } from './timefmt.ts';
+import { DASH } from './svgExport.ts';
+import { AnalysisView } from './AnalysisView.tsx';
 
 export type Reference = { label: string; unit: string; f: (t: number) => number };
 export type Props = { run: TelemetryRun | null; ids: string[]; title: string; stepped?: boolean; reference?: Reference; height?: number; liveWindowS?: number };
 
-const DASH: number[][] = [[], [7, 4], [2, 3], [10, 3, 2, 3], [1, 5]];
 const css = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || '#888';
 
 const fmt = (v: number | null | undefined, d = 4) => (v == null || !Number.isFinite(v) ? '—' : Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(3) : v.toPrecision(d));
@@ -164,6 +165,7 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
         </div>
       </header>
       <div className="plot" ref={host} tabIndex={0} onKeyDown={onKey} aria-label={`${title} plot. Drag to zoom, wheel to zoom, Shift-drag to pan, double-click for live, A/B to place cursors.`} />
+      {more && run && ids.length > 0 && <AnalysisView run={run} ids={ids} title={title} range={xr} stepped={stepped} />}
       {!run && <p className="note">No data yet. Press Run above. Nothing is shown until a real engine produces samples.</p>}
       {run && metas.length === 0 && <p className="note" data-waiting="">Run started; waiting for the first samples of these channels.</p>}
       {run && !more && (

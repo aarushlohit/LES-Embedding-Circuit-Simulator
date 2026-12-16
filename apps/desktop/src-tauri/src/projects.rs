@@ -306,12 +306,12 @@ pub async fn project_save(app: tauri::AppHandle, name: String, files: BTreeMap<S
 
 pub fn valid_export_name(file_name: &str) -> bool {
     file_name.len() <= 96
-        && (file_name.ends_with(".csv") || file_name.ends_with(".json"))
+        && (file_name.ends_with(".csv") || file_name.ends_with(".json") || file_name.ends_with(".svg"))
         && file_name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
         && !file_name.starts_with('.') && !file_name.contains("..")
 }
 
-/// Export a text artifact (CSV/JSON) to <Downloads>/LES-exports/, never overwriting; returns the path written.
+/// Export a text artifact (CSV/JSON/SVG) to <Downloads>/LES-exports/, never overwriting; returns the path written.
 #[tauri::command]
 pub async fn export_text(app: tauri::AppHandle, file_name: String, content: String) -> Result<String, String> {
     if !valid_export_name(&file_name) { return Err("invalid export file name".into()); }
@@ -412,6 +412,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&b).unwrap(), "second");
         assert!(b.ends_with("run-1-2.csv"));
         assert!(!valid_export_name("../x.csv") && !valid_export_name(".x.csv") && !valid_export_name("x.sh"));
+        assert!(valid_export_name("run-1-graph-time.svg") && !valid_export_name("x.png") && !valid_export_name("x.svg.sh"));
     }
     #[cfg(unix)]
     #[test]
