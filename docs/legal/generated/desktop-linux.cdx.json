@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:47f1d51f-938c-4128-a1b6-fb10f67486e2",
+  "serialNumber": "urn:uuid:8172f245-d1f2-4408-91d8-49dee4604bf7",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-15T22:56:40.670Z",
+    "timestamp": "2026-12-16T04:16:33.473Z",
     "tools": {
       "components": [
         {
@@ -94,6 +94,10 @@
         {
           "name": "les:policy",
           "value": "permissive (notice required)"
+        },
+        {
+          "name": "les:licenseTextSource",
+          "value": "license text source: docs/legal/license-texts/cargo__alloc-stdlib.txt"
         }
       ]
     },
@@ -825,6 +829,10 @@
         {
           "name": "les:policy",
           "value": "permissive (notice required)"
+        },
+        {
+          "name": "les:licenseTextSource",
+          "value": "license text source: docs/legal/license-texts/cargo__dlopen2.txt"
         }
       ]
     },
@@ -842,6 +850,10 @@
         {
           "name": "les:policy",
           "value": "permissive (notice required)"
+        },
+        {
+          "name": "les:licenseTextSource",
+          "value": "license text source: docs/legal/license-texts/cargo__dlopen2_derive.txt"
         }
       ]
     },
@@ -2015,6 +2027,10 @@
         {
           "name": "les:policy",
           "value": "permissive (notice required)"
+        },
+        {
+          "name": "les:licenseTextSource",
+          "value": "license text source: docs/legal/license-texts/cargo__libappindicator-sys.txt"
         }
       ]
     },
@@ -2678,6 +2694,10 @@
         {
           "name": "les:policy",
           "value": "permissive (notice required)"
+        },
+        {
+          "name": "les:licenseTextSource",
+          "value": "license text source: docs/legal/license-texts/cargo__r-efi.txt"
         }
       ]
     },
@@ -2848,6 +2868,10 @@
         {
           "name": "les:policy",
           "value": "reviewed: accepted (unmodified MPL-2.0, file-level copyleft; does not extend to LES code)"
+        },
+        {
+          "name": "les:licenseTextSource",
+          "value": "license text source: docs/legal/license-texts/cargo__selectors.txt"
         }
       ]
     },
@@ -4140,6 +4164,10 @@
         {
           "name": "les:policy",
           "value": "reviewed: accepted (BSD-style)"
+        },
+        {
+          "name": "les:licenseTextSource",
+          "value": "license text source: docs/legal/license-texts/firmware__avr-libc.txt"
         }
       ]
     },

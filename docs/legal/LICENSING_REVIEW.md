@@ -30,10 +30,24 @@ needs a recorded `reviewed` entry. The check fails on any unreviewed license **a
   reproduce the license and to tell recipients where the source of those exact versions is available (the SBOM gives
   crates.io purls). If those files are ever modified, the modifications must be published under MPL-2.0.
 - One crate (r-efi) offers `MIT OR Apache-2.0 OR LGPL-2.1-or-later`. The MIT option is used.
-- **`--check` currently FAILS (release blocker, open).** License text could not be found in the packaged sources of
-  alloc-stdlib, dlopen2, dlopen2_derive, libappindicator-sys, r-efi and selectors, nor for avr-libc. Each text must be
-  obtained from its upstream repository and added before any release. Declared metadata was not independently checked
-  against source headers.
+- **`--check` now PASSES (exit code 0, run 2026-12-16 on this commit; was a release blocker).** Seven components ship
+  no license file in their packaged sources. Their texts were retrieved verbatim from upstream and stored in
+  `docs/legal/license-texts/<ecosystem>__<name>.txt`, each with a header line giving the source URL, commit/tag and
+  retrieval date. The tool uses these only when the package itself has no license file, and records
+  `license text source: docs/legal/license-texts/...` in `inventory.json` (and the SBOM). Sources:
+  - alloc-stdlib 0.3.0: `LICENSE` of dropbox/rust-alloc-no-stdlib at commit 0a81fd69 (the crate's `.cargo_vcs_info.json`).
+  - dlopen2 0.8.2 and dlopen2_derive 0.4.3: repository-root `LICENSE` of OpenByteDev/dlopen2 at commit cc80e4a0.
+  - libappindicator-sys 0.10.0: `LICENSE-MIT` and `LICENSE-APACHE` of tauri-apps/libappindicator-rs at commit d9cfa26a.
+  - r-efi 5.3.0: upstream has no LICENSE file. Its `AUTHORS` file (r-efi/r-efi at commit 97b55bed, byte-identical to the
+    packaged copy) contains the triple-license grant, the full MIT permission text and the copyright lines.
+  - selectors 0.41.0: servo/stylo at commit 34d25f74 contains no MPL-2.0 file. The text is the MPL-2.0 from
+    https://www.mozilla.org/media/MPL/2.0/index.txt, the location the source headers point to.
+  - avr-libc: `LICENSE` of avrdudes/avr-libc at tag `avr-libc-2_2_1-release`, matching the installed package
+    avr-libc 1:2.2.1-1.
+- libgcc still has no text in the inventory. It passes because `tools/license-policy.json` records that the GCC Runtime
+  Library Exception 3.1 needs no notice for the compiled hex (an existing reviewed decision, unchanged).
+- Declared metadata was not independently checked against every source header. This is an engineering review, not
+  legal advice.
 
 ## Per-artifact redistribution obligations
 
