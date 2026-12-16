@@ -21,6 +21,12 @@ mod tests {
         assert_eq!(v, registered());
     }
     #[test]
+    fn arm_run_is_registered_declared_and_granted() {
+        assert!(registered().contains(&"arm_run".to_string()));
+        assert!(BUILD_RS.contains("\"arm_run\""));
+        assert!(CAP.contains("\"allow-arm-run\""));
+    }
+    #[test]
     fn main_window_capability_grants_exactly_the_app_commands() {
         let c: serde_json::Value = serde_json::from_str(CAP).unwrap();
         assert_eq!(c["windows"], serde_json::json!(["main"]));

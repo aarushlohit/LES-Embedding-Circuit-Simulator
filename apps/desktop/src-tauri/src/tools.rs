@@ -113,8 +113,17 @@ fn drain<R: Read + Send + 'static>(r: R) -> std::thread::JoinHandle<(Vec<u8>, bo
 /// environment is cleared except PASS_ENV, locale fixed to C; file size, open files and core dumps are limited.
 /// Returns (exit success, stdout+stderr, with a note if output was truncated).
 pub fn run_bounded(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration) -> Result<(bool, String), String> {
+    run_bounded_input(bin, args, cwd, timeout, None)
+}
+
+/// As `run_bounded`, with stdin read from a host-written file (e.g. a JSON spec in the job's TempDir) instead of null.
+pub fn run_bounded_input(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Option<&Path>) -> Result<(bool, String), String> {
+    let input = match stdin {
+        Some(p) => Stdio::from(std::fs::File::open(p).map_err(|e| format!("{}: {e}", p.display()))?),
+        None => Stdio::null(),
+    };
     let mut cmd = Command::new(bin);
-    cmd.args(args).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).env_clear();
+    cmd.args(args).current_dir(cwd).stdin(input).stdout(Stdio::piped()).stderr(Stdio::piped()).env_clear();
     for k in PASS_ENV {
         if let Some(v) = std::env::var_os(k) {
             cmd.env(k, v);
@@ -215,6 +224,10 @@ pub fn capabilities() -> Vec<Capability> {
         Capability { id: "avr", available: true, detail: "avr8js in the UI, bundled reference blink firmware (avr-gcc 14.2.0)".into() },
         Capability { id: "ngspice", available: t("ngspice").is_some(), detail: t("ngspice").unwrap_or_else(|| "ngspice not found".into()) },
         Capability { id: "ghdl", available: t("ghdl").is_some(), detail: t("ghdl").unwrap_or_else(|| "ghdl not found".into()) },
+        {
+            let (available, detail) = crate::arm_run::availability();
+            Capability { id: "arm", available, detail }
+        },
         Capability { id: "esp32", available: false, detail: "ESP32 firmware mode is not available in the desktop app (see capability matrix)".into() },
     ]
 }

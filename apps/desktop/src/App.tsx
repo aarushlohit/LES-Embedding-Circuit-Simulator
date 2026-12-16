@@ -4,6 +4,7 @@ import { Graph as GraphPanel } from './Graph.tsx';
 import type { Reference } from './GraphPanel.tsx';
 import { localeFix } from './locale-guard.ts';
 import { CircuitView } from './CircuitView.tsx';
+import { ArmView } from './ArmView.tsx';
 import { Help } from './help/Help.tsx';
 import { ProjectFile } from './ProjectFile.tsx';
 import { AutoFixPanel } from './AutoFixPanel.tsx';
@@ -22,7 +23,7 @@ const LED_FIXTURE = { version: 1, author: 'AarushLohit', parts: [
 const initial = (() => { const r = importWokwi(JSON.stringify(LED_FIXTURE)); if (!r.ok) throw new Error('fixture invalid'); return r.circuit; })();
 
 type Tab = 'graphs' | 'circuit' | 'projects' | 'help' | 'about';
-type Exp = 'blink' | 'motor' | 'rc' | 'traffic' | 'counter' | 'vibrms' | 'vibalarm';
+type Exp = 'blink' | 'motor' | 'rc' | 'traffic' | 'counter' | 'vibrms' | 'vibalarm' | 'arm';
 /** Plain-language experiment list (one at a time keeps the screen simple). */
 const EXPERIMENTS: { id: Exp; name: string; sub: string }[] = [
   { id: 'blink', name: 'Blink LED', sub: 'Arduino UNO · real firmware' },
@@ -30,6 +31,7 @@ const EXPERIMENTS: { id: Exp; name: string; sub: string }[] = [
   { id: 'rc', name: 'RC charging', sub: 'Capacitor · ngspice' },
   { id: 'traffic', name: 'Traffic light', sub: 'Exp 10 · VHDL' },
   { id: 'counter', name: '4-bit counter', sub: 'Exp 12 · VHDL' },
+  { id: 'arm', name: 'ARM registers', sub: 'Exp 7/8/11 · Unicorn' },
   { id: 'vibrms', name: 'Vibration RMS', sub: 'Exp 13 · synthetic input' },
   { id: 'vibalarm', name: 'Vibration alarm', sub: 'Exp 15 · synthetic input' },
 ];
@@ -106,6 +108,7 @@ export function App() {
               <GraphPanel title="RC charging — capacitor voltage" run={rc.run} ids={rc.run ? [...rc.run.channels.keys()].filter((k) => k.includes('v_c')) : []} liveWindowS={1e9}
                 reference={rcReference(rc.params)} />
             </>}
+            {exp === 'arm' && <ArmView available={cap('arm')} />}
             {(exp === 'traffic' || exp === 'counter') && <>
               <div className="section"><h3>{exp === 'traffic' ? 'Traffic light · VHDL' : '4-bit counter · VHDL'}</h3>
                 <div className={`card ${cap('ghdl')?.available === false || !inTauri() ? 'unavailable' : ''}`}>
