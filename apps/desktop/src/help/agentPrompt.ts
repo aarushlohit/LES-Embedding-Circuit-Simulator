@@ -72,7 +72,7 @@ export function buildAgentContext() {
     },
     projectFormat: {
       files: { 'project.json': projectManifest('example-project'), 'diagram.json': '<diagram in the format above>' },
-      notes: 'This build reads and writes only project.json and diagram.json in the application data folder. .lesproj ZIP packages and the other blueprint §16 files are not implemented yet; any firmware/ files are kept but not compiled or executed.',
+      notes: 'Projects are stored as project.json + diagram.json (+ tuning.json). A project can be exported/opened as a .lesproj ZIP (Projects tab); on import, firmware/, assets/, results/ and README.md are validated but not stored yet, and other blueprint §16 files (simulation.json, instruments.json, environment.json, libraries.json, history/) are refused. Firmware is never compiled or executed.',
     },
     telemetry: {
       protocolVersion: PROTOCOL_VERSION, contractRevision: CONTRACT_REVISION,
