@@ -185,6 +185,26 @@ try {
     return { a, b, lines: csv.split('\n').length };
   });
 
+  await check('ARM registers (Exp 7): R4 = 76, R5 = 0, Z = 1 from the real Unicorn harness', async () => {
+    await pick('ARM registers');
+    assert.ok(await click('Run', SECTION('ARM registers')), 'ARM Run button (capability missing?)');
+    const t = await until('ARM result', `return ${SECTION('ARM registers')}.textContent`, (t) => /Flags:/.test(t) || /Emulator stopped|error/i.test(t), 30_000);
+    assert.match(t, /R4\s*0x0000004c/, 'R4 must be 76 (0x4c)'); assert.match(t, /R5\s*0x00000000/); assert.match(t, /Z=1/); assert.match(t, /ARM926EJ-S/);
+    return t.match(/Flags:[^·]*/)?.[0];
+  });
+  await check('Vibration alarm (Exp 15): square wave at full amplitude latches the alarm; ACK clears it', async () => {
+    await pick('Vibration alarm');
+    await setValue('input[aria-label="Amplitude"]', 1);
+    if (!(await js(`return !!${SECTION('Vibration alarm')}.querySelector('button[aria-pressed="true"]')`))) assert.ok(await click('Square wave', SECTION('Vibration alarm')));
+    assert.ok(await click('Run', SECTION('Vibration alarm')));
+    const on = await until('alarm on', `return ${SECTION('Vibration alarm')}.querySelector('[role=status]')?.textContent`, (t) => /ALARM ON/.test(t ?? ''), 15_000);
+    assert.match(on, /streak (\d+)\/3/); assert.ok(Number(/streak (\d+)/.exec(on)[1]) >= 3, on);
+    assert.ok(await click('Pause', SECTION('Vibration alarm')));
+    assert.ok(await click('ACK', SECTION('Vibration alarm')));
+    const off = await until('alarm cleared', `return ${SECTION('Vibration alarm')}.querySelector('[role=status]')?.textContent`, (t) => /ALARM off/.test(t ?? ''), 5000);
+    assert.match(await js(`return ${SECTION('Vibration alarm')}.textContent`), /Synthetic input/);
+    return { on, off };
+  });
   await check('projects: save then reopen a circuit inside the isolated data dir (T10)', async () => {
     await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Projects').click()`);
     await until('project name field', `return !!document.querySelector('input[aria-label="Project name"]')`);
@@ -201,6 +221,28 @@ try {
     const c = await until('circuit', 'return { parts: document.querySelectorAll(".canvas svg g[aria-label]").length, json: document.querySelector("textarea")?.value ?? "" }', (c) => c.parts >= 3 && c.json.length > 0);
     const d = JSON.parse(c.json); assert.ok(Array.isArray(d.parts) && d.parts.length >= 3, 'JSON parts');
     return { parts: c.parts, jsonParts: d.parts.length, connections: d.connections?.length };
+  });
+  await check('Check circuit: the bundled LED circuit (220 Ω, correct polarity) has no problems', async () => {
+    assert.ok(await click('Check circuit'));
+    return until('check result', `return document.querySelector('section[aria-label="Check circuit"]')?.textContent`, (t) => /No problems found/.test(t ?? ''), 5000);
+  });
+  await check('Projects: .lesproj export is a ZIP with project.json + diagram.json in the isolated Downloads', async () => {
+    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Projects').click()`);
+    await until('project field', `return !!document.querySelector('input[aria-label="Project name"]')`);
+    assert.ok(await setValue('input[aria-label="Project name"]', 'e2e-test-project'));
+    assert.ok(await click('Export project file'));
+    const msg = await until('export status', `return [...document.querySelectorAll('[role=status],.note')].map(x=>x.textContent).find(t=>/Exported to|Export failed/.test(t))`, Boolean, 10_000);
+    assert.match(msg, /Exported to /); const p = msg.replace(/^.*Exported to /, '').trim();
+    assert.ok(realpathSync(p).startsWith(realpathSync(DL) + '/'), p);
+    const b = readFileSync(p); assert.equal(b.subarray(0, 4).toString('hex'), '504b0304', 'ZIP signature');
+    assert.ok(b.includes('project.json') && b.includes('diagram.json'));
+    return { path: p, bytes: b.length };
+  });
+  await check('Help: Agent Prompt contains the blueprint sentence and attribution', async () => {
+    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Help').click()`);
+    const t = await until('prompt', `return document.querySelector('textarea[aria-label="Agent Prompt"]')?.value`, (v) => (v ?? '').length > 100);
+    assert.match(t, /Generate a project for Lohit Embedded Studio, Created by AarushLohit, using only the supplied versioned schemas and supported registry\./);
+    return { chars: t.length };
   });
   await check('theme toggles both ways', async () => {
     await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Simulate').click()`);
