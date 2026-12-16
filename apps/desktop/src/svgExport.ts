@@ -9,6 +9,8 @@ export type SvgSeries = { label: string; unit: string; ys: readonly (number | nu
 export type SvgInput = {
   title: string; provenance: string; xLabel: string; x: readonly number[]; series: readonly SvgSeries[];
   width?: number; height?: number; stepped?: boolean; notes?: readonly string[];
+  /** Draw markers instead of a connected path (scatter). */ points?: boolean;
+  /** Logarithmic y axis (base 10). Caller must have verified every plotted value is > 0 (logAxisCheck); otherwise toSvg throws. */ logY?: boolean;
 };
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -30,15 +32,18 @@ function extent(vals: Iterable<number | null>): [number, number] | null {
 }
 
 export function toSvg(o: SvgInput): string {
+  if (o.logY) for (const sr of o.series) for (const y of sr.ys) if (y != null && !(y > 0)) throw new Error('logarithmic axis requires every plotted value to be > 0');
+  const LY = (v: number) => (o.logY ? Math.log10(v) : v);
   const W = o.width ?? 900, units = [...new Set(o.series.map((s) => s.unit))];
   const notes = o.notes ?? [], legendRows = o.series.length;
   const L = 80, R = units.length > 1 ? 80 : 30, T = 44, plotH = (o.height ?? 420) - 0;
   const B = 56 + legendRows * 18 + 18 + notes.length * 16 + 10;
   const H = T + plotH - 120 + B, pw = W - L - R, ph = plotH - 120;
   const xe = extent(o.x) ?? [0, 1];
-  const ye = new Map(units.map((u) => [u, extent(o.series.filter((s) => s.unit === u).flatMap((s) => s.ys)) ?? [0, 1]] as const));
+  const ye = new Map(units.map((u) => [u, extent(o.series.filter((s) => s.unit === u).flatMap((s) => s.ys.map((y) => (y == null ? y : LY(y))))) ?? [0, 1]] as const));
   const px = (x: number) => L + ((x - xe[0]) / (xe[1] - xe[0])) * pw;
-  const py = (u: string, y: number) => { const [a, b] = ye.get(u)!; return T + ph - ((y - a) / (b - a)) * ph; };
+  const py = (u: string, y: number) => { const [a, b] = ye.get(u)!; return T + ph - ((LY(y) - a) / (b - a)) * ph; };
+  const tickY = (a: number, b: number) => (o.logY ? niceTicks(a, b).filter(Number.isInteger).map((e) => 10 ** e) : niceTicks(a, b));
   const out: string[] = [];
   out.push('<?xml version="1.0" encoding="UTF-8"?>');
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${num(H)}" viewBox="0 0 ${W} ${num(H)}" font-family="system-ui, sans-serif" font-size="12">`);
@@ -55,7 +60,7 @@ export function toSvg(o: SvgInput): string {
   out.push(`<text x="${num(L + pw / 2)}" y="${num(T + ph + 36)}" text-anchor="middle" fill="#111111">${esc(o.xLabel)}</text>`);
   units.slice(0, 2).forEach((u, i) => {
     const [a, b] = ye.get(u)!, ax = i === 0 ? L : L + pw;
-    for (const t of niceTicks(a, b)) {
+    for (const t of tickY(a, b)) {
       const y = num(py(u, t));
       if (i === 0) out.push(`<line x1="${L}" y1="${y}" x2="${num(L + pw)}" y2="${y}" stroke="#dddddd" stroke-width="0.5"/>`);
       out.push(`<text x="${num(i === 0 ? ax - 6 : ax + 6)}" y="${y}" dy="4" text-anchor="${i === 0 ? 'end' : 'start'}" fill="#333333">${esc(fmt(t))}</text>`);
@@ -77,6 +82,7 @@ export function toSvg(o: SvgInput): string {
       else d += `L${X} ${Y}`;
       pen = true; prevY = py(s.unit, y);
     }
+    if (o.points) { const pts: string[] = []; for (let i = 0; i < n; i++) { const y = s.ys[i], x = o.x[i]; if (y == null || !Number.isFinite(y) || !Number.isFinite(x)) continue; pts.push(`<circle cx="${num(px(x))}" cy="${num(py(s.unit, y))}" r="2.5" fill="none" stroke="#111111"/>`); } out.push(`<g class="series" data-label="${esc(s.label)}">${pts.join('')}</g>`); return; }
     const dash = DASH[k % DASH.length];
     out.push(`<path class="series" data-label="${esc(s.label)}" fill="none" stroke="#111111" stroke-width="1.5"${dash.length ? ` stroke-dasharray="${dash.join(' ')}"` : ''} d="${d}"/>`);
   });

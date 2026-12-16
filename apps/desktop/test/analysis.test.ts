@@ -131,11 +131,13 @@ test('rawRange reads raw (undecimated) samples in range with missing as null, fe
 test('panel config persists through storage and rejects malformed or throwing storage', () => {
   const mem = new Map<string, string>();
   const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); } };
-  const cfg = { view: 'fft' as const, channel: 'motor.rpm', bins: 32, window: 'hann' as const, removeMean: true };
+  const cfg = { view: 'scatter' as const, channel: 'motor.rpm', channelY: 'motor.current', bins: 32, window: 'hann' as const, removeMean: true, logY: true };
   assert.equal(A.saveConfig(store, 'Motor speed', cfg), true);
   assert.deepEqual(A.loadConfig(store, 'Motor speed'), cfg);
   mem.set(A.configKey('bad'), '{"view":"pie","bins":-3}');
   assert.deepEqual(A.loadConfig(store, 'bad'), A.DEFAULT_CONFIG);
+  mem.set(A.configKey('legacy'), '{"view":"fft","channel":null,"bins":32,"window":"hann","removeMean":false}'); // saved before scatter/log existed
+  assert.equal(A.loadConfig(store, 'legacy').view, 'fft'); assert.equal(A.loadConfig(store, 'legacy').logY, false);
   mem.set(A.configKey('junk'), 'not json');
   assert.deepEqual(A.loadConfig(store, 'junk'), A.DEFAULT_CONFIG);
   const boom = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };

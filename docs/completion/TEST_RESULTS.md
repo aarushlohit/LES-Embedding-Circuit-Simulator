@@ -12,3 +12,9 @@ Actual runs by the completion agent, 2026-12-16, Linux x64 (Parrot, kernel 7.2.1
 |Desktop E2E (real app, Xvfb, tauri-driver)|`npm run test:e2e`|29/29 checks passed|13 s|
 
 Not re-run this session: 52-run locale matrix (`npm run test:e2e:matrix`), `npm run probe`. Codex recorded 52/52 earlier; treat as reported, not re-verified, until re-run.
+
+## After Graph Studio scatter/log work
+|Run|Result|
+|---|---|
+|`node --test apps/desktop/test/*.test.ts` + `tsc --noEmit`|54/54 pass, tsc clean|
+|Rebuilt debug app + `npm run test:e2e`|29/29|

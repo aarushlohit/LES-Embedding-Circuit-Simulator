@@ -14,5 +14,5 @@ Latest commit: 110570c. See REQUIREMENTS_MATRIX.md (107 groups), TEST_RESULTS.md
 |M|Area|Status|
 |---|---|---|
 |0|Baseline & recovery|Done: committed, gate + E2E run, docs created|
-|1|Graph Studio|In progress|
+|1|Graph Studio|In progress. Added this session: scatter (XY) view and log-Y axis (spectrum, scatter) in the analysis panel with persisted config; SVG markers/log axis; library functions for derived-channel expressions, threshold crossings and summary stats (apps/desktop/src/derived.ts, 8 reference tests + svg test). UI wiring still TODO for: derived expressions, threshold markers, run comparison, parameter sweeps, PDF export, step-graph toggle in analysis view, logic analyzer/Gantt/register traces. Scatter/log are unit-tested and the app builds and passes 29/29 E2E, but no E2E check drives the new views yet.|
 |2-14|Circuit studio, AutoFix, SDK, runtime, practicums, projects, help, UI, Firebase, security, distribution, performance, testing|Not started this session beyond baseline|

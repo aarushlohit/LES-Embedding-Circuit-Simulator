@@ -75,3 +75,12 @@ test('stepped series emit horizontal-then-vertical segments; notes are included'
   assert.ok(svg.includes('Display is decimated (min/max envelope)'));
   assert.equal(wellFormed(svg), null);
 });
+
+test('scatter points and log axis: markers not path; log refuses non-positive data; decades labelled', async () => {
+  const { toSvg } = await import('../src/svgExport.ts');
+  const base = { title: 't', provenance: 'p', xLabel: 'x', x: [1, 2, 3], series: [{ label: 'y', unit: 'V', ys: [1, 10, 1000] }] };
+  const svg = toSvg({ ...base, points: true, logY: true });
+  assert.equal((svg.match(/<circle /g) ?? []).length, 3); assert.ok(!svg.includes('<path class="series"'));
+  assert.ok(svg.includes('>100<') || svg.includes('>10<'), 'log axis labels decades');
+  assert.throws(() => toSvg({ ...base, series: [{ label: 'y', unit: 'V', ys: [1, 0, 5] }], logY: true }), /> 0/);
+});

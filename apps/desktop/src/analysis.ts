@@ -97,9 +97,9 @@ export function spectrum(tNs: ArrayLike<number>, v: readonly (number | null)[], 
 }
 
 // ---- persisted panel configuration (theme-independent) ----
-export type PanelView = 'time' | 'histogram' | 'fft';
-export type PanelConfig = { view: PanelView; channel: string | null; bins: number; window: WindowKind; removeMean: boolean };
-export const DEFAULT_CONFIG: PanelConfig = { view: 'time', channel: null, bins: 32, window: 'hann', removeMean: false };
+export type PanelView = 'time' | 'histogram' | 'fft' | 'scatter';
+export type PanelConfig = { view: PanelView; channel: string | null; channelY: string | null; bins: number; window: WindowKind; removeMean: boolean; logY: boolean };
+export const DEFAULT_CONFIG: PanelConfig = { view: 'time', channel: null, channelY: null, bins: 32, window: 'hann', removeMean: false, logY: false };
 type Store = { getItem(k: string): string | null; setItem(k: string, v: string): void };
 export const configKey = (panel: string) => `les.graph.v1.${panel}`;
 
@@ -107,11 +107,11 @@ export function loadConfig(store: Store | null | undefined, panel: string): Pane
   try {
     const raw = store?.getItem(configKey(panel)); if (!raw) return { ...DEFAULT_CONFIG };
     const o = JSON.parse(raw) as Partial<PanelConfig>;
-    const ok = !!o && typeof o === 'object' && ['time', 'histogram', 'fft'].includes(o.view as string)
-      && (o.channel === null || typeof o.channel === 'string')
+    const ok = !!o && typeof o === 'object' && ['time', 'histogram', 'fft', 'scatter'].includes(o.view as string)
+      && (o.channel === null || typeof o.channel === 'string') && (o.channelY === undefined || o.channelY === null || typeof o.channelY === 'string') && (o.logY === undefined || typeof o.logY === 'boolean')
       && Number.isInteger(o.bins) && (o.bins as number) >= 1 && (o.bins as number) <= 1024
       && (o.window === 'rect' || o.window === 'hann') && typeof o.removeMean === 'boolean';
-    return ok ? { view: o.view!, channel: o.channel!, bins: o.bins!, window: o.window!, removeMean: o.removeMean! } : { ...DEFAULT_CONFIG };
+    return ok ? { view: o.view!, channel: o.channel!, channelY: o.channelY ?? null, logY: o.logY ?? false, bins: o.bins!, window: o.window!, removeMean: o.removeMean! } : { ...DEFAULT_CONFIG };
   } catch { return { ...DEFAULT_CONFIG }; }
 }
 export function saveConfig(store: Store | null | undefined, panel: string, cfg: PanelConfig): boolean {
