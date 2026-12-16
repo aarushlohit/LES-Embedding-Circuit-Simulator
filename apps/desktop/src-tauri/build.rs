@@ -6,6 +6,7 @@ fn main() {
         "capabilities",
         "spice_rc",
         "ghdl_run",
+        "arm_run",
         "motor_start",
         "motor_set",
         "motor_stop",

@@ -8,6 +8,7 @@
     "allow-capabilities",
     "allow-spice-rc",
     "allow-ghdl-run",
+    "allow-arm-run",
     "allow-motor-start",
     "allow-motor-set",
     "allow-motor-stop",
