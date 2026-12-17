@@ -10,7 +10,7 @@ type Start = { t: 'start'; circuit: Circuit; sketch: string; extra: Record<strin
 export type ControlsMsg = { pressed: string[]; values: Record<string, number>; net?: { wifi: boolean; broker: boolean } };
 export type ToWorker = Start | { t: 'controls'; controls: ControlsMsg } | { t: 'circuit'; circuit: Circuit } | { t: 'serialIn'; text: string } | { t: 'mqttInject'; topic: string; payload: string }
   | { t: 'pause' } | { t: 'resume' } | { t: 'speed'; v: number } | { t: 'clearSerial' } | { t: 'eraseFlash' } | { t: 'stop' };
-export type Frame = { t: 'frame'; timeUs: number; serial: string; mqtt: Simulation['mqttLog']; mqttTotal: number; trace: Simulation['trace']; drives: string[]; parts: Record<string, unknown>; warnings: string[]; v: [string, number][]; error: { message: string; line: number } | null; flash?: Record<string, Map<string, unknown>>; /** numbers parsed from new Serial lines (Serial Plotter): virtual time + labelled values */ plot: { tUs: number; labels: (string | null)[]; values: number[] }[] };
+export type Frame = { t: 'frame'; timeUs: number; serial: string; mqtt: Simulation['mqttLog']; mqttTotal: number; trace: Simulation['trace']; drives: string[]; parts: Record<string, unknown>; warnings: string[]; v: [string, number][]; error: { message: string; line: number } | null; flash?: Record<string, Map<string, unknown>>; /** the program has called the Wi-Fi/MQTT libraries */ usedNet: boolean; /** numbers parsed from new Serial lines (Serial Plotter): virtual time + labelled values */ plot: { tUs: number; labels: (string | null)[]; values: number[] }[] };
 export type FromWorker = Frame | { t: 'startError'; message: string; line: number } | { t: 'stopped'; flash: Record<string, Map<string, unknown>> };
 
 const lines = new PlotLines(); let plotSent = 0; let frameStartUs = 0;
@@ -26,7 +26,7 @@ function plotPoints(): Frame['plot'] {
 function frame(withFlash = false) {
   if (!sim) return; const sol = sim.solution(); const mqtt = sim.mqttLog.length < sentMqtt ? sim.mqttLog.slice() : sim.mqttLog.slice(sentMqtt); sentMqtt = sim.mqttLog.length;
   post({ t: 'frame', timeUs: sim.timeUs, serial: sim.serial, mqtt, mqttTotal: sim.mqttLog.length, trace: sim.trace.splice(0), drives: Object.entries(sim.drives).filter(([, d]) => d.mode !== 'unset').map(([k]) => k), parts: sol.parts as Record<string, unknown>, warnings: sol.warnings, v: [...sol.v],
-    error: sim.error ? { message: sim.error.message, line: sim.error.line } : null, flash: withFlash ? flash : undefined, plot: plotPoints() });
+    error: sim.error ? { message: sim.error.message, line: sim.error.line } : null, flash: withFlash ? flash : undefined, usedNet: sim.usedNet, plot: plotPoints() });
 }
 function tick() {
   if (!sim || paused) return; const now = performance.now(); const dt = Math.min(100, now - last); last = now;

@@ -1,0 +1,29 @@
+{
+  "note": "Debian 13 (trixie) packages unpacked WITHOUT root into LES_WASM_ROOT by tools/provision-wasm.sh. clang++ 19 itself is the system compiler. Verified by sha256.",
+  "packages": [
+    {
+      "file": "binaryen_120-4_amd64.deb",
+      "sha256": "47be56009e56170f4338a0154fbff2028bd607bc3c8b6a5414658a985bef6470"
+    },
+    {
+      "file": "libc++-19-dev-wasm32_1%3a19.1.7-3_all.deb",
+      "sha256": "2b6871bdc903e2bd5ae91a42d556ab8f5b1cd02463f9f7ff5843971d8404a73b"
+    },
+    {
+      "file": "libc++abi-19-dev-wasm32_1%3a19.1.7-3_all.deb",
+      "sha256": "68215802668edaa10e83d85dc5d0461cfa02877cefcc2669b0b1fe98c1c367a7"
+    },
+    {
+      "file": "libclang-rt-19-dev-wasm32_1%3a19.1.7-3_all.deb",
+      "sha256": "1cff684cb0e75da81458be6111b32eb6c9b0c1b290c9fec0e051058f7e000939"
+    },
+    {
+      "file": "lld-19_1%3a19.1.7-3+b1_amd64.deb",
+      "sha256": "756a805e8811d527dd2b5417f016c9342b8631fa9c1ddcd56265c13ae33bf3a4"
+    },
+    {
+      "file": "wasi-libc_0.0~git20241209.574b88d-2_all.deb",
+      "sha256": "b7716260051d289248b7667f81fa2792c125d888ff51da3fa09c6272cc0bd11d"
+    }
+  ]
+}

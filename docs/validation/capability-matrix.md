@@ -98,3 +98,39 @@ Any valid C++ now runs on the UNO: the sketch is compiled by the real **avr-gcc*
 Pin behaviour is derived from the real PORT/DDR/timer-compare edges, not from source text: a pin repeating faster than about 48 Hz is classified from its measured period and duty as a servo pulse train, a tone or PWM. The first `analogRead` sees the wired voltage; the USART, ADC, Timer0/1/2, external interrupts, EEPROM (kept across Stop/Start), SPI and I2C master are emulated. The HD44780 display is decoded from the real LiquidCrystal library's pin traffic.
 
 Limits: needs `arduino-cli` with the `arduino:avr` core installed (and `arduino-cli lib install Servo LiquidCrystal ...` for libraries); the toolchain is **not bundled with the app yet** (a release task). Not emulated: watchdog timer, I2C slave mode, HD44780 custom characters and display shift, other boards. ESP32 sketches still run on the interpreter and therefore only support its language subset.
+
+## General-purpose simulation, both boards (17 December 2026, branch `feature/general-simulation`, Linux)
+
+The 15 practicals are ordinary example projects: they load into the same editor and run on the same engines as a student's own project (UNO: real avr-gcc firmware;
+ESP32: real clang compiled to WebAssembly). Nothing in the simulator keys off an example id, a lab number or source text. Full API contract: [wasm-api.md](wasm-api.md).
+
+| Requirement | Result (actual) |
+|---|---|
+| Blank project, choose UNO R3 or ESP32 DevKit V1 | "Blank · Arduino UNO R3 / ESP32 DevKit V1" on Home create a board-only circuit (hand-tested on the live display) |
+| `.ino`, `.cpp`, `.h` files | multi-file projects: file tabs, add/delete; avr-gcc and clang compile them together; e2e: `.ino + .h + .cpp` runs, an error in `twice.cpp` is reported as `twice.cpp:3` and highlighted |
+| Paste/import `diagram.json` | editor with Apply (existing); keyboard paste could not be driven on the live display this session (XTEST keyboard did not reach the window), the typed/pasted flows pass under WebDriver (e2e) |
+| Libraries resolved automatically | approved list only (`libs.rs`): installed once from the Arduino library index, offline afterwards; real test installed ArduinoJson and compiled it on **both** engines. Other headers are compile errors |
+| Real compilers | UNO avr-gcc 7.3/arduino:avr 1.8.8 via arduino-cli; ESP32 clang 19 wasm32 + libc++ + binaryen asyncify (toolchain from hash-pinned Debian packages, `tools/provision-wasm.sh`) |
+| Pin events connected to real connections, inputs fed back | all MCU pins go through the same solver/nets; buttons, pots, sensors, signal generator feed running code; two boards on one project (UNO avr-gcc master ↔ ESP32 WebAssembly slave over wired I2C: tested) |
+| Live graphs from actual events; Serial Monitor and Plotter | GPIO graphs from recorded pin edges (timing asserted to ±8 µs in the tests); Serial Plotter parses numbers per line (Arduino format incl. `label:value`), hand-verified with Exp 13 |
+| Runtime adjustment of sensors | sliders/pots/buttons feed the worker live (tested with pots, NTC, BMP280, buttons) |
+| Precise compiler errors with line highlighting | `file:line:column` from gcc/clang, `#line` keeps the student's names/lines; highlighted in the right file tab (e2e) |
+| Save complete project as `.lesproj` | circuit + every source file + extra-board sketches + execution mode stored in `project.json` under `les`; e2e saves, reads the file from disk, reopens and restores 3 files |
+| Execution modes distinguished in the UI | selector per board; status line, Start tooltip and serial pane state the mode; WebAssembly mode says "not ESP32 machine code" |
+| No silent fallback | compile failure = error only. The interpreter is used only when chosen or when the toolchain is missing (stated in the UI) |
+| Student code never runs natively; compile isolated | programs run only in avr8js / WebAssembly inside a Web Worker; compilers run in the host's resource-limited runner; `#include` outside the sketch and assembler file inclusion are refused |
+| Infinite loops and cancellation | tested: UNO `while(true){}` completes in bounded wall time (cycle slices); ESP32 `while(true){}` is stopped by the watchdog after about 4.6 s with the app still responsive (e2e); Stop terminates the worker |
+| Unsupported hardware | compile error on the line naming the missing header/API (BluetoothSerial, xTaskCreate, LiquidCrystal_I2C, WiFi.h on a UNO); AVR I2C slave mode: explicit runtime error |
+
+Validation sketches written for this work (independent of the lab manual, each on its own freshly built circuit): **36 ESP32** (`packages/sim/test/unseen/esp32.test.ts`) and
+**34 UNO** (`.../uno.test.ts`): changed pins, changed/missing wiring, disconnected parts, changed delays, PWM duty and mean voltage, sensor sliders, multi-component logic,
+custom functions/classes/templates/lambdas/STL, external libraries (ArduinoJson, Servo, LiquidCrystal, Adafruit BMP280), invalid code with exact lines, unsupported hardware,
+tight infinite loops, serial echo/parse, graph timing accuracy, EEPROM/Preferences across power cycles, port-register access and Timer1 ISRs (UNO), interrupts and hw timers (ESP32).
+Plus 13 interpreter-vs-WebAssembly parity runs over every ESP32 example and 13 interpreter-vs-avr-gcc parity runs over every UNO example.
+
+Final automated run: `tsc` clean; `npm test` **354/354**, 0 fail, 0 skipped; `cargo test --release` (desktop host) **72/72** (including real avr-gcc, real clang and real QEMU runs; the one
+network test is gated by `LES_TEST_NETWORK=1` and was run); `npm run test:e2e` **38/38** in the real Tauri app.
+
+Honest limits: the toolchains are not bundled with the app (Linux provisioning script only); **Windows and macOS are untested** and their toolchains are not packaged (the host commands and
+file layout are portable, nothing was run there); ESP32 firmware execution (Xtensa in QEMU) was evaluated and not implemented; ESP32 timing is modelled, not cycle-accurate; no FreeRTOS
+tasks; SPI has no virtual devices; AVR I2C slave mode is not emulated; extra boards are single-file sketches; Wi-Fi/MQTT are behavioural.

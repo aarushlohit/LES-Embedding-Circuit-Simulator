@@ -24,7 +24,9 @@ const hexOrDec = (v: unknown, d: number) => { const s = String(v ?? '').trim(); 
 export class Simulation {
   readonly cores: Core[] = []; readonly mcuId: string;
   /** Characters the primary board has printed in total (monotonic; the visible buffer is trimmed). Lets the Serial Plotter consume each line exactly once. */
-  serialTotal = 0; readonly board: 'uno' | 'esp32';
+  serialTotal = 0;
+  /** Set when any board's program actually called the network libraries (Wi-Fi / MQTT): the UI then offers the network controls. Never inferred from source text. */
+  usedNet = false; readonly board: 'uno' | 'esp32';
   controls: Controls = { pressed: new Set(), values: {} };
   drives: Record<string, Drive> = {};
   trace: TraceSample[] = []; mqttLog: MqttEvent[] = [];
@@ -139,7 +141,7 @@ export class Simulation {
   private net() { return this.controls.net ?? { wifi: true, broker: true }; }
   private wifiUp(core: Core) { return core.wifi.began && this.net().wifi && core.interp.now >= core.wifi.connectAt; }
   private lib(core: Core, kind: string, m: string, a: unknown[], self: Record<string, unknown>): unknown {
-    const now = core.interp.now;
+    const now = core.interp.now; if (kind === 'wifi' || kind === 'PubSubClient') this.usedNet = true;
     if (kind === 'wifi') {
       switch (m) {
         case 'begin': core.wifi = { began: true, connectAt: now + 2_000_000, ssid: String(a[0] ?? '') }; return 0; // simulated access point accepts any credentials; association takes ~2 s

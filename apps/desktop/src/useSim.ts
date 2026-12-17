@@ -43,6 +43,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   const [run, setRun] = useState<TelemetryRun | null>(null); const [channels, setChannels] = useState<string[]>([]);
   const [speed, setSpeed] = useState(1);
   const [plotRun, setPlotRun] = useState<TelemetryRun | null>(null); const [plotChannels, setPlotChannels] = useState<string[]>([]); const plotRef = useRef<TelemetryRun | null>(null); const plotSeq = useRef(0);
+  const [usedNet, setUsedNet] = useState(false); const [usedFlash, setUsedFlash] = useState(false);
   const [building, setBuilding] = useState(false); const [engine, setEngine] = useState<Engine | null>(null); const [notes, setNotes] = useState<string[]>([]);
   const seq = useRef(0); const runId = useRef(0); const runRef = useRef<TelemetryRun | null>(null); const statusRef = useRef<SimStatus>('idle'); statusRef.current = status; const lastFrameAt = useRef(0); const mqttAll = useRef<MqttEvent[]>([]);
   const send = useCallback((m: unknown) => worker.current?.postMessage(m), []);
@@ -53,7 +54,8 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
     lastFrameAt.current = performance.now(); const volts = new Map(f.v);
     setView({ parts: f.parts as never, warnings: f.warnings, running: statusRef.current === 'running', volts }); setSerial(f.serial); setTimeS(f.timeUs / 1e6);
     if (f.mqttTotal < mqttAll.current.length) mqttAll.current = []; if (f.mqtt.length) { mqttAll.current = [...mqttAll.current, ...f.mqtt].slice(-500); setMqtt(mqttAll.current); }
-    if (f.flash) for (const [k, v] of Object.entries(f.flash)) flash[k] = v;
+    if (f.flash) { for (const [k, v] of Object.entries(f.flash)) flash[k] = v; setUsedFlash(Object.values(flash).some((m) => m.size > 0)); }
+    if (f.usedNet) setUsedNet(true);
     const rn = runRef.current;
     if (rn) { // telemetry: exact pin edges, then one frame sample per driven pin (kept monotonic per channel)
       const tEnd = Math.max(f.timeUs, ...f.trace.map((x) => x.tUs)); const out: Sample[] = [];
@@ -90,7 +92,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
           else if (m.t === 'stopped') { for (const [k, v] of Object.entries(m.flash)) flash[k] = v; }
         };
         w.onerror = (e) => { killWorker(); setView(null); setError({ message: `simulation worker failed: ${e.message}`, line: 0 }); setStatus('error'); };
-        setEngine(eng); runId.current += 1; const r = new TelemetryRun(`sketch${runId.current}`, 'behavioral'); runRef.current = r; setRun(r); setChannels([]); seq.current = 0; const pr = new TelemetryRun(`serial${runId.current}`, 'behavioral'); plotRef.current = pr; setPlotRun(pr); setPlotChannels([]); plotSeq.current = 0; lastFrameAt.current = performance.now(); setSerial(''); setTimeS(0);
+        setEngine(eng); runId.current += 1; const r = new TelemetryRun(`sketch${runId.current}`, 'behavioral'); runRef.current = r; setRun(r); setChannels([]); seq.current = 0; const pr = new TelemetryRun(`serial${runId.current}`, 'behavioral'); plotRef.current = pr; setPlotRun(pr); setPlotChannels([]); plotSeq.current = 0; setUsedNet(false); lastFrameAt.current = performance.now(); setSerial(''); setTimeS(0);
         setStatus('running');
         w.postMessage({ t: 'start', circuit: history.state, sketch, extra, flash, hex: Object.keys(hex).length ? hex : undefined, wasm: Object.keys(wasm).length ? wasm : undefined, controls: ctl(), speed });
       } catch (e) { killWorker(); setView(null); fail(e); }
@@ -148,6 +150,6 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   const serialIn = useCallback((text: string) => { send({ t: 'serialIn', text }); }, [send]);
   const setNet = useCallback((n: Partial<{ wifi: boolean; broker: boolean }>) => { controls.net = { ...(controls.net ?? { wifi: true, broker: true }), ...n }; setNetState(controls.net); send({ t: 'controls', controls: ctl() }); }, [controls, send, ctl]);
   const mqttInject = useCallback((topic: string, payload: string) => { send({ t: 'mqttInject', topic, payload }); }, [send]);
-  const eraseFlash = useCallback(() => { for (const k of Object.keys(flash)) delete flash[k]; send({ t: 'eraseFlash' }); }, [flash, send]);
-  return { plotRun, plotChannels, building, engine, notes, mqtt, net, setNet, serialIn, mqttInject, eraseFlash, status, error, view, serial, timeS, run, channels, controls, speed, setSpeed, start, pause, stop, press, setValue, clearSerial: () => { send({ t: 'clearSerial' }); setSerial(''); } };
+  const eraseFlash = useCallback(() => { for (const k of Object.keys(flash)) delete flash[k]; setUsedFlash(false); send({ t: 'eraseFlash' }); }, [flash, send]);
+  return { usedNet, usedFlash, plotRun, plotChannels, building, engine, notes, mqtt, net, setNet, serialIn, mqttInject, eraseFlash, status, error, view, serial, timeS, run, channels, controls, speed, setSpeed, start, pause, stop, press, setValue, clearSerial: () => { send({ t: 'clearSerial' }); setSerial(''); } };
 }

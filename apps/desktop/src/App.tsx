@@ -122,7 +122,7 @@ export function App() {
     const others = mcus.filter((id) => id !== primaryId);
     setExtra((x) => { let ch = false; const n: Record<string, string> = {}; for (const id of others) { n[id] = Object.hasOwn(x, id) ? x[id] : (ch = true, 'void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); } if (Object.keys(x).some((k) => !Object.hasOwn(n, k))) ch = true; return ch ? n : x; });
   }, [rev, primaryId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const usesNet = /WiFi|PubSubClient/.test(sketch), usesFlash = /Preferences/.test(sketch);
+  const usesNet = sim.usedNet, usesFlash = sim.usedFlash; // from what the running program actually did, never from the source text
   const [serialLine, setSerialLine] = useState(''); const [lineEnd, setLineEnd] = useState<'none' | 'nl'>('none'); const [mqttTopic, setMqttTopic] = useState('fleet/asset_01/cmd'); const [mqttBody, setMqttBody] = useState('ON');
   const [armProg, setArmProg] = useState<string | undefined>(undefined);
   const loadExample = (id: string) => {
