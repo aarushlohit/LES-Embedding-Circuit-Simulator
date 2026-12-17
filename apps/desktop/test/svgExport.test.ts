@@ -84,3 +84,8 @@ test('scatter points and log axis: markers not path; log refuses non-positive da
   assert.ok(svg.includes('>100<') || svg.includes('>10<'), 'log axis labels decades');
   assert.throws(() => toSvg({ ...base, series: [{ label: 'y', unit: 'V', ys: [1, 0, 5] }], logY: true }), /> 0/);
 });
+
+test('eight simultaneous channels each get a distinct dash pattern', () => {
+  assert.ok(DASH.length >= 8);
+  assert.equal(new Set(DASH.slice(0, 8).map((d) => d.join(','))).size, 8);
+});

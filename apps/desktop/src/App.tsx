@@ -329,7 +329,7 @@ export function App() {
                 </div>
               </div>
               {sim.plotChannels.length > 0 && <GraphPanel title="Serial Plotter (numbers printed on Serial, per line)" run={sim.plotRun} ids={sim.plotChannels.slice(0, 8)} liveWindowS={20} height={170} />}
-              <GraphPanel title="GPIO voltages (simulated)" run={sim.run} ids={sim.channels.slice(0, 6)} stepped liveWindowS={10} height={190} />
+              <GraphPanel title="GPIO voltages (simulated)" run={sim.run} ids={sim.channels.slice(0, 8)} stepped liveWindowS={10} height={190} />
             </>}
             {exp === 'blink' && <>
               <div className="section"><h3>Blink LED · Arduino UNO</h3>

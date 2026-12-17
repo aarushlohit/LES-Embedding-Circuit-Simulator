@@ -3,7 +3,7 @@
 // line (gap); nothing is interpolated. Created by AarushLohit.
 
 /** Per-series dash patterns, in series order. GraphPanel uses the same table so exports match the screen. */
-export const DASH: number[][] = [[], [7, 4], [2, 3], [10, 3, 2, 3], [1, 5]];
+export const DASH: number[][] = [[], [7, 4], [2, 3], [10, 3, 2, 3], [1, 5], [14, 4], [4, 2, 1, 2], [3, 3, 9, 3]]; // 8 distinct patterns: up to 8 simultaneous channels stay distinguishable without colour
 
 export type SvgSeries = { label: string; unit: string; ys: readonly (number | null)[] };
 export type SvgInput = {
