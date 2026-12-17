@@ -1,14 +1,14 @@
 {
-  "evidenceKey": "9b505f4fde0d91236317e40952bbce5e376d797257d75691e0cf4569d77fe2d1",
-  "generatedAt": "2026-12-17T06:06:00.965Z",
-  "commit": "0a683ec",
+  "evidenceKey": "dfa51513b46c32928ea03add1452a276bda97e071da227fe4af693ddb56b711b",
+  "generatedAt": "2026-12-17T09:32:05.901Z",
+  "commit": "543e258",
   "dirty": true,
-  "durationS": 316,
-  "files": 44,
+  "durationS": 284,
+  "files": 46,
   "node": {
     "exit": 0,
-    "total": 284,
-    "passed": 284,
+    "total": 293,
+    "passed": 293,
     "failed": 0,
     "skipped": 0,
     "todo": 0
@@ -214,6 +214,11 @@
     {
       "file": "apps/desktop/test/svgExport.test.ts",
       "name": "scatter points and log axis: markers not path; log refuses non-positive data; decades labelled",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/svgExport.test.ts",
+      "name": "eight simultaneous channels each get a distinct dash pattern",
       "outcome": "passed"
     },
     {
@@ -1329,6 +1334,46 @@
     {
       "file": "tests/contract/motor-telemetry.test.ts",
       "name": "motor binary rejects bad usage and does not emit fake data",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/reference/manual-practicals.test.ts",
+      "name": "Exp 1 static: \"pump runs at a constant 75% speed for 5 s and stops for 5 s\"",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/reference/manual-practicals.test.ts",
+      "name": "Exp 3 static: \"every reset reinitializes volatileEnergyUnits back to 100\"",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/reference/manual-practicals.test.ts",
+      "name": "Exp 4 static: \"well-formed JSON telemetry strings at 1-second intervals\"",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/reference/manual-practicals.test.ts",
+      "name": "Exp 6 static: \"valid MQTT topic-payload pairs over Serial\"",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/reference/manual-practicals.test.ts",
+      "name": "Exp 15 static: \"ignores the isolated spike (0.85 at Frame 1) and triggers only at Frame 5 after three consecutive frames above 0.80\"",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/reference/manual-practicals.test.ts",
+      "name": "Exp 13 static: DISCREPANCY - the manual text quotes [-0.369, -0.219, ...] but its own sketch computes (x - 107.375) / 20 = [-0.269, -0.119, ...]",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/reference/tinyml-deploy.test.ts",
+      "name": "Exp14 deploy: exported INT8 model on the uno (real avr-gcc) reproduces the reference outputs exactly",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/reference/tinyml-deploy.test.ts",
+      "name": "Exp14 deploy: exported INT8 model on the esp32 (real clang/wasm) reproduces the reference outputs exactly",
       "outcome": "passed"
     },
     {

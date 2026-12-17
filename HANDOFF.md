@@ -22,8 +22,10 @@ API support lists: `docs/validation/wasm-api.md`. Actual test results: `docs/val
 - Toolbar width shifts; wires route through board art; some labels overlap.
 - Toolchains are not bundled. Dev uses `tools/provision-wasm.sh` + `tools/wasm-toolchain.lock.json` and `source tools/les-dev-env.sh`. `tools/deps.lock.json` is the pinned manifest for the in-app dependency manager (work in progress, see progress log).
 
-## Progress log (this session)
-- Steps 1-3 done (tests green, handoff refreshed, local commit).
+## Progress log (this session, 2026-12-17, all local, nothing pushed)
+- Done: tests green; local commits; `deps.rs` provisioning with sha256 + offline cache + Compilers panel (clean-install test passed); `.deb` built and e2e 43/43 on the extracted binary; Exp 14 deployment test (UNO + ESP32 exact); manual conformance tests; release gate; locale matrix 20/20. Details and limits: end of `docs/validation/capability-matrix.md`.
+- Gotcha: after any `cargo test`/`cargo build`, run `cd apps/desktop && cargo tauri build --debug --no-bundle` before `npm run test:e2e` (else the binary loads localhost:5173 and every e2e fails).
+- Remaining blockers: Windows/macOS; real `dpkg -i` install and AppImage (need root / extra tools); clean-machine GUI download click-through; TFLite Micro; manual's Exp 13 text typo; avr-core is not in the offline cache; ARM/QEMU/GHDL tools not bundled.
 
 ## Needs the owner's decision
 Windows/Wine testing, macOS, toolchain bundling, pushing / opening a PR. None done without go-ahead.
