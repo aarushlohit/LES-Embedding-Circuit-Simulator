@@ -100,10 +100,11 @@ export class AvrInterp {
       if (t.periodic && cyc - t.lastEdge > QUIET_CYC) { t.periodic = false; t.sent = ''; this.host.digitalWrite(p, t.level); continue; }
       if (!t.periodic || t.per <= 0) continue;
       const perUs = t.per / (F_CPU / 1e6), hiUs = t.hi / (F_CPU / 1e6), duty = Math.min(1, Math.max(0, t.hi / t.per));
+      // a 50 % square wave is indistinguishable from analogWrite(128) electrically, so it is reported as a tone
       let sig: string; let apply: () => void;
       if (perUs >= 15000 && perUs <= 25000 && hiUs >= 400 && hiUs <= 2700) { // servo pulse train
         const ang = Math.min(180, Math.max(0, Math.round(((hiUs - 544) / (2400 - 544)) * 180))); sig = `s${ang}`; apply = () => this.host.servo(p, ang);
-      } else if (Math.abs(duty - 0.5) < 0.07 && perUs < 12000 && !t.sent.startsWith('p')) { const hz = Math.round(1e6 / perUs); sig = `t${Math.round(hz / 5)}`; apply = () => this.host.tone(p, hz); }
+      } else if (Math.abs(duty - 0.5) < 0.03 && perUs < 12000) { const hz = Math.round(1e6 / perUs); sig = `t${Math.round(hz / 5)}`; apply = () => this.host.tone(p, hz); }
       else { const d = Math.round(duty * 255); sig = `p${d}`; apply = () => this.host.analogWrite(p, d); }
       if (sig !== t.sent) { t.sent = sig; this.now = cyc / (F_CPU / 1e6); apply(); }
     }
@@ -131,8 +132,9 @@ export class AvrInterp {
   peek(): unknown { return undefined; }
 
   private sampleInputs() {
-    for (const [p, t] of this.pins) {
-      if (t.mode === 'out' || t.mode === null) continue;
+    // every pin that the firmware is not driving is fed from the circuit: a plain pinMode(p, INPUT) leaves DDR unchanged, so such a pin never shows up as a port event
+    for (let p = 2; p <= 19; p++) {
+      if (this.pins.get(p)?.mode === 'out') continue;
       const lvl = this.host.digitalRead(p); if (this.lastIn.get(p) === lvl) continue; this.lastIn.set(p, lvl);
       const [port, bit] = p <= 7 ? ['D', p] : p <= 13 ? ['B', p - 8] : ['C', p - 14]; this.ports[port as 'B' | 'C' | 'D'].setPin(bit as number, !!lvl);
     }

@@ -66,7 +66,7 @@ export class Simulation {
     const dirty = () => { this.sol = null; };
     const core = { id, board, info, wifi: { began: false, connectAt: -1, ssid: '' }, mqtt: [], inbox: [], i2cReg: 0, lastLvl: new Map<number, number>(), serial: '' } as unknown as Core;
     const log = (k: string) => { this.syncLogic(core.interp.now); const d = this.drives[k]; if (d.mode === 'out') this.trace.push({ tUs: core.interp.now, channel: k, volts: (d.duty ?? (d.tone ? 0.5 : d.level)) * info.logicV }); };
-    const tick = () => { if (this.hasVib) { this.controls.timeUs = core.interp.now; this.sol = null; } };
+    const tick = () => { if (this.hasVib && this.controls.timeUs !== core.interp.now) { this.controls.timeUs = core.interp.now; this.sol = null; } };
     const nvm = flash ? (flash[id] ??= new Map()) : undefined;
     const host: Host = {
       pinMode: (p, m: PinMode) => { const k = key(p); this.drives[k].mode = m; if (m === 'out') { this.drives[k].level = 0; } dirty(); log(k); },
@@ -75,7 +75,7 @@ export class Simulation {
         if (d.mode !== 'out') { d.mode = v ? 'pullup' : 'in'; dirty(); return; } // writing an INPUT pin toggles its pull-up (real AVR/ESP32 behaviour)
         d.level = v; d.duty = null; d.tone = 0; d.servo = null; dirty(); log(k);
       },
-      digitalRead: (p) => { this.syncLogic(core.interp.now); return core.readPin(p); },
+      digitalRead: (p) => { tick(); this.syncLogic(core.interp.now); return core.readPin(p); },
       analogRead: (p) => { tick(); const k = key(p); const v = this.solution().v.get(k) ?? 0; return Math.max(0, Math.min(info.adcMax, Math.round((v / info.vref) * info.adcMax))); },
       analogWrite: (p, d255) => { const k = key(p); const d = this.drives[k]; d.mode = 'out'; d.duty = d255 / 255; d.level = d255 >= 128 ? 1 : 0; d.tone = 0; d.servo = null; dirty(); log(k); },
       tone: (p, hz) => { const k = key(p); const d = this.drives[k]; d.mode = 'out'; d.tone = hz; d.duty = null; d.level = 1; dirty(); log(k); },
