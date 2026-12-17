@@ -9,6 +9,7 @@
 //! - .lesproj archives are untrusted: validated fully in memory before a new project is committed; never executed.
 
 pub mod arm_run;
+pub mod avr_compile;
 pub mod motor_run;
 pub mod lesproj;
 pub mod projects;
@@ -45,6 +46,8 @@ pub fn run() {
             tools::spice_rc,
             tools::ghdl_run,
             arm_run::arm_run,
+            arm_run::arm_exceptions,
+            avr_compile::avr_compile,
             motor_run::motor_start,
             motor_run::motor_set,
             motor_run::motor_stop,

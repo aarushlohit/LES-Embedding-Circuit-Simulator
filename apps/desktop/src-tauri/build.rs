@@ -7,6 +7,8 @@ fn main() {
         "spice_rc",
         "ghdl_run",
         "arm_run",
+        "arm_exceptions",
+        "avr_compile",
         "motor_start",
         "motor_set",
         "motor_stop",

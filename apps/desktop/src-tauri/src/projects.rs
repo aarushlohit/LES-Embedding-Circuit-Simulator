@@ -10,7 +10,7 @@
 //! - Imports (`create_new`, used by .lesproj) build the whole project in a hidden temp dir and rename it into place
 //!   without replacement, so a crash never leaves a partial visible project.
 //! - Exports never overwrite: a hard link from a private temp file claims the first free name.
-//! Unix only; other platforms return an explicit "not supported" error until implemented and tested there.
+//! Unix: hardened openat backend above. Windows: std::fs backend (see `winstore`), tested under Wine. Other platforms: explicit "not supported" error.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -356,15 +356,164 @@ pub fn export_to(dir: &Path, file_name: &str, content: &[u8]) -> Result<PathBuf,
     out
 }
 
-#[cfg(not(unix))]
+// ---------------------------------------------------------------------------------------------------------------------
+// Windows backend (std::fs). Same on-disk layout and transaction design as the Unix backend: a save writes a complete new
+// generation directory under a private temp name, renames it into place, then atomically replaces the `current` pointer
+// (MoveFileEx with REPLACE_EXISTING via std::fs::rename). Differences, stated honestly:
+//  - no openat/O_NOFOLLOW: links, symlinks and junctions (reparse points) are refused by checking attributes before use, which
+//    narrows but cannot fully close the check-then-use window the Unix backend closes with directory handles;
+//  - saves and loads are serialised within this process only (no cross-process advisory lock yet);
+//  - Windows device names (CON, NUL, COM1 ...) are refused as project names.
+// Duplicate / rename / trash (`manage`) remain Unix-only for now.
+// ---------------------------------------------------------------------------------------------------------------------
+#[cfg(windows)]
+mod winstore {
+    use super::{check_files, gen_name, parse_gen, set_manifest_name, valid_name, FILES, KEEP_GENERATIONS, MAX_FILE};
+    use std::collections::BTreeMap;
+    use std::fs::{self, OpenOptions};
+    use std::io::{Read, Write};
+    use std::os::windows::fs::MetadataExt;
+    use std::path::{Path, PathBuf};
+
+    static GUARD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+
+    pub fn lock() -> Result<std::sync::MutexGuard<'static, ()>, String> { GUARD.lock().map_err(|_| "project storage lock poisoned".to_string()) }
+    pub fn reserved(n: &str) -> bool {
+        let u = n.trim().to_ascii_uppercase();
+        matches!(u.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CLOCK$") || ((u.starts_with("COM") || u.starts_with("LPT")) && u.len() == 4 && u.as_bytes()[3].is_ascii_digit() && u.as_bytes()[3] != b'0')
+    }
+    pub fn name_ok(n: &str) -> Result<(), String> { if valid_name(n) && !reserved(n) { Ok(()) } else { Err("invalid project name".into()) } }
+    fn no_link(p: &Path) -> Result<(), String> {
+        match fs::symlink_metadata(p) {
+            Ok(m) if m.file_type().is_symlink() || m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 => Err(format!("{} is a link; links are refused inside the projects folder", p.display())),
+            Ok(_) | Err(_) => Ok(()),
+        }
+    }
+    fn is_real_dir(p: &Path) -> bool { fs::symlink_metadata(p).map(|m| m.is_dir() && m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0).unwrap_or(false) }
+    pub fn rand_suffix() -> String {
+        use std::hash::{BuildHasher, Hasher};
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        format!("{:016x}", h.finish())
+    }
+    fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
+        let mut f = OpenOptions::new().write(true).create_new(true).open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        f.write_all(bytes).and_then(|_| f.sync_all()).map_err(|e| format!("{}: {e}", path.display()))
+    }
+    fn read_small(path: &Path, max: usize) -> Result<Option<String>, String> {
+        match fs::symlink_metadata(path) { Err(_) => return Ok(None), Ok(_) => no_link(path)? }
+        let mut s = String::new();
+        fs::File::open(path).and_then(|f| f.take(max as u64 + 1).read_to_string(&mut s)).map_err(|e| format!("{}: {e}", path.display()))?;
+        if s.len() > max { return Err(format!("{} exceeds {max} bytes", path.display())); }
+        Ok(Some(s))
+    }
+    fn list(p: &Path) -> Result<Vec<String>, String> {
+        let rd = fs::read_dir(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        Ok(rd.filter_map(|e| e.ok()).filter_map(|e| e.file_name().into_string().ok()).collect())
+    }
+    fn read_set(dir: &Path) -> Result<BTreeMap<String, String>, String> {
+        let mut out = BTreeMap::new();
+        for f in FILES { if let Some(s) = read_small(&dir.join(f), MAX_FILE)? { out.insert(f.to_string(), s); } }
+        Ok(out)
+    }
+    fn current_gen(p: &Path) -> Result<Option<u64>, String> {
+        match read_small(&p.join("current"), 64)? { None => Ok(None), Some(s) => parse_gen(s.trim()).map(Some).ok_or_else(|| "project pointer file is corrupt".to_string()) }
+    }
+    fn remove(p: &Path) { let _ = fs::remove_dir_all(p).or_else(|_| fs::remove_file(p)); }
+
+    pub fn save_to(root: &Path, name: &str, files: &BTreeMap<String, String>) -> Result<(), String> {
+        name_ok(name)?; check_files(files)?;
+        fs::create_dir_all(root).map_err(|e| e.to_string())?; no_link(root)?;
+        let _g = lock()?; let p = root.join(name);
+        if !p.exists() { fs::create_dir(&p).map_err(|e| e.to_string())?; }
+        no_link(&p)?; if !is_real_dir(&p) { return Err("project path is not a directory".into()); }
+        let entries = list(&p)?;
+        let (prev, prev_gen) = match current_gen(&p)? {
+            Some(g) => (read_set(&p.join(gen_name(g)))?, g),
+            None => (read_set(&p)?, entries.iter().filter_map(|e| parse_gen(e)).max().unwrap_or(0)),
+        };
+        let mut merged = prev; for (k, v) in files { merged.insert(k.clone(), v.clone()); }
+        for e in &entries { if e.starts_with(".tmp-") { remove(&p.join(e)); } }
+        let highest = entries.iter().filter_map(|e| parse_gen(e)).max().unwrap_or(0).max(prev_gen);
+        if highest >= 99_999_999 { return Err("project generation limit reached".into()); }
+        let next = gen_name(highest + 1); let tmp = p.join(format!(".tmp-{}", rand_suffix()));
+        fs::create_dir(&tmp).map_err(|e| e.to_string())?;
+        let res = (|| -> Result<(), String> {
+            for (k, v) in &merged { write_new(&tmp.join(k), v.as_bytes())?; }
+            fs::rename(&tmp, p.join(&next)).map_err(|e| e.to_string())?;
+            let ptr = p.join(format!(".tmp-{}", rand_suffix())); write_new(&ptr, format!("{next}\n").as_bytes())?;
+            fs::rename(&ptr, p.join("current")).map_err(|e| { remove(&ptr); e.to_string() }) // commit point (replaces the old pointer)
+        })();
+        if res.is_err() { remove(&tmp); }
+        res?;
+        let mut gens: Vec<u64> = list(&p)?.iter().filter_map(|e| parse_gen(e)).collect();
+        for &g in &gens { if g > prev_gen && g <= highest { remove(&p.join(gen_name(g))); } } // orphans of interrupted saves
+        gens.retain(|&g| g <= prev_gen || g > highest); gens.sort_unstable();
+        for old in gens.iter().rev().skip(KEEP_GENERATIONS) { remove(&p.join(gen_name(*old))); }
+        for f in FILES { let lp = p.join(f); if lp.is_file() { let _ = fs::remove_file(lp); } } // legacy flat files, once a generation exists
+        Ok(())
+    }
+    pub fn load_from(root: &Path, name: &str) -> Result<BTreeMap<String, String>, String> {
+        name_ok(name)?; no_link(root)?; let p = root.join(name);
+        if !is_real_dir(&p) { return Err("project not found".into()); }
+        let _g = lock()?;
+        let mut out = match current_gen(&p)? { Some(g) => read_set(&p.join(gen_name(g)))?, None => read_set(&p)? };
+        if out.is_empty() { return Err("project not found".into()); }
+        set_manifest_name(&mut out, name)?; Ok(out)
+    }
+    pub fn list_in(root: &Path) -> Result<Vec<String>, String> {
+        if !root.exists() { return Ok(vec![]); } no_link(root)?;
+        let mut v: Vec<String> = list(root)?.into_iter().filter(|n| name_ok(n).is_ok() && is_real_dir(&root.join(n))).collect(); v.sort(); Ok(v)
+    }
+    pub fn create_new(root: &Path, preferred: &str, files_for: &dyn Fn(&str) -> Result<BTreeMap<String, String>, String>) -> Result<String, String> {
+        name_ok(preferred)?; check_files(&files_for(preferred)?)?;
+        fs::create_dir_all(root).map_err(|e| e.to_string())?; no_link(root)?;
+        let _g = lock()?;
+        for e in list(root)? { if e.starts_with(".tmp-import-") { remove(&root.join(e)); } }
+        for k in 1..=99 {
+            let cand = if k == 1 { preferred.to_string() } else { format!("{preferred}-{k}") };
+            if name_ok(&cand).is_err() { break; }
+            if root.join(&cand).exists() { continue; }
+            let files = files_for(&cand)?; check_files(&files)?;
+            let tmp = root.join(format!(".tmp-import-{}", rand_suffix()));
+            fs::create_dir(&tmp).map_err(|e| e.to_string())?;
+            let res = (|| -> Result<(), String> {
+                let g = tmp.join(gen_name(1)); fs::create_dir(&g).map_err(|e| e.to_string())?;
+                for (k, v) in &files { write_new(&g.join(k), v.as_bytes())?; }
+                write_new(&tmp.join("current"), format!("{}\n", gen_name(1)).as_bytes())?;
+                fs::rename(&tmp, root.join(&cand)).map_err(|e| e.to_string()) // commit point; fails if the name was taken meanwhile
+            })();
+            match res { Ok(()) => return Ok(cand), Err(e) => { remove(&tmp); if root.join(&cand).exists() { continue; } return Err(e); } }
+        }
+        Err(format!("no free project name for {preferred:?}"))
+    }
+    pub fn export_to(dir: &Path, file_name: &str, content: &[u8]) -> Result<PathBuf, String> {
+        if file_name.is_empty() || file_name.contains(['/', '\\', ':', '\0']) || file_name.starts_with('.') || reserved(file_name.split('.').next().unwrap_or("")) { return Err("invalid export file name".into()); }
+        no_link(dir)?; let (stem, ext) = file_name.rsplit_once('.').unwrap_or((file_name, ""));
+        for k in 1..=999 {
+            let cand = if k == 1 { file_name.to_string() } else { format!("{stem}-{k}.{ext}") };
+            match OpenOptions::new().write(true).create_new(true).open(dir.join(&cand)) {
+                Ok(mut f) => { f.write_all(content).and_then(|_| f.sync_all()).map_err(|e| e.to_string())?; return Ok(dir.join(cand)); }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+        Err("no free export name".into())
+    }
+}
+#[cfg(windows)]
+pub use winstore::{create_new, export_to, list_in, load_from, save_to};
+
+#[cfg(not(any(unix, windows)))]
 pub fn save_to(_: &Path, _: &str, _: &BTreeMap<String, String>) -> Result<(), String> { Err("project storage is not implemented on this platform yet".into()) }
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 pub fn load_from(_: &Path, _: &str) -> Result<BTreeMap<String, String>, String> { Err("project storage is not implemented on this platform yet".into()) }
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 pub fn list_in(_: &Path) -> Result<Vec<String>, String> { Err("project storage is not implemented on this platform yet".into()) }
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 pub fn create_new(_: &Path, _: &str, _: &dyn Fn(&str) -> Result<BTreeMap<String, String>, String>) -> Result<String, String> { Err("project storage is not implemented on this platform yet".into()) }
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 pub fn export_to(_: &Path, _: &str, _: &[u8]) -> Result<PathBuf, String> { Err("export is not implemented on this platform yet".into()) }
 
 pub(crate) fn root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -429,7 +578,7 @@ pub async fn project_manage(app: tauri::AppHandle, name: String, action: Project
         tauri::async_runtime::spawn_blocking(move || manage(&r, &name, action, target.as_deref())).await.map_err(|e| e.to_string())?
     }
     #[cfg(not(unix))]
-    Err("project management unavailable on this platform".into())
+    Err("Duplicate, rename and Trash are not yet available on Windows".into())
 }
 
 #[derive(Serialize, Deserialize)]

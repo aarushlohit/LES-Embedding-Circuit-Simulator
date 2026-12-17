@@ -99,6 +99,7 @@ fn parent_traversal() {
 fn backslashes() { rejects(&pkg(&[("firmware\\a.c", b"x")]), &d(), "backslash"); }
 #[test]
 fn symlink_entries() { rejects(&pkg_with(&[("firmware/link.c", b"/etc/passwd", SYMLINK)], |_| {}), &d(), "symlink"); }
+#[cfg(unix)] // the zip writer only records Unix mode bits when run on a Unix host; the reader check itself is platform-independent
 #[test]
 fn executable_permission_bits() { rejects(&pkg_with(&[("firmware/a.c", b"int x;", 0o755)], |_| {}), &d(), "executable"); }
 #[test]

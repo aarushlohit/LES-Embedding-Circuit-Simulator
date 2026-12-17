@@ -86,7 +86,7 @@ impl Drop for JobSlot {
 }
 
 /// Environment passed to engines: nothing inherited except the variables an allowlisted tool needs to find its own files.
-const PASS_ENV: &[&str] = &["PATH", "LD_LIBRARY_PATH", "SPICE_LIB_DIR", "SPICE_SCRIPTS", "GHDL_PREFIX"];
+const PASS_ENV: &[&str] = &["PATH", "LD_LIBRARY_PATH", "SPICE_LIB_DIR", "SPICE_SCRIPTS", "GHDL_PREFIX", "ARDUINO_DIRECTORIES_DATA", "ARDUINO_DIRECTORIES_USER", "ARDUINO_DIRECTORIES_DOWNLOADS"];
 
 fn drain<R: Read + Send + 'static>(r: R) -> std::thread::JoinHandle<(Vec<u8>, bool)> {
     std::thread::spawn(move || {
@@ -228,6 +228,14 @@ pub fn capabilities() -> Vec<Capability> {
             let (available, detail) = crate::arm_run::availability();
             Capability { id: "arm", available, detail }
         },
+        {
+            let (available, detail) = crate::arm_run::qemu_availability();
+            Capability { id: "arm-qemu", available, detail }
+        },
+        {
+            let (available, detail) = crate::avr_compile::availability();
+            Capability { id: "avr-compile", available, detail }
+        },
         Capability { id: "esp32", available: false, detail: "ESP32 firmware mode is not available in the desktop app (see capability matrix)".into() },
     ]
 }
@@ -338,6 +346,7 @@ mod tests {
         assert!(rc_deck(1e3, 1.0, 5.0).is_err());
         assert!(rc_deck(1e3, 1e-6, 5.0).unwrap().contains("tran 5e-6 5e-3 0 1e-6 uic"));
     }
+    #[cfg(unix)] // fixture runs POSIX tools (/bin/sleep, /usr/bin/env, sh); engines are not shipped on Windows yet
     #[test]
     fn timeout_kills_process() {
         let d = TempDir::new("t").unwrap();
@@ -346,6 +355,7 @@ mod tests {
     }
 
     // ---- T08 regression tests (Created by AarushLohit) ----
+    #[cfg(unix)] // fixture runs POSIX tools (/bin/sleep, /usr/bin/env, sh); engines are not shipped on Windows yet
     #[test]
     fn output_retention_is_bounded_and_truncation_is_reported() {
         let d = TempDir::new("t").unwrap();
@@ -372,6 +382,7 @@ mod tests {
             assert!(read_bounded(&d.path().join("l.txt"), 1000).is_err());
         }
     }
+    #[cfg(unix)] // fixture runs POSIX tools (/bin/sleep, /usr/bin/env, sh); engines are not shipped on Windows yet
     #[test]
     fn large_output_is_drained_while_running_not_mistaken_for_timeout() {
         let d = TempDir::new("t").unwrap();
@@ -386,9 +397,14 @@ mod tests {
         let _ = run_bounded(Path::new("/bin/sh"), &["-c", "sleep 30 & echo $! > child.pid; wait"], d.path(), Duration::from_millis(300)).unwrap_err();
         std::thread::sleep(Duration::from_millis(200));
         let pid = std::fs::read_to_string(d.path().join("child.pid")).unwrap().trim().to_string();
-        let alive = std::process::Command::new("/bin/kill").args(["-0", &pid]).status().unwrap().success();
+        let is_zombie = std::fs::read_to_string(format!("/proc/{pid}/stat"))
+            .ok()
+            .and_then(|s| s.rsplit_once(')').map(|(_, rest)| rest.trim_start().starts_with('Z')))
+            .unwrap_or(false);
+        let alive = !is_zombie && std::process::Command::new("/bin/kill").args(["-0", &pid]).status().unwrap().success();
         assert!(!alive, "grandchild {pid} survived the timeout");
     }
+    #[cfg(unix)] // fixture runs POSIX tools (/bin/sleep, /usr/bin/env, sh); engines are not shipped on Windows yet
     #[test]
     fn child_environment_is_normalised_and_does_not_inherit_secrets() {
         std::env::set_var("LES_TEST_SECRET_TOKEN", "do-not-leak");

@@ -242,9 +242,128 @@ pub async fn arm_run(fixture: String) -> Result<ArmOut, String> {
     .map_err(|e| e.to_string())?
 }
 
+// ---- Exp 9: processor modes + SWI exception entry/return. Unicorn does not vector exceptions, so this one bundled
+// reference program runs on QEMU (versatilepb, ARM926EJ-S) when `qemu-system-arm` is installed. Never student code.
+
+/// QEMU for Exp 9: LES_QEMU_ARM (dev override) or qemu-system-arm on PATH.
+pub fn qemu() -> Option<PathBuf> {
+    if let Ok(p) = std::env::var("LES_QEMU_ARM") {
+        let p = PathBuf::from(p);
+        return p.is_file().then_some(p);
+    }
+    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join("qemu-system-arm")).find(|p| p.is_file()))
+}
+
+/// Parse QEMU's `info registers` text: R00..R15 and the PSR line.
+pub fn parse_qemu_regs(out: &str) -> Result<(Vec<u32>, u32), String> {
+    let hex8 = |at: &str| u32::from_str_radix(at.get(..8).unwrap_or(""), 16).ok();
+    let mut regs = Vec::with_capacity(16);
+    for i in 0..16 {
+        let key = format!("R{i:02}=");
+        let v = out.find(&key).and_then(|k| hex8(&out[k + key.len()..])).ok_or_else(|| format!("QEMU output: register R{i:02} not found"))?;
+        regs.push(v);
+    }
+    let cpsr = out.find("PSR=").and_then(|k| hex8(&out[k + 4..])).ok_or("QEMU output: PSR not found")?;
+    Ok((regs, cpsr))
+}
+
+/// Run the bundled Exp 9 program under QEMU for a short fixed time, stop it, and read the registers (blocking).
+pub fn run_exp9_with(qemu: Option<&Path>, fw: &Path) -> Result<ArmOut, String> {
+    let qemu = qemu.ok_or("qemu-system-arm was not found (install QEMU or set LES_QEMU_ARM)")?;
+    let elf_path = fw.join("exp09.elf");
+    let m = std::fs::symlink_metadata(&elf_path).map_err(|_| format!("ARM fixture {} is not built (run: node engines/arm/build.mjs)", elf_path.display()))?;
+    if !m.is_file() || m.len() > MAX_ELF {
+        return Err(format!("ARM fixture {} is not a regular file within {MAX_ELF} bytes", elf_path.display()));
+    }
+    let elf = std::fs::read(&elf_path).map_err(|e| format!("{}: {e}", elf_path.display()))?;
+    let done = *elf_symbols(&elf)?.get("ex9_done").ok_or("symbol ex9_done missing from fixture exp09")?;
+    let dir = TempDir::new("armq").map_err(|e| e.to_string())?;
+    std::fs::write(dir.path().join("exp09.elf"), &elf).map_err(|e| e.to_string())?;
+    let q = qemu.display().to_string();
+    if q.contains('\'') || q.contains('\n') {
+        return Err("QEMU path contains characters that are not allowed".into());
+    }
+    // The program loops forever at ex9_done; give it 0.5 s of host time, then stop and read the registers.
+    let script = format!("(sleep 0.5; echo stop; echo 'info registers'; echo quit) | '{q}' -M versatilepb -cpu arm926 -display none -serial none -monitor stdio -kernel exp09.elf\n");
+    std::fs::write(dir.path().join("run.sh"), script).map_err(|e| e.to_string())?;
+    let (ok, out) = run_bounded_input(Path::new("/bin/sh"), &["run.sh"], dir.path(), Duration::from_secs(15), None)?;
+    if !ok {
+        return Err(format!("QEMU failed: {}", &out[out.len().saturating_sub(300)..]));
+    }
+    let (regs, cpsr) = parse_qemu_regs(&out)?;
+    let reached = regs[15] == done;
+    Ok(ArmOut {
+        fixture: "exp09".into(),
+        source: "qemu-system-arm versatilepb (bundled reference program)",
+        cpu_model: "ARM926EJ-S in QEMU (not ARM7TDMI)".into(),
+        flags: Flags { n: cpsr & (1 << 31) != 0, z: cpsr & (1 << 30) != 0, c: cpsr & (1 << 29) != 0, v: cpsr & (1 << 28) != 0 },
+        regs,
+        cpsr,
+        steps: 0,
+        fault: (!reached).then(|| "program did not reach ex9_done within the run time".to_string()),
+        reached_end: reached,
+        leds: None,
+    })
+}
+
+/// Capability probe for Exp 9 (QEMU + built fixture). Cached for the session.
+pub fn qemu_availability() -> (bool, String) {
+    static CACHE: std::sync::OnceLock<(bool, String)> = std::sync::OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            let Some(q) = qemu() else { return (false, "qemu-system-arm not found (install QEMU or set LES_QEMU_ARM)".into()) };
+            if !fw_dir().join("exp09.elf").is_file() {
+                return (false, "ARM fixture exp09 not built (run: node engines/arm/build.mjs)".into());
+            }
+            (true, format!("QEMU versatilepb / ARM926EJ-S via {}", q.display()))
+        })
+        .clone()
+}
+
+#[tauri::command]
+pub async fn arm_exceptions() -> Result<ArmOut, String> {
+    let slot = JobSlot::acquire()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _slot = slot;
+        run_exp9_with(qemu().as_deref(), &fw_dir())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Recorded from qemu-system-arm 10.0.13 `info registers` on exp09.elf (2026-12-16).
+    const RECORDED_EXP09: &str = "CPU#0\r\nR00=0000005b R01=00000000 R02=40000193 R03=40000110\r\nR04=00007000 R05=00000124 R06=00000042 R07=00000000\r\nR08=00000000 R09=00006000 R10=40000110 R11=00000000\r\nR12=00000000 R13=00006000 R14=00000000 R15=0000012c\r\nPSR=40000110 -Z-- A usr32\r\n";
+
+    #[test]
+    fn parses_recorded_qemu_registers() {
+        let (r, cpsr) = parse_qemu_regs(RECORDED_EXP09).unwrap();
+        assert_eq!((r[0], r[2] & 0x1f, r[3] & 0x1f, r[4], r[6], r[9], r[15]), (0x5b, 0x13, 0x10, 0x7000, 0x42, 0x6000, 0x12c));
+        assert_eq!(cpsr, 0x4000_0110);
+        assert!(parse_qemu_regs("garbage").is_err());
+        assert!(parse_qemu_regs("R00=0000005b").is_err());
+    }
+
+    /// Real run: needs qemu-system-arm and the built exp09.elf. Reports itself as not run (never as passed) when absent.
+    #[test]
+    fn exp9_runs_on_real_qemu_when_installed() {
+        let Some(q) = qemu() else { eprintln!("NOT RUN: qemu-system-arm not found"); return };
+        if !fw_dir().join("exp09.elf").is_file() { eprintln!("NOT RUN: exp09.elf not built"); return }
+        let o = run_exp9_with(Some(&q), &fw_dir()).unwrap();
+        assert!(o.reached_end, "{:?}", o.fault);
+        assert_eq!((o.regs[0], o.regs[2] & 0x1f, o.regs[3] & 0x1f, o.regs[4], o.regs[6], o.regs[9]), (0x5b, 0x13, 0x10, 0x7000, 0x42, 0x6000));
+        assert_eq!(o.cpsr & 0x1f, 0x10);
+        assert!(o.flags.z, "user Z flag restored after the SWI return");
+    }
+
+    #[test]
+    fn exp9_without_qemu_is_a_clear_error() {
+        let e = run_exp9_with(None, Path::new("/nonexistent")).unwrap_err();
+        assert!(e.contains("qemu-system-arm was not found"), "{e}");
+    }
 
     /// Recorded from `python3 engines/arm/unicorn_run.py` on exp07 (2026-12-16), with a trailing stderr line.
     const RECORDED_EXP07: &str = r#"{"engine": "unicorn", "cpu_model": "ARM926EJ-S (not ARM7TDMI)", "regs": [0, 5, 4, 20, 76, 0, 7, 8, 0, 0, 0, 0, 0, 0, 0, 65564], "cpsr": 1610613203, "pc": 65564, "reached_until": true, "steps": 7, "fault": null, "mem": {}}
