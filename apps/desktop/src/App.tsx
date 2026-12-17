@@ -9,13 +9,18 @@ import { projectManifest } from './help/agentPrompt.ts';
 import { Help } from './help/Help.tsx';
 import { ProjectFile } from './ProjectFile.tsx';
 import { AutoFixPanel } from './AutoFixPanel.tsx';
-import { ExperimentCatalog } from './ExperimentCatalog.tsx';
 import { useAvr, useMotor, useSpiceRc, useVhdl, type MotorInputs } from './sources/useSources.ts';
 import { VibrationCard } from './VibrationCard.tsx';
 import { useVibration } from './sources/useSources.ts';
+import { checkSketch } from '../../../packages/sim/arduino.ts';
+import { useSketchSim } from './useSim.ts';
+import { EXAMPLES, exampleById } from './examples.ts';
+import { LAB_LIST } from './labs.ts';
+import { SketchEditor } from './SketchEditor.tsx';
 import { call, inTauri, type Capability } from './host.ts';
 import { History } from '../../../packages/circuit/history.ts';
 import { importWokwi, exportWokwi, type Circuit } from '../../../packages/circuit/index.ts';
+import { ESP32, UNO, SketchError } from '../../../packages/sim/arduino.ts';
 
 export const PRODUCT = { name: 'Lohit Embedded Studio', short: 'LES', version: '0.1.0-alpha', credit: 'Created by AarushLohit', tagline: 'Engineering the future of embedded systems education.' };
 const LED_FIXTURE = { version: 1, author: 'AarushLohit', parts: [
@@ -24,11 +29,12 @@ const LED_FIXTURE = { version: 1, author: 'AarushLohit', parts: [
   connections: [['uno:13', 'r1:1', 'green', []], ['r1:2', 'led1:A', 'green', []], ['led1:C', 'uno:GND.1', 'black', []]] };
 const initial = (() => { const r = importWokwi(JSON.stringify(LED_FIXTURE)); if (!r.ok) throw new Error('fixture invalid'); return r.circuit; })();
 
-type Tab = 'graphs' | 'circuit' | 'projects' | 'help' | 'about';
-type Exp = 'blink' | 'motor' | 'rc' | 'traffic' | 'counter' | 'vibrms' | 'vibalarm' | 'arm';
+type Drawer = 'none' | 'projects' | 'help' | 'about';
+type Exp = 'sandbox' | 'blink' | 'motor' | 'rc' | 'traffic' | 'counter' | 'vibrms' | 'vibalarm' | 'arm';
 /** Plain-language experiment list (one at a time keeps the screen simple). */
 const EXPERIMENTS: { id: Exp; name: string; sub: string }[] = [
-  { id: 'blink', name: 'Blink LED', sub: 'Arduino UNO · real firmware' },
+  { id: 'sandbox', name: 'Circuit Sandbox', sub: 'Any board & parts · simulated I/O' },
+  { id: 'blink', name: 'Blink LED', sub: 'Arduino UNO · simulated' },
   { id: 'motor', name: 'Pump motor', sub: 'Exp 1 · numerical model' },
   { id: 'rc', name: 'RC charging', sub: 'Capacitor · ngspice' },
   { id: 'traffic', name: 'Traffic light', sub: 'Exp 10 · VHDL' },
@@ -37,11 +43,21 @@ const EXPERIMENTS: { id: Exp; name: string; sub: string }[] = [
   { id: 'vibrms', name: 'Vibration RMS', sub: 'Exp 13 · synthetic input' },
   { id: 'vibalarm', name: 'Vibration alarm', sub: 'Exp 15 · synthetic input' },
 ];
+/** Log pane that follows new output (like a terminal) unless the reader has scrolled up. */
+function SerialLog({ text, label, empty }: { text: string; label: string; empty: string }) {
+  const ref = useRef<HTMLPreElement>(null);
+  useEffect(() => { const el = ref.current; if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 80) el.scrollTop = el.scrollHeight; }, [text]);
+  return <pre ref={ref} className="serial-mon mono" aria-label={label} aria-live="off">{text || empty}</pre>;
+}
 const pref = (k: string, d: string) => { try { return localStorage.getItem(`les.${k}`) ?? d; } catch { return d; } };
 
 export function App() {
   const [projectName, setProjectName] = useState('experiment-01');
-  const [tab, setTab] = useState<Tab>('graphs');
+  const [view, setView] = useState<'home' | 'workspace'>('home');
+  const [drawer, setDrawer] = useState<Drawer>('none');
+  const toggleDrawer = (d: Drawer) => setDrawer((cur) => (cur === d ? 'none' : d));
+  const [pane, setPane] = useState<string>('sim');
+  const openExp = (id: Exp) => { setExp(id); setPane('sim'); setView('workspace'); };
   const [exp, setExp] = useState<Exp>(pref('experiment', 'blink') as Exp);
   const [moreGraphs, setMoreGraphs] = useState(false);
   useEffect(() => { try { localStorage.setItem('les.experiment', exp); } catch { /* preference only */ } }, [exp]);
@@ -76,34 +92,187 @@ export function App() {
     setRecovery('');
   };
   const avr = useAvr(), motor = useMotor(), rc = useSpiceRc(), vhdl = useVhdl(), vibRms = useVibration(), vibAlarm = useVibration();
-  const d13 = useMemo(() => { const c = avr.run?.channels.get('gpio.D13'); return c && c.s.n && !c.s.missingAt(c.s.n - 1) ? c.s.v[c.s.n - 1] > 2.5 : null; }, [avr.run, avr.simNs]);
+  const [sketch, setSketch] = useState(() => pref('sketch', EXAMPLES[0].sketch));
+  useEffect(() => { try { localStorage.setItem('les.sketch', sketch); } catch { /* preference only */ } }, [sketch]);
+  const [fitKey, setFitKey] = useState(0);
+  // sketches of additional MCU boards (e.g. the I2C slave in Exp 5), keyed by component id
+  const [extra, setExtra] = useState<Record<string, string>>({});
+  const boardOf = (id: string) => (history.state.components.find((x) => x.id === id)?.externalType === 'wokwi-arduino-uno' ? UNO : ESP32);
+  const primaryId = history.state.components.find((x) => (x.externalType === 'wokwi-esp32-devkit-v1' || x.externalType === 'wokwi-arduino-uno') && !Object.hasOwn(extra, x.id))?.id ?? '';
+  const sketchErr = useMemo(() => checkSketch(sketch, boardOf(primaryId)) ?? Object.entries(extra).map(([id, src]) => { const e = checkSketch(src, boardOf(id)); return e ? Object.assign(new SketchError(`${id}: ${e.message.replace(/^line \d+: /, '')}`, e.line), { board: id }) : null; }).find(Boolean) ?? null, [sketch, extra, rev]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Real firmware (UNO): compile with the real avr-gcc and run the program on the AVR emulator. Used when the user prefers it, and always when the
+  // built-in interpreter cannot run the sketch (structs, classes, templates, pointers ...). Needs arduino-cli + the AVR core (capability "avr-compile").
+  const [realPref, setRealPref] = useState(() => pref('realFirmware', '1') === '1');
+  const realAvailable = cap('avr-compile')?.available === true && boardOf(primaryId) === UNO;
+  const real = realAvailable && (realPref || !!sketchErr);
+  const sim = useSketchSim(history, rev, sketch, extra, real);
+  const usesNet = /WiFi|PubSubClient/.test(sketch), usesFlash = /Preferences/.test(sketch);
+  const [serialLine, setSerialLine] = useState(''); const [lineEnd, setLineEnd] = useState<'none' | 'nl'>('none'); const [mqttTopic, setMqttTopic] = useState('fleet/asset_01/cmd'); const [mqttBody, setMqttBody] = useState('ON');
+  const [armProg, setArmProg] = useState<string | undefined>(undefined);
+  const loadExample = (id: string) => {
+    const ex = exampleById(id); const r = importWokwi(JSON.stringify(ex.circuit)); if (!r.ok) return;
+    sim.stop(); sim.setNet({ wifi: true, broker: true }); history.apply(`Load example ${ex.name}`, () => r.circuit); bump(); setSketch(ex.sketch); setExtra(ex.sketches ?? {}); setProjectName(ex.id); setFitKey((k) => k + 1);
+  };
+  const d13 = useMemo(() => {
+    if (exp === 'sandbox') return null;
+    const c = avr.run?.channels.get('gpio.D13'); return c && c.s.n && !c.s.missingAt(c.s.n - 1) ? c.s.v[c.s.n - 1] > 2.5 : null;
+  }, [exp, avr.run, avr.simNs]);
   const simS = Number(BigInt(avr.simNs)) / 1e9;
 
   return (
     <div className="app">
       <header className="topbar glass">
-        <div className="brand"><img src="/icon.png" alt="" /><span>{PRODUCT.name} <small>{PRODUCT.version}</small></span></div>
-        <nav className="tabs" role="tablist" aria-label="Workspace">
-          {(['graphs', 'circuit', 'projects', 'help', 'about'] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{{ graphs: 'Simulate', circuit: 'Circuit', projects: 'Projects', help: 'Help', about: 'About' }[t]}</button>)}
-        </nav>
+        <button className="brand" style={{ background: 'none', border: 0, cursor: 'pointer', padding: 0 }} onClick={() => setView('home')}>
+          <img src="/icon.png" alt="" /><span>{PRODUCT.name} <small>{PRODUCT.version}</small></span>
+        </button>
+        <div className="row" style={{ gap: 6 }}>
+          <button className={`pill ${view === 'home' ? 'primary' : ''}`} onClick={() => setView('home')}>Home</button>
+          <button className={`pill ${view === 'workspace' && drawer === 'none' ? 'primary' : ''}`} onClick={() => { setView('workspace'); setDrawer('none'); }}>Simulator</button>
+          <button className={`pill ${drawer === 'projects' ? 'primary' : ''}`} onClick={() => toggleDrawer('projects')}>Projects</button>
+          <button className={`pill ${drawer === 'help' ? 'primary' : ''}`} onClick={() => toggleDrawer('help')}>Help</button>
+          <button className={`pill ${drawer === 'about' ? 'primary' : ''}`} onClick={() => toggleDrawer('about')}>About</button>
+        </div>
         <span className="spacer" />
         <button className="pill" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Theme: ${theme}. Switch to ${theme === 'dark' ? 'light' : 'dark'}`}>Theme: {theme === 'dark' ? 'Dark' : 'Light'}</button>
       </header>
 
-      {tab === 'graphs' && (
-        <main className="main">
-          <aside className="side glass" aria-label="Experiments">
-            <div className="section"><h3>Choose an experiment</h3>
-              <div className="explist" role="listbox" aria-label="Experiments">
-                {EXPERIMENTS.map((e) => (
-                  <button key={e.id} role="option" aria-selected={exp === e.id} className={`exp ${exp === e.id ? 'on' : ''}`} onClick={() => setExp(e.id)}>
-                    <b>{e.name}</b><small>{e.sub}</small></button>))}
-              </div></div>
-            <ExperimentCatalog />
-            <details className="note"><summary>Why is ESP32 not listed?</summary>
-              Espressif QEMU 9.2.2 runs real ESP32 firmware (boot, UART, timers) but not GPIO, PWM or ADC, so Exp 1 cannot run as ESP32 firmware. The pump experiment is a labelled numerical model instead.</details>
-          </aside>
-          <section className="content" aria-label="Experiment">
+      {drawer !== 'none' && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setDrawer('none')}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <strong>{{ projects: 'Projects', help: 'Help', about: 'About' }[drawer]}</strong>
+              <button className="pill" onClick={() => setDrawer('none')}>Close</button>
+            </div>
+            {drawer === 'projects' && <>
+              {recovery && <div className="row">
+                <span>Previous local circuit available. Autosave paused until you choose.</span>
+                <button className="pill" onClick={() => resolveDraft(true)}>Recover draft</button>
+                <button className="pill" onClick={() => resolveDraft(false)}>Discard draft</button>
+              </div>}
+              {draftError && <p role="alert">{draftError}</p>}
+              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} />
+            </>}
+            {drawer === 'help' && <Help />}
+            {drawer === 'about' && <About caps={caps} rt={rt} setRt={setRt} rm={rm} setRm={setRm} />}
+          </div>
+        </div>
+      )}
+
+      {view === 'home' && (
+        <main className="wokwi-home">
+          <div className="wokwi-hero">
+            <h1>{PRODUCT.name}</h1>
+            <p>{PRODUCT.tagline} · <strong>{PRODUCT.credit}</strong></p>
+            <div style={{ marginTop: 14, display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button className="pill primary" onClick={() => {
+                const r = importWokwi('{"version":1,"parts":[],"connections":[]}');
+                if (r.ok) { history.apply('New blank circuit', () => r.circuit); bump(); }
+                setProjectName('untitled-project'); sim.stop(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setFitKey((k) => k + 1);
+                setExp('sandbox'); setPane('sketch'); setView('workspace');
+              }}>+ New project</button>
+              <button className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} onClick={() => {
+                loadExample('blink'); setExp('sandbox'); setPane('sketch'); setView('workspace');
+              }}>Arduino UNO</button>
+              <button className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} onClick={() => {
+                loadExample('esp32'); setExp('sandbox'); setPane('sketch'); setView('workspace');
+              }}>ESP32 DevKit V1</button>
+              <button className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} onClick={() => toggleDrawer('projects')}>Open saved project</button>
+            </div>
+          </div>
+          <h2 className="wokwi-section-title">Lab manual · 25CS211 Embedded Systems</h2>
+          <div className="wokwi-grid" aria-label="Lab manual practicals">
+            {LAB_LIST.map((l) => (
+              <button key={l.n} className="wokwi-card" disabled={!!l.needs && cap(l.needs)?.available !== true} title={l.needs && cap(l.needs)?.available !== true ? `Not available on this computer: ${cap(l.needs)?.detail ?? 'requires the desktop host'}` : undefined} style={l.needs && cap(l.needs)?.available !== true ? { opacity: 0.55, cursor: 'not-allowed' } : undefined} onClick={() => { setArmProg(l.prog); if (l.sim) { loadExample(l.sim); setExp('sandbox'); setPane('sim'); setView('workspace'); } else openExp(l.exp as Exp); }}>
+                <div className="wokwi-card-art"><span className="wokwi-chip">EXP {l.n}</span></div>
+                <div className="wokwi-card-foot"><b>{l.name}</b><small>{l.sub}</small></div>
+              </button>
+            ))}
+          </div>
+          <h2 className="wokwi-section-title">Other experiments (engines and models)</h2>
+          <div className="wokwi-grid">
+            {EXPERIMENTS.map((e) => (
+              <button key={e.id} className="wokwi-card" onClick={() => openExp(e.id)}>
+                <div className="wokwi-card-art">
+                  <span className="wokwi-chip">{e.id.toUpperCase()}</span>
+                </div>
+                <div className="wokwi-card-foot">
+                  <b>{e.name}</b>
+                  <small>{e.sub}</small>
+                </div>
+              </button>
+            ))}
+          </div>
+        </main>
+      )}
+
+      {view === 'workspace' && <main className="main wokwi-split">
+          <section className="content wokwi-left" aria-label="Workspace">
+            <div className="wokwi-subtabs">
+              <button className={`subtab ${pane === 'sketch' ? 'on' : ''}`} onClick={() => setPane('sketch')}>sketch.ino</button>
+              {Object.keys(extra).map((id) => <button key={id} className={`subtab ${pane === `sketch:${id}` ? 'on' : ''}`} onClick={() => setPane(`sketch:${id}`)} title={`Sketch that runs on board ${id}`}>{id}.ino</button>)}
+              <button className={`subtab ${pane === 'sim' ? 'on' : ''}`} onClick={() => setPane('sim')}>Simulator</button>
+              <button className={`subtab ${pane === 'diagram' ? 'on' : ''}`} onClick={() => setPane('diagram')}>diagram.json</button>
+              <button className={`subtab ${pane === 'autofix' ? 'on' : ''}`} onClick={() => setPane('autofix')}>Check circuit</button>
+              <span className="spacer" />
+              <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Choose an experiment" value={exp} onChange={(e) => { setExp(e.target.value as Exp); setPane('sim'); }}>
+                {EXPERIMENTS.map((e) => <option key={e.id} value={e.id}>{e.name} — {e.sub}</option>)}
+              </select>
+            </div>
+            {pane === 'sketch' && (
+              <div className="editor sketch-pane">
+                <div className="toolbar">
+                  <strong>sketch.ino</strong><span className="note">Arduino / ESP32 C++ · simulated</span><span className="spacer" />
+                  <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Load an example" value="" onChange={(e) => { if (e.target.value) { loadExample(e.target.value); setExp('sandbox'); } }}>
+                    <option value="">Load example…</option>{EXAMPLES.map((x) => <option key={x.id} value={x.id}>{x.name} — {x.sub}</option>)}
+                  </select>
+                </div>
+                <SketchEditor value={sketch} onChange={setSketch} errorLine={sim.error?.line || ((sketchErr as { board?: string } | null)?.board ? 0 : sketchErr?.line) || 0} />
+                <p className={`note sketch-status ${(sketchErr && !realAvailable) || sim.error ? 'bad' : 'ok'}`} role="status">
+                  {sim.error ? `${sim.engine === 'avr-gcc' || (real && sim.status === 'error' && sim.error.line > 0 && !sim.engine) ? 'Compile error' : 'Runtime error'} — ${sim.error.message}` : sketchErr && realAvailable ? 'The built-in interpreter cannot run this sketch, so ▶ Start compiles it with the real avr-gcc.' : sketchErr ? `Compile error — ${sketchErr.message}` : real ? 'Ready. ▶ Start compiles with the real avr-gcc and runs the firmware on the AVR emulator.' : 'Compiles cleanly. Press ▶ Start on the circuit.'}
+                </p>
+              </div>
+            )}
+            {pane.startsWith('sketch:') && Object.hasOwn(extra, pane.slice(7)) && (() => { const id = pane.slice(7); const e2 = checkSketch(extra[id], boardOf(id)); return (
+              <div className="editor sketch-pane">
+                <div className="toolbar"><strong>{id}.ino</strong><span className="note">Runs on board “{id}” ({boardOf(id).name === 'uno' ? 'Arduino UNO' : 'ESP32'}) · simulated</span></div>
+                <SketchEditor value={extra[id]} onChange={(v) => setExtra((x) => ({ ...x, [id]: v }))} errorLine={e2?.line || 0} />
+                <p className={`note sketch-status ${e2 ? 'bad' : 'ok'}`} role="status">{e2 ? `Compile error — ${e2.message}` : 'Compiles cleanly. This board starts together with the main sketch.'}</p>
+              </div>); })()}
+            {pane === 'diagram' && <CircuitView history={history} rev={rev} bump={bump} d13High={d13} mode="editor" />}
+            {pane === 'autofix' && <AutoFixPanel history={history} rev={rev} bump={bump} />}
+            {pane === 'sim' && <>
+            {exp === 'sandbox' && <>
+              <div className="section"><h3>Serial Monitor</h3>
+                <div className="card">
+                  <div className="row"><span className="status num">{sim.status === 'idle' ? 'Stopped' : sim.status === 'error' ? 'Stopped (error)' : `${sim.status === 'paused' ? 'Paused' : 'Running'} · ${sim.timeS.toFixed(2)} s`}</span>
+                    <span className="spacer" /><button className="pill" onClick={sim.clearSerial}>Clear</button></div>
+                  {sim.error && <p className="note" role="alert" style={{ color: '#ff5252', fontWeight: 600 }}>{sim.error.message}</p>}
+                  <SerialLog text={sim.serial} label="Serial monitor output" empty="Serial output appears here while the sketch runs (Serial.print / Serial.println)." />
+                  <form className="row" style={{ marginTop: 6 }} onSubmit={(e) => { e.preventDefault(); if (sim.status === 'running' || sim.status === 'paused') { sim.serialIn(serialLine + (lineEnd === 'nl' ? '\n' : '')); setSerialLine(''); } }}>
+                    <input className="field" style={{ flex: 1, minWidth: 80 }} aria-label="Serial input" placeholder={sim.status === 'running' ? 'Type to send to Serial.read() / Serial.parseInt() …' : 'Start the simulation to send input'} value={serialLine} onChange={(e) => setSerialLine(e.target.value)} disabled={sim.status !== 'running' && sim.status !== 'paused'} />
+                    <select className="field" style={{ width: 'auto' }} aria-label="Line ending" value={lineEnd} onChange={(e) => setLineEnd(e.target.value as 'none' | 'nl')}><option value="none">No line ending</option><option value="nl">Newline</option></select>
+                    <button className="pill" type="submit" disabled={sim.status !== 'running' && sim.status !== 'paused'}>Send</button>
+                  </form>
+                  {(usesNet || usesFlash) && <div className="row" style={{ marginTop: 6, flexWrap: 'wrap', gap: 10 }}>
+                    {usesNet && <><label className="note"><input type="checkbox" checked={sim.net.wifi} onChange={(e) => sim.setNet({ wifi: e.target.checked })} /> Wi-Fi access point up</label>
+                      <label className="note"><input type="checkbox" checked={sim.net.broker} onChange={(e) => sim.setNet({ broker: e.target.checked })} /> MQTT broker up</label></>}
+                    {usesFlash && <button className="pill" onClick={() => { sim.eraseFlash(); }} title="Forget everything the sketch saved with Preferences (simulated flash; it is never written to disk)">Erase simulated flash</button>}
+                  </div>}
+                  {usesNet && <details className="note" open={sim.mqtt.length > 0} style={{ marginTop: 6 }}><summary>MQTT traffic (simulated broker — nothing leaves this computer)</summary>
+                    <pre className="serial-mon mono" aria-label="MQTT traffic" style={{ maxHeight: 130 }}>{sim.mqtt.length ? sim.mqtt.map((m) => `${(m.tUs / 1e6).toFixed(2)}s ${m.dir === 'inject' ? 'you → broker' : m.dir === 'deliver' ? 'broker → ' + m.client : m.client} ${m.dir}${m.topic ? ' ' + m.topic : ''}${m.payload ? ' ' + m.payload : ''}`).join('\n') : 'No MQTT traffic yet.'}</pre>
+                    <form className="row" onSubmit={(e) => { e.preventDefault(); sim.mqttInject(mqttTopic, mqttBody); }}>
+                      <input className="field" style={{ flex: 1 }} aria-label="MQTT topic" value={mqttTopic} onChange={(e) => setMqttTopic(e.target.value)} /><input className="field" style={{ flex: 1 }} aria-label="MQTT payload" value={mqttBody} onChange={(e) => setMqttBody(e.target.value)} />
+                      <button className="pill" type="submit" disabled={sim.status !== 'running' && sim.status !== 'paused'}>Publish to board</button></form></details>}
+                  {(sim.view?.warnings.length ?? 0) > 0 && <ul className="diag">{sim.view!.warnings.map((w, i) => <li key={i} className="warning">{w}</li>)}</ul>}
+                  {sim.engine === 'avr-gcc'
+                    ? <p className="note">Your sketch was compiled by the real avr-gcc and its firmware runs on an AVR (ATmega328P) emulator. The circuit around it (voltages, parts, sensors) is simulated (source: behavioral). A part only reacts if it is actually wired.</p>
+                    : <p className="note">Everything here is simulated (source: behavioral): your sketch is interpreted and the circuit you wired is solved electrically. It is not compiled firmware. A part only reacts if it is actually wired.</p>}
+                  {realAvailable && <label className="note" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={realPref} onChange={(e) => { setRealPref(e.target.checked); try { localStorage.setItem('les.realFirmware', e.target.checked ? '1' : '0'); } catch { /* preference only */ } }} />Compile with the real avr-gcc (any valid code; more accurate)</label>}
+                  {sim.notes.length > 0 && <pre className="note mono" role="status">{sim.notes.join('\n')}</pre>}
+                </div>
+              </div>
+              <GraphPanel title="GPIO voltages (simulated)" run={sim.run} ids={sim.channels.slice(0, 6)} stepped liveWindowS={10} height={190} />
+            </>}
             {exp === 'blink' && <>
               <div className="section"><h3>Blink LED · Arduino UNO</h3>
                 <div className="card">
@@ -133,7 +302,7 @@ export function App() {
               <GraphPanel title="RC charging — capacitor voltage" run={rc.run} ids={rc.run ? [...rc.run.channels.keys()].filter((k) => k.includes('v_c')) : []} liveWindowS={1e9}
                 reference={rcReference(rc.params)} />
             </>}
-            {exp === 'arm' && <ArmView available={cap('arm')} />}
+            {exp === 'arm' && <ArmView key={armProg ?? 'exp07'} initial={armProg} available={cap('arm')} qemu={cap('arm-qemu')} />}
             {(exp === 'traffic' || exp === 'counter') && <>
               <div className="section"><h3>{exp === 'traffic' ? 'Traffic light · VHDL' : '4-bit counter · VHDL'}</h3>
                 <div className={`card ${cap('ghdl')?.available === false || !inTauri() ? 'unavailable' : ''}`}>
@@ -147,19 +316,22 @@ export function App() {
             </>}
             {exp === 'vibrms' && <VibrationCard vib={vibRms} alarm={false} />}
             {exp === 'vibalarm' && <VibrationCard vib={vibAlarm} alarm />}
+            </>}
           </section>
-        </main>)}
-
-      {tab === 'circuit' && <main className="content" style={{ padding: '0 8px' }}><CircuitView history={history} rev={rev} bump={bump} d13High={d13} /><AutoFixPanel history={history} rev={rev} bump={bump} /></main>}
-      {tab === 'projects' && <main className="content" style={{ padding: '0 8px' }}>{recovery && <div className="row">
-        <span>Previous local circuit available. Autosave paused until you choose.</span>
-        <button className="pill" onClick={() => resolveDraft(true)}>Recover draft</button>
-        <button className="pill" onClick={() => resolveDraft(false)}>Discard draft</button>
-      </div>}
-      {draftError && <p role="alert">{draftError}</p>}
-      <Projects name={projectName} setName={setProjectName} history={history} bump={bump} /></main>}
-      {tab === 'help' && <main className="content" style={{ padding: '0 8px' }}><Help /></main>}
-      {tab === 'about' && <main className="content" style={{ padding: '0 8px' }}><About caps={caps} rt={rt} setRt={setRt} rm={rm} setRm={setRm} /></main>}
+          <aside className="wokwi-canvas" aria-label="Live circuit">
+            <CircuitView history={history} rev={rev} bump={bump} d13High={d13} mode="canvas" sim={exp === 'sandbox' ? sim.view : null} controls={sim.controls} onPress={sim.press} onValue={sim.setValue} fitKey={fitKey}
+              toolbarLeft={exp === 'sandbox' ? <>
+                {sim.status === 'running'
+                  ? <button className="pill start" onClick={sim.pause} aria-label="Pause simulation">Pause</button>
+                  : <button className="pill start" onClick={() => { if (sim.status === 'error') sim.stop(); sim.start(); }} aria-label="Start simulation" disabled={((!!sketchErr && !realAvailable) || sim.building) && sim.status !== 'paused'} title={sketchErr && !realAvailable ? sketchErr.message : 'Compile the sketch and run the circuit'}>{sim.building ? 'Compiling…' : `▶ ${sim.status === 'paused' ? 'Resume' : 'Start'}`}</button>}
+                <button className="pill" onClick={sim.stop} disabled={sim.status === 'idle'} aria-label="Stop simulation">Stop</button>
+                <span className={`badge sim-state ${sim.status}`} role="status">{sim.status === 'running' ? `● ${sim.timeS.toFixed(1)} s` : sim.status === 'paused' ? 'paused' : sim.status === 'error' ? 'error' : 'stopped'}</span>
+                <select className="field" style={{ width: 'auto', padding: '3px 6px', fontSize: 12 }} aria-label="Simulation speed" value={sim.speed} onChange={(e) => sim.setSpeed(Number(e.target.value))}>
+                  {[0.25, 0.5, 1, 2, 5, 10].map((v) => <option key={v} value={v}>{v}×</option>)}
+                </select>
+              </> : null} />
+          </aside>
+        </main>}
 
       <footer className="statusbar glass" role="contentinfo">
         <span className="credit">{PRODUCT.credit}</span><span>{PRODUCT.name} {PRODUCT.version}</span>

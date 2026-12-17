@@ -12,21 +12,26 @@ const FIXTURES = [
   { id: 'exp07dot', name: 'Exp 7 · dot product' },
   { id: 'exp08', name: 'Exp 8 · load / store' },
   { id: 'exp11', name: 'Exp 11 · switches → LEDs (GPIO)' },
+  { id: 'exp09', name: 'Exp 9 · SWI exception (QEMU)' },
 ] as const;
 
 const hex = (x: number) => '0x' + (x >>> 0).toString(16).padStart(8, '0');
 const regName = (i: number) => (i === 13 ? 'R13 (SP)' : i === 14 ? 'R14 (LR)' : i === 15 ? 'R15 (PC)' : `R${i}`);
 
-export function ArmView({ available }: { available?: Capability }) {
-  const [fixture, setFixture] = useState<string>('exp07');
+const MODES: Record<number, string> = { 0x10: 'User', 0x11: 'FIQ', 0x12: 'IRQ', 0x13: 'Supervisor (SVC)', 0x17: 'Abort', 0x1b: 'Undefined', 0x1f: 'System' };
+const mode = (psr: number) => MODES[psr & 0x1f] ?? `0x${(psr & 0x1f).toString(16)}`;
+
+export function ArmView({ available, initial, qemu }: { available?: Capability; initial?: string; qemu?: Capability }) {
+  const [fixture, setFixture] = useState<string>(FIXTURES.some((f) => f.id === initial) ? (initial as string) : 'exp07');
   const [out, setOut] = useState<ArmOut | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true); setErr(null);
-    try { setOut(await call<ArmOut>('arm_run', { fixture })); } catch (e) { setOut(null); setErr(String(e)); } finally { setBusy(false); }
+    try { setOut(fixture === 'exp09' ? await call<ArmOut>('arm_exceptions') : await call<ArmOut>('arm_run', { fixture })); } catch (e) { setOut(null); setErr(String(e)); } finally { setBusy(false); }
   };
-  const ok = inTauri() && available?.available === true;
+  const isQ = fixture === 'exp09';
+  const ok = inTauri() && (isQ ? qemu : available)?.available === true;
   // Only the steps where the LED pins changed (the trace has one entry per GPIO write).
   const ledChanges = out?.leds?.filter((l, i, a) => i === 0 || a[i - 1].leds !== l.leds) ?? [];
   return (
@@ -37,17 +42,26 @@ export function ArmView({ available }: { available?: Capability }) {
             {FIXTURES.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
           <button className="pill primary" onClick={run} disabled={!ok || busy}>{busy ? 'Running…' : 'Run'}</button>
-          {out && <span className="status num">{out.steps} steps</span>}
+          {out && out.steps > 0 && <span className="status num">{out.steps} steps</span>}
         </div>
         <details className="note"><summary>Details</summary>
           Emulated on an ARM926EJ-S core (Unicorn), not an ARM7TDMI; steps are instructions, not cycles. Bundled reference
           programs only (built for ARMv4T); student code is not run. Exp 11 uses LES's LPC2148 GPIO model with a fixed
           switch sequence: none pressed, P0.1 pressed at step 100, P0.0 + P0.3 pressed at step 250.
-          {' '}{available?.detail ?? 'Requires the desktop host.'}</details>
+          {' '}{isQ ? `Exp 9 runs on QEMU (not Unicorn, which cannot vector exceptions): ${qemu?.detail ?? 'requires the desktop host.'}` : (available?.detail ?? 'Requires the desktop host.')}</details>
         {err && <pre className="note mono" role="alert">{err}</pre>}
         {out && <>
           {out.fault && <p className="note" role="alert">Emulator stopped: {out.fault}</p>}
-          <p className="num">Flags: N={+out.flags.n} Z={+out.flags.z} C={+out.flags.c} V={+out.flags.v} {out.reachedEnd ? '' : '· stopped by step limit'}</p>
+          {isQ && out.regs.length === 16 && <table className="table num"><tbody>
+            <tr><th colSpan={2}>What the SWI handler saw (registers left behind by the program)</th></tr>
+            <tr><td>Mode inside handler (R2)</td><td><b>{mode(out.regs[2])}</b>{out.regs[2] & 0x80 ? ' · IRQ masked on entry' : ''}</td></tr>
+            <tr><td>Saved user CPSR = SPSR_svc (R3)</td><td><b>{mode(out.regs[3])}</b> · {hex(out.regs[3])}</td></tr>
+            <tr><td>Banked SP_svc (R4)</td><td><b>{hex(out.regs[4])}</b></td></tr>
+            <tr><td>Return address LR_svc (R5)</td><td><b>{hex(out.regs[5])}</b></td></tr>
+            <tr><td>SWI number (R6)</td><td><b>{hex(out.regs[6])}</b></td></tr>
+            <tr><td>After return: mode, SP_usr (R9)</td><td><b>{mode(out.cpsr)}</b> · {hex(out.regs[9])}</td></tr>
+          </tbody></table>}
+          <p className="num">Flags: N={+out.flags.n} Z={+out.flags.z} C={+out.flags.c} V={+out.flags.v} {out.reachedEnd ? '' : isQ ? '· did not reach the end' : '· stopped by step limit'}</p>
           <table className="table num"><tbody>
             {[0, 4, 8, 12].map((r) => <tr key={r}>{[0, 1, 2, 3].map((c) => <td key={c}>{regName(r + c)} <b>{hex(out.regs[r + c])}</b></td>)}</tr>)}
           </tbody></table>

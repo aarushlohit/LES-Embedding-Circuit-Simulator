@@ -50,8 +50,14 @@ const click = (text, scope = 'document') => js(`const b=[...${scope}.querySelect
 const READOUT = `const g=[...document.querySelectorAll('.graph')].find(x=>x.querySelector('h4')?.textContent.startsWith(arguments[0]));
   if (!g) return null; const t=g.querySelector('table.readout'); if (!t) { const m=g.querySelector('[data-more]'); if (m && m.getAttribute('aria-expanded')!=='true') m.click(); return null; }
   return [...t.querySelectorAll('tbody tr')].map(r=>[...r.children].map(c=>c.textContent));`;
-const pick = async (name) => { assert.ok(await js(`const b=[...document.querySelectorAll('.exp')].find(x=>x.querySelector('b')?.textContent===arguments[0]); if(!b) return false; b.click(); return true;`, name), `experiment ${name}`);
-  await until(`experiment ${name} shown`, `return [...document.querySelectorAll('.exp')].some(x=>x.getAttribute('aria-selected')==='true'&&x.querySelector('b')?.textContent===arguments[0])`, Boolean, 5000, name); };
+const pick = async (name) => { assert.ok(await js(`const b=[...document.querySelectorAll('.exp, .wokwi-card')].find(x=>x.querySelector('b')?.textContent===arguments[0]); if(b){ b.click(); return true; } const sel=document.querySelector('select[aria-label="Choose an experiment"]'); if(!sel) return false; const o=[...sel.options].find(x=>x.textContent.startsWith(arguments[0]+' —')); if(!o) return false; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(sel,o.value); sel.dispatchEvent(new Event('change',{bubbles:true})); return true;`, name), `experiment ${name}`);
+  await until(`experiment ${name} shown`, `return [...document.querySelectorAll('.exp')].some(x=>x.getAttribute('aria-selected')==='true'&&x.querySelector('b')?.textContent===arguments[0]) || (!!document.querySelector('.wokwi-split') && [...document.querySelectorAll('.section h3')].some(h=>h.textContent.toLowerCase().includes(arguments[0].toLowerCase())))`, Boolean, 5000, name); };
+const nav = (name) => js(`const q=(sel,t)=>[...document.querySelectorAll(sel)].find(x=>x.textContent.trim()===t);
+  const c=q('.modal-head button','Close'); if(c) c.click();
+  if(arguments[0]==='Projects'||arguments[0]==='Help'){ q('.topbar button',arguments[0]).click(); return true; }
+  if(arguments[0]==='Circuit'){ if(!document.querySelector('.wokwi-split')) q('.topbar button','Simulator').click(); q('.subtab','diagram.json').click(); return true; }
+  if(arguments[0]==='Simulate'){ q('.topbar button','Simulator').click(); return true; }
+  return false;`, name); // legacy tab names -> current top bar / sub tabs
 const readout = (title) => until(`${title} readout`, READOUT, Boolean, 5000, title);
 const C = { label: 0, unit: 1, min: 5, max: 6, n: 9, missing: 10 };
 const row = (r, label) => r?.find((x) => x[C.label] === label);
@@ -213,6 +219,16 @@ try {
     assert.match(t, /R4\s*0x0000004c/, 'R4 must be 76 (0x4c)'); assert.match(t, /R5\s*0x00000000/); assert.match(t, /Z=1/); assert.match(t, /ARM926EJ-S/);
     return t.match(/Flags:[^·]*/)?.[0];
   });
+  await check('ARM exceptions (Exp 9): real QEMU run shows SVC entry, banked SP_svc 0x7000, SWI 0x42, user CPSR restored', async () => {
+    await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Home')?.click()`);
+    assert.ok(await js(`const b=[...document.querySelectorAll('.wokwi-card')].find(x=>x.querySelector('b')?.textContent==='ARM exceptions (SWI / IRQ)'); if(!b||b.disabled) return false; b.click(); return true;`), 'Exp 9 card missing or disabled (QEMU capability missing?)');
+    await until('ARM section', `return !!${SECTION('ARM registers')}`, Boolean, 5000);
+    assert.ok(await click('Run', SECTION('ARM registers')), 'Exp 9 Run button (QEMU capability missing?)');
+    const t = await until('Exp 9 result', `return ${SECTION('ARM registers')}.textContent`, (t) => /Flags:/.test(t) || /Emulator stopped|error/i.test(t), 30_000);
+    assert.match(t, /Mode inside handler[^]*Supervisor \(SVC\)/); assert.match(t, /Banked SP_svc[^]*0x00007000/); assert.match(t, /SWI number[^]*0x00000042/);
+    assert.match(t, /After return[^]*User[^]*0x00006000/); assert.match(t, /qemu-system-arm/); assert.doesNotMatch(t, /did not reach the end/);
+    return t.match(/Mode inside handler[^]{0,60}/)?.[0];
+  });
   await check('Vibration alarm (Exp 15): square wave at full amplitude latches the alarm; ACK clears it', async () => {
     await pick('Vibration alarm');
     await setValue('input[aria-label="Amplitude"]', 1);
@@ -227,7 +243,7 @@ try {
     return { on, off };
   });
   await check('projects: save then reopen a circuit inside the isolated data dir (T10)', async () => {
-    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Projects').click()`);
+    await nav('Projects');
     await until('project name field', `return !!document.querySelector('input[aria-label="Project name"]')`);
     assert.ok(await setValue('input[aria-label="Project name"]', 'e2e-test-project'));
     await until('save enabled', `return [...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Save current circuit'&&!b.disabled)`);
@@ -238,17 +254,18 @@ try {
     return until('opened', 'return [...document.querySelectorAll("[role=status]")].map(x=>x.textContent).find(t=>/Opened/.test(t))');
   });
   await check('circuit tab renders ≥ 3 parts and parseable Wokwi-style JSON', async () => {
-    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Circuit').click()`);
+    await nav('Circuit');
     const c = await until('circuit', 'return { parts: document.querySelectorAll(".canvas svg g[aria-label]").length, json: document.querySelector("textarea")?.value ?? "" }', (c) => c.parts >= 3 && c.json.length > 0);
     const d = JSON.parse(c.json); assert.ok(Array.isArray(d.parts) && d.parts.length >= 3, 'JSON parts');
     return { parts: c.parts, jsonParts: d.parts.length, connections: d.connections?.length };
   });
   await check('Check circuit: the bundled LED circuit (220 Ω, correct polarity) has no problems', async () => {
-    assert.ok(await click('Check circuit'));
+    assert.ok(await click('Check circuit')); // opens the sub tab
+    assert.ok(await click('Check circuit', `document.querySelector('section[aria-label="Check circuit"]')`)); // runs the check
     return until('check result', `return document.querySelector('section[aria-label="Check circuit"]')?.textContent`, (t) => /No problems found/.test(t ?? ''), 5000);
   });
   await check('Projects: .lesproj export is a ZIP with project.json + diagram.json in the isolated Downloads', async () => {
-    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Projects').click()`);
+    await nav('Projects');
     await until('project field', `return !!document.querySelector('input[aria-label="Project name"]')`);
     assert.ok(await setValue('input[aria-label="Project name"]', 'e2e-test-project'));
     assert.ok(await click('Export project file'));
@@ -276,7 +293,7 @@ try {
     assert.ok(existsSync(join(PROJECTS, 'e2e-test-project', 'current')));
   });
   await check('Help: Agent Prompt contains the blueprint sentence and attribution', async () => {
-    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Help').click()`);
+    await nav('Help');
     const t = await until('prompt', `return document.querySelector('textarea[aria-label="Agent Prompt"]')?.value`, (v) => (v ?? '').length > 100);
     assert.match(t, /Generate a project for Lohit Embedded Studio, Created by AarushLohit, using only the supplied versioned schemas and supported registry\./);
     return { chars: t.length };
@@ -295,7 +312,7 @@ try {
     }
   });
   await check('theme toggles both ways', async () => {
-    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Simulate').click()`);
+    await nav('Simulate');
     const before = await js('return document.documentElement.dataset.theme');
     assert.ok(await js(`const b=[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Theme:')); if(!b) return false; b.click(); return true;`));
     const after = await until('theme change', 'return document.documentElement.dataset.theme', (t) => t !== before);
@@ -319,19 +336,69 @@ try {
     assert.deepEqual(await js('return window.__lesE2eErrors'), []);
   });
   await check('Recover an applied blank circuit after webview reload', async () => {
-    const projects = `[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Projects').click()`;
-    await js(projects);
+    await nav('Projects');
     await until('blank action', `return [...document.querySelectorAll('button')].some(b=>b.textContent==='New blank circuit')`);
     assert.ok(await click('New blank circuit'));
     await until('blank autosave', `return JSON.parse(localStorage.getItem('les.draft'))?.parts.length`, n => n === 0, 3000);
     await wd('POST', `/session/${sid}/refresh`, {});
     await until('reloaded', `return document.querySelector('.statusbar .credit')?.textContent`, t => t === 'Created by AarushLohit');
-    await js(projects);
+    await nav('Projects');
     await until('recovery action', `return [...document.querySelectorAll('button')].some(b=>b.textContent==='Recover draft')`);
     assert.ok(await click('Recover draft'));
     await until('recovered', `return document.querySelector('[aria-label="Project name"]')?.value`, n => n === '');
-    await js(`[...document.querySelectorAll('[role=tab]')].find(t=>t.textContent==='Circuit').click()`);
+    await nav('Circuit');
     await until('empty diagram', `return JSON.parse(document.querySelector('textarea')?.value ?? '{}').parts?.length`, n => n === 0);
+  });
+  await check('simulator: example loads, real pointer drag creates a wire, Start runs the sketch against the wired circuit', async () => {
+    await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Home')?.click()`);
+    await until('home', `return !!document.querySelector('.wokwi-hero')`);
+    assert.ok(await click('Arduino UNO'));
+    await until('canvas', `return !!document.querySelector('svg[role=application]')`);
+    const wires = () => js(`return document.querySelectorAll('svg[role=application] path.wire').length`);
+    const center = (label) => js(`const r=document.querySelector('[aria-label="'+arguments[0]+'"]').getBoundingClientRect(); return [Math.round(r.x+r.width/2), Math.round(r.y+r.height/2)]`, label);
+    const before = await wires();
+    const [x1, y1] = await center('Pin uno:12'), [x2, y2] = await center('Pin r1:1');
+    // W3C pointer actions: press on a pin, move in steps, release on another pin
+    const mv = (x, y) => ({ type: 'pointerMove', duration: 40, x, y, origin: 'viewport' });
+    await wd('POST', `/session/${sid}/actions`, { actions: [{ type: 'pointer', id: 'm', parameters: { pointerType: 'mouse' },
+      actions: [mv(x1, y1), { type: 'pointerDown', button: 0 }, mv(Math.round((x1 + x2) / 2), y1 - 30), mv(x2 + 2, y2 + 1), { type: 'pointerUp', button: 0 }] }] });
+    await wd('DELETE', `/session/${sid}/actions`).catch(() => {});
+    const after = await until('wire added by drag', `return document.querySelectorAll('svg[role=application] path.wire').length`, (n) => n === before + 1, 5000);
+    assert.ok(await click('▶ Start'));
+    await until('LED glows from solved current', `return [...document.querySelectorAll('[aria-label^="led1"] circle')].some(c=>(c.getAttribute('fill')||'').startsWith('url(#glow'))`, Boolean, 5000);
+    await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='Simulator').click()`);
+    const serial = await until('serial output', `return document.querySelector('.serial-mon')?.textContent`, (t) => /LED on/.test(t ?? ''), 5000);
+    assert.ok(await click('Stop'));
+    return { wiresBefore: before, wiresAfter: after, serial: serial.slice(0, 40) };
+  });
+
+  const AI_SKETCH = 'enum State {IDLE, RUN};\nstruct Sensor { int pin; float val; };\nclass Led { public: Led(int p):pin(p){ pinMode(pin,OUTPUT);} void on(){digitalWrite(pin,HIGH);} void off(){digitalWrite(pin,LOW);} private: int pin; };\ntemplate<typename T> T mx(T a, T b){ return a>b?a:b; }\nLed led(13); Sensor s = {A0, 0}; State st = IDLE; int counter = 0;\nvoid setup(){ Serial.begin(9600); }\nvoid loop(){ led.on(); delay(200); Serial.print("n="); Serial.println(mx(counter, 3) + ++counter); led.off(); delay(200); }\n';
+  const putSketch = async (code) => {
+    await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino').click()`);
+    await until('editor', `return !!document.querySelector('textarea[aria-label="sketch.ino code editor"]')`, Boolean, 5000);
+    await js(`const t=document.querySelector('textarea[aria-label="sketch.ino code editor"]'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,arguments[0]); t.dispatchEvent(new Event('input',{bubbles:true}));`, code);
+  };
+  await check('AI-style code (struct, enum, class, template) pasted into the editor compiles with the real avr-gcc and its firmware runs', async () => {
+    await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Home')?.click()`);
+    await until('home', `return !!document.querySelector('.wokwi-hero')`);
+    assert.ok(await click('Arduino UNO'));
+    await until('canvas', `return !!document.querySelector('svg[role=application]')`);
+    await putSketch(AI_SKETCH);
+    const st = await until('status', `return document.querySelector('.sketch-status')?.textContent`, (t) => /real avr-gcc/.test(t ?? ''), 5000);
+    assert.ok(await click('▶ Start'), 'Start (is arduino-cli with the arduino:avr core installed?)');
+    await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='Simulator').click()`);
+    const serial = await until('firmware serial', `return document.querySelector('.serial-mon')?.textContent`, (t) => /n=4[\s\S]*n=5/.test(t ?? ''), 60_000);
+    const note = await js(`return document.body.textContent.includes('compiled by the real avr-gcc')`);
+    assert.ok(note, 'the UI must say the firmware was compiled by the real avr-gcc');
+    assert.ok(await click('Stop'));
+    return { status: st.slice(0, 80), serial: serial.replace(/\s+/g, ' ').slice(0, 30) };
+  });
+  await check('a real avr-gcc error (missing semicolon) is shown as a compile error with its line, and nothing runs', async () => {
+    await putSketch('void setup(){ Serial.begin(9600) }\nvoid loop(){}\n');
+    assert.ok(await click('▶ Start'));
+    const st = await until('compile error', `return document.querySelector('.sketch-status')?.textContent`, (t) => /Compile error/.test(t ?? ''), 60_000);
+    assert.match(st, /expected/i); assert.ok(await js(`return !!document.querySelector('.code-gutter .err')`), 'error line is highlighted');
+    return st.slice(0, 90);
   });
 } catch { /* already recorded by check() */ } finally {
   if (sid) await wd('DELETE', `/session/${sid}`).catch(() => {});
