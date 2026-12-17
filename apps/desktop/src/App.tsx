@@ -272,7 +272,7 @@ export function App() {
                   <input className="field" style={{ width: 130, padding: '2px 6px', fontSize: 12 }} aria-label="New file name" placeholder="new file (.cpp .h .ino)" value={newFile} onChange={(e) => setNewFile(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addFile(); }} />
                   <button className="pill" onClick={addFile} disabled={!validFileName(newFile.trim()) || files.some((f) => f.name.toLowerCase() === newFile.trim().toLowerCase())}>+ File</button>
                 </div>
-                <SketchEditor value={cur.content} onChange={setCur} errorLine={errHere || (cur.name === MAIN_FILE && sketchErr && !(sketchErr as { board?: string }).board ? sketchErr.line : 0)} />
+                <SketchEditor file={cur.name} value={cur.content} onChange={setCur} errorLine={errHere || (cur.name === MAIN_FILE && sketchErr && !(sketchErr as { board?: string }).board ? sketchErr.line : 0)} />
                 <p className={`note sketch-status ${sketchErr || sim.error || !chosen.available ? 'bad' : 'ok'}`} role="status">
                   {sim.building ? 'Compiling…' : sim.error ? `${sim.error.line > 0 || sim.error.file ? 'Compile error' : 'Error'} — ${sim.error.file ? `${sim.error.file}:` : ''}${sim.error.line ? `${sim.error.line}: ` : ''}${sim.error.message}`
                     : !chosen.available ? (chosen.note ?? 'This execution mode is not available.') : sketchErr ? `Compile error — ${sketchErr.message}${(caps2.avr && primaryBoard === 'uno') || (caps2.wasm && primaryBoard === 'esp32') ? ' · The interpreter supports only a subset of C++. Set Execution to the real compiler to run this code.' : ''}` : `Ready · ${MODE_LABEL[mode]}. ▶ Start ${mode === 'interp' ? 'runs' : 'compiles and runs'} it.`}
@@ -289,7 +289,7 @@ export function App() {
                       <option value={kind === 'uno' ? 'avr' : 'wasm'}>{MODE_LABEL[kind === 'uno' ? 'avr' : 'wasm']}</option>
                       <option value="interp">{MODE_LABEL.interp}</option>
                     </select></label></div>
-                <SketchEditor value={extra[id]} onChange={(v) => setExtra((x) => ({ ...x, [id]: v }))} errorLine={e2?.line || 0} />
+                <SketchEditor file={`${id}.ino`} value={extra[id]} onChange={(v) => setExtra((x) => ({ ...x, [id]: v }))} errorLine={e2?.line || 0} />
                 <p className={`note sketch-status ${e2 || !mf.available ? 'bad' : 'ok'}`} role="status">{e2 ? `Compile error — ${e2.message}` : !mf.available ? (mf.note ?? 'This execution mode is not available.') : `Ready · ${MODE_LABEL[mf.mode]}. This board starts together with the main sketch.`}</p>
                 {mf.note && mf.available && <p className="note" role="note">{mf.note}</p>}
               </div>); })()}

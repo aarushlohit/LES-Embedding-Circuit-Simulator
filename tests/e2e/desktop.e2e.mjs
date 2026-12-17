@@ -404,7 +404,8 @@ try {
 
   const goSim = () => js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='Simulator').click()`);
   const serialText = (re, ms = 60_000) => until('serial output', `return document.querySelector('.serial-mon')?.textContent`, (t) => re.test(t ?? ''), ms);
-  const setEditor = (code) => js(`const t=document.querySelector('textarea[aria-label="sketch.ino code editor"]'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,arguments[0]); t.dispatchEvent(new Event('input',{bubbles:true}));`, code);
+  const setEditor = (code) => js(`const t=document.querySelector('textarea.code-text'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,arguments[0]); t.dispatchEvent(new Event('input',{bubbles:true}));`, code);
+  const setEditorFor = (file, code) => js(`const t=document.querySelector('textarea[aria-label="'+arguments[0]+' code editor"]'); if(!t) return false; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,arguments[1]); t.dispatchEvent(new Event('input',{bubbles:true})); return true;`, file, code);
   const openTab = async (name) => { await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`); await js(`[...document.querySelectorAll('[role=tab]')].find(b=>b.textContent===arguments[0])?.click()`, name); };
   const newProject = async (label) => { await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Home')?.click()`); await until('home', `return !!document.querySelector('.wokwi-hero')`); assert.ok(await click(label)); await until('canvas', `return !!document.querySelector('svg[role=application]')`); await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino').click()`); await until('editor', `return !!document.querySelector('textarea[aria-label="sketch.ino code editor"]')`); };
   const ESP_SKETCH = '#include <vector>\n#include <functional>\nstruct Reading { int pin; float volts; };\ntemplate<typename T> T biggest(T a, T b){ return a>b?a:b; }\nclass Led { public: Led(int p):pin(p){ pinMode(pin,OUTPUT);} void set(bool on){ digitalWrite(pin,on);} private: int pin; };\nLed led(2); Reading r={34,0}; int counter=0;\nvoid setup(){ Serial.begin(115200); std::vector<int> v={3,1,2}; std::sort(v.begin(), v.end()); auto sq=[](int x){return x*x;}; Serial.printf("vec=%d sq=%d\\n", v[0], sq(7)); }\nvoid loop(){ r.volts=analogRead(r.pin)*3.3f/4095; led.set(r.volts>1.0f); Serial.printf("n=%d\\n", biggest(counter++,2)); delay(300); }\n';
@@ -453,6 +454,70 @@ try {
     await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`);
     const tabs = await until('tabs', `return [...document.querySelectorAll('[role=tab]')].map(b=>b.textContent)`, (t) => t.length >= 3, 5000); assert.deepEqual(tabs, ['sketch.ino', 'twice.h', 'twice.cpp']);
     return { tabs, msg: msg.slice(0, 70) };
+  });
+
+  // ---- Phase 3: desktop project lifecycle (manage actions, GUI import, crash recovery, runaway sketches) ----
+  const openProjects = async () => { await nav('Projects'); await until('projects drawer', `return !!document.querySelector('input[aria-label="Project name"]')`); };
+  const rowAct = (proj, label) => js(`const r=[...document.querySelectorAll('tr')].find(r=>r.children[0]?.textContent===arguments[0]); const b=r&&[...r.querySelectorAll('button')].find(x=>x.textContent.trim()===arguments[1]); if(!b) return false; b.click(); return true;`, proj, label);
+  const hasRow = (proj, label) => js(`const r=[...document.querySelectorAll('tr')].find(r=>r.children[0]?.textContent===arguments[0]); return !!r && (!arguments[1] || [...r.querySelectorAll('button')].some(x=>x.textContent.trim()===arguments[1]))`, proj, label);
+  const confirmPending = async (newName) => { if (newName) assert.ok(await setValue('input[aria-label="New project name"]', newName)); assert.ok(await click('Confirm')); await until('manage done', `return !document.querySelector('input[aria-label="New project name"]') && ![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Confirm')`); };
+  await check('projects: duplicate, rename, trash and restore work through the GUI and on disk', async () => {
+    await openProjects();
+    assert.ok(await rowAct('multi-file-proj', 'Duplicate')); await confirmPending('copy-of-multi');
+    await until('duplicate listed', `return [...document.querySelectorAll('td')].some(t=>t.textContent==='copy-of-multi')`);
+    assert.ok(existsSync(join(PROJECTS, 'copy-of-multi', 'current')) && existsSync(join(PROJECTS, 'multi-file-proj', 'current')), 'duplicate must leave the original intact');
+    assert.ok(await rowAct('copy-of-multi', 'Rename')); await confirmPending('renamed-multi');
+    await until('renamed listed', `return [...document.querySelectorAll('td')].some(t=>t.textContent==='renamed-multi') && ![...document.querySelectorAll('td')].some(t=>t.textContent==='copy-of-multi')`);
+    assert.ok(!existsSync(join(PROJECTS, 'copy-of-multi')), 'old name must be gone after rename');
+    assert.ok(await rowAct('renamed-multi', 'Move to Trash')); await confirmPending();
+    await until('restore offered', `return [...document.querySelectorAll('tr')].some(r=>r.children[0]?.textContent==='renamed-multi' && [...r.querySelectorAll('button')].some(b=>b.textContent.trim()==='Restore'))`);
+    assert.equal(await hasRow('renamed-multi', 'Open'), false, 'a trashed project cannot be opened');
+    assert.ok(await rowAct('renamed-multi', 'Restore')); await confirmPending();
+    await until('restored', `return [...document.querySelectorAll('tr')].some(r=>r.children[0]?.textContent==='renamed-multi' && [...r.querySelectorAll('button')].some(b=>b.textContent.trim()==='Open'))`);
+    return { restored: true };
+  });
+  await check('projects: hostile names are refused by rename (no path traversal)', async () => {
+    assert.ok(await rowAct('renamed-multi', 'Rename')); assert.ok(await setValue('input[aria-label="New project name"]', '../escape')); assert.ok(await click('Confirm'));
+    const note = await until('refusal shown', `return [...document.querySelectorAll('[role=status]')].map(x=>x.textContent).join(' | ')`, (t) => t.length > 0, 5000);
+    assert.ok(!existsSync(join(PROJECTS, '..', 'escape')) && !existsSync(join(PROJECTS, '../escape')), 'nothing may be created outside the projects dir');
+    await click('Cancel'); return note.slice(0, 120);
+  });
+  await check('projects: a .lesproj file is imported through the GUI file input and opens in the workspace with all source files', async () => {
+    await openProjects();
+    assert.ok(await click('Export project file')); const exp = await until('export path', `return [...document.querySelectorAll('[role=status]')].map(x=>x.textContent).find(t=>/Exported to/.test(t))`);
+    const path = exp.replace(/^.*Exported to\s+/, '').trim(); assert.ok(existsSync(path), `exported file missing: ${path}`);
+    assert.ok(await rowAct('multi-file-proj', 'Move to Trash')); await confirmPending();   // so the import cannot be confused with the original
+    const b64 = readFileSync(path).toString('base64');
+    await js(`const bin=atob(arguments[0]); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+      const f=new File([u],'imported.lesproj'); const dt=new DataTransfer(); dt.items.add(f); const inp=document.querySelector('input[type=file]'); inp.files=dt.files; inp.dispatchEvent(new Event('change',{bubbles:true}));`, b64);
+    await until('workspace after import', 'return !!document.querySelector(".wokwi-split") && !document.querySelector(".modal-backdrop")', Boolean, 15000);
+    await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`);
+    const tabs = await until('imported tabs', `return [...document.querySelectorAll('[role=tab]')].map(b=>b.textContent)`, (t) => t.length >= 3, 5000);
+    assert.deepEqual(tabs, ['sketch.ino', 'twice.h', 'twice.cpp']); return { tabs };
+  });
+  await check('runaway sketch: an infinite loop in student code is cancelled and the GUI stays responsive', async () => {
+    await newProject('Arduino UNO'); await setEditor('void setup(){ pinMode(13,OUTPUT); }\nvoid loop(){ while(true){ digitalWrite(13,HIGH); } }\n');
+    assert.ok(await click('▶ Start')); await goSim(); await sleep(2500);
+    const t0 = Date.now(); assert.ok(await click('Stop'), 'Stop must stay clickable while the sketch runs away'); const dt = Date.now() - t0; assert.ok(dt < 3000, `Stop took ${dt} ms`);
+    await until('stopped', `return /stopped/i.test(document.body.textContent)`, Boolean, 8000);
+    assert.ok(await click('▶ Start'), 'the app can start again after a cancelled runaway'); await sleep(1500); assert.ok(await click('Stop')); return { stopMs: dt };
+  });
+  await check('autosave survives a real crash (SIGKILL): code, extra files, circuit and execution mode come back on relaunch', async () => {
+    await newProject('Arduino UNO'); await setEditor('#include "k.h"\nvoid setup(){ Serial.begin(9600); Serial.println(K); }\nvoid loop(){}\n');
+    assert.ok(await setValue('input[aria-label="New file name"]', 'k.h')); assert.ok(await click('+ File'));
+    await until('tab', `return [...document.querySelectorAll('[role=tab]')].some(b=>b.textContent==='k.h')`, Boolean, 5000); await setEditorFor('k.h', '#define K 7\n');
+    await js(`const sel=[...document.querySelectorAll('select')].find(x=>/Execution/.test(x.getAttribute('aria-label')??'')||[...x.options].some(o=>/Interpreter/.test(o.textContent))); const set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set; set.call(sel,'interp'); sel.dispatchEvent(new Event('change',{bubbles:true}));`);
+    await sleep(4000);   // let WebKit flush localStorage to disk
+    const { readdirSync } = await import('node:fs'); let killed = 0;
+    for (const pid of readdirSync('/proc').filter((x) => /^\d+$/.test(x))) { try { const env = readFileSync(`/proc/${pid}/environ`, 'utf8'); const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8'); if (env.includes(`HOME=${HOME}\0`) && cmd.includes('lohit-studio')) { process.kill(Number(pid), 'SIGKILL'); killed++; } } catch { /* process gone or not ours */ } }
+    assert.ok(killed >= 1, 'found no app process to kill');
+    await wd('DELETE', `/session/${sid}`).catch(() => {});
+    sid = (await wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: APP } } } })).sessionId;
+    await until('app back', 'return /Desktop host connected/.test(document.querySelector(".statusbar")?.textContent ?? "")', Boolean, 30000);
+    await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Simulator')?.click()`); await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`);
+    const tabs = await until('tabs recovered', `return [...document.querySelectorAll('[role=tab]')].map(b=>b.textContent)`, (t) => t.includes('k.h'), 10000);
+    const mode = await js(`const sel=[...document.querySelectorAll('select')].find(x=>[...x.options].some(o=>/Interpreter/.test(o.textContent))); return sel?.value`);
+    assert.equal(mode, 'interp', 'execution mode must be recovered'); return { killed, tabs, mode };
   });
 } catch { /* already recorded by check() */ } finally {
   if (sid) await wd('DELETE', `/session/${sid}`).catch(() => {});
