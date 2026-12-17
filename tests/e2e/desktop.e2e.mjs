@@ -251,7 +251,8 @@ try {
     await until('project listed', `return [...document.querySelectorAll('td')].some(t=>t.textContent==='e2e-test-project')`);
     assert.ok(existsSync(join(PROJECTS, 'e2e-test-project', 'current')), `generation pointer missing under ${PROJECTS}`);
     await js(`const row=[...document.querySelectorAll('tr')].find(r=>r.textContent.includes('e2e-test-project')); row.querySelector('button').click();`);
-    return until('opened', 'return [...document.querySelectorAll("[role=status]")].map(x=>x.textContent).find(t=>/Opened/.test(t))');
+    // Opening a project must take the student to its workspace (drawer closed, simulator split view shown).
+    return until('workspace shown', 'return { workspace: !!document.querySelector(".wokwi-split"), drawerOpen: !!document.querySelector(".modal-backdrop"), parts: document.querySelectorAll(".canvas svg g[aria-label]").length }', (r) => r.workspace && !r.drawerOpen && r.parts >= 1, 10000);
   });
   await check('circuit tab renders ≥ 3 parts and parseable Wokwi-style JSON', async () => {
     await nav('Circuit');
@@ -448,8 +449,8 @@ try {
     await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Home')?.click()`); await until('home', `return !!document.querySelector('.wokwi-hero')`); assert.ok(await click('Arduino UNO'));
     await nav('Projects'); await until('row', `return [...document.querySelectorAll('tr')].some(r=>r.textContent.includes('multi-file-proj'))`);
     await js(`const row=[...document.querySelectorAll('tr')].find(r=>r.textContent.includes('multi-file-proj')); row.querySelector('button').click();`);
-    const msg = await until('opened', 'return [...document.querySelectorAll("[role=status]")].map(x=>x.textContent).find(t=>/Opened/.test(t))'); assert.match(msg, /3 source files/);
-    await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Simulator')?.click()`); await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`);
+    await until('workspace shown after Open', 'return !!document.querySelector(".wokwi-split") && !document.querySelector(".modal-backdrop")'); const msg = 'workspace opened';
+    await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`);
     const tabs = await until('tabs', `return [...document.querySelectorAll('[role=tab]')].map(b=>b.textContent)`, (t) => t.length >= 3, 5000); assert.deepEqual(tabs, ['sketch.ino', 'twice.h', 'twice.cpp']);
     return { tabs, msg: msg.slice(0, 70) };
   });

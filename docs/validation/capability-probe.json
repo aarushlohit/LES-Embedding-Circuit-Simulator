@@ -1,107 +1,109 @@
 {
-  "generatedAt": "2026-12-15T18:52:30.952Z",
+  "generatedAt": "2026-12-17T05:53:11.803Z",
   "host": {
     "platform": "linux",
     "arch": "x64",
     "release": "7.2.11+parrot7.1-amd64"
   },
-  "tools": {
+  "inventory": {
     "avr-gcc": {
       "present": true,
-      "version": "avr-gcc (GCC) 14.2.0"
-    },
-    "avr-objcopy": {
-      "present": true,
-      "version": "GNU objcopy (GNU Binutils) 2.43.90.20250122"
+      "version": "14.2.0"
     },
     "arduino-cli": {
-      "present": true,
-      "version": "arduino-cli  Version: 1.6.0 Commit: 50a0e80da Date: 2026-11-10T15:30:50Z"
+      "present": false
+    },
+    "arduino esp32 core": {
+      "present": false
     },
     "qemu-system-xtensa": {
-      "present": true,
-      "version": "QEMU emulator version 9.2.2 (esp_develop_9.2.2_20261109)"
+      "present": false
     },
     "qemu-system-arm": {
-      "present": true,
-      "version": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1+b1)"
+      "present": false
     },
     "arm-none-eabi-gcc": {
-      "present": true,
-      "version": "arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119"
-    },
-    "xtensa-esp32-elf-gcc": {
       "present": false
     },
     "ghdl": {
       "present": true,
-      "version": "GHDL 5.0.1 (Debian 5.0.1+dfsg-1+b1) [Dunoon edition]"
-    },
-    "arduino-cli-esp32": {
-      "present": true,
-      "version": "ID          Installed Latest Name"
-    },
-    "unicorn": {
-      "present": true,
-      "version": "unicorn 2.1.4"
-    },
-    "tensorflow": {
-      "present": true,
-      "version": "tensorflow 2.22.0"
+      "version": "5.0.1"
     },
     "ngspice": {
       "present": true,
-      "version": "******"
+      "version": "44.2"
+    },
+    "unicorn": {
+      "present": true,
+      "version": "2.1.0"
+    },
+    "tensorflow": {
+      "present": false
     },
     "cargo-tauri": {
       "present": true,
-      "version": "tauri-cli 2.13.1"
+      "version": "2.13.1"
     },
     "node": {
       "present": true,
-      "version": "v22.24.0"
+      "version": "22.24.0"
     },
     "cargo": {
       "present": true,
-      "version": "cargo 1.100.1 (3acc79c0c 2026-11-05)"
+      "version": "1.100.1"
     },
     "python3": {
       "present": true,
-      "version": "Python 3.13.5"
+      "version": "3.13.5"
     }
   },
-  "capabilities": {
+  "verified": {
     "avr-firmware-emulation": {
-      "status": "available",
-      "why": "avr-gcc + avr8js (npm) executed; see engines/avr tests"
+      "status": "verified (by implementer)",
+      "tests": 8,
+      "run": "0a683ec (dirty tree) at 2026-12-17T05:53:11.476Z",
+      "scope": "avr8js executes the bundled avr-gcc blink; exact cycle timing; strict Intel HEX. Peripherals beyond Timer0/PORTB not covered."
     },
     "esp32-firmware-emulation": {
-      "status": "partial",
-      "why": "boot/UART/timers verified; GPIO, LEDC, ADC unsupported in Espressif QEMU (engines/esp32 tests)"
+      "status": "not verified",
+      "why": "6/6 tests did not pass: skipped"
     },
-    "arm-instruction": {
-      "status": "available",
-      "why": "Unicorn ARM926 + QEMU cross-check; NOT ARM7TDMI (engines/arm tests)"
+    "arm-instruction (ARM926EJ-S, not ARM7TDMI)": {
+      "status": "not verified",
+      "why": "7/7 tests did not pass: skipped"
     },
-    "lpc2148-gpio": {
-      "status": "behavioral-model",
-      "why": "LES MMIO model, unverified against datasheet"
+    "lpc2148-gpio-model": {
+      "status": "not verified",
+      "why": "4/4 tests did not pass: skipped"
     },
     "vhdl": {
-      "status": "available",
-      "why": "GHDL testbenches + VCD telemetry (engines/vhdl tests)"
+      "status": "verified (by implementer)",
+      "tests": 11,
+      "run": "0a683ec (dirty tree) at 2026-12-17T05:53:11.476Z",
+      "scope": "GHDL testbenches + strict VCD (9-state) telemetry."
     },
     "analog-spice": {
-      "status": "available",
-      "why": "ngspice DC/RC/diode/BJT reference tests (engines/analog)"
+      "status": "verified (by implementer)",
+      "tests": 14,
+      "run": "0a683ec (dirty tree) at 2026-12-17T05:53:11.476Z",
+      "scope": "ngspice reference circuits; runs finer than 1 ns are refused (contract 1.1)."
     },
-    "tinyml": {
-      "status": "host-only",
-      "why": "INT8 conversion + host TFLite interpreter; TFLite Micro not built"
+    "tinyml (host TFLite, not TFLM)": {
+      "status": "not verified",
+      "why": "1/2 tests did not pass: skipped"
     },
-    "desktop-packaging": {
-      "status": "linux-x64-only",
-      "why": "tauri-cli present; Windows/macOS untested"
+    "circuit-import": {
+      "status": "verified (by implementer)",
+      "tests": 40,
+      "run": "0a683ec (dirty tree) at 2026-12-17T05:53:11.476Z",
+      "scope": "Wokwi v1 subset; LES registry pin names not verified against Wokwi."
+    },
+    "telemetry-contract": {
+      "status": "verified (by implementer)",
+      "tests": 60,
+      "run": "0a683ec (dirty tree) at 2026-12-17T05:53:11.476Z",
+      "scope": "contract 1.1 validation, graph data integrity."
     }
-  }
+  },
+  "note": "inventory = tools present; verified = only what a recorded test run proved. Neither is independent verification. desktop packaging: Linux x64 debug build only; Windows/macOS untested."
 }

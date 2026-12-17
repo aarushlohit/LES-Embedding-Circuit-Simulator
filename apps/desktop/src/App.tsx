@@ -104,7 +104,8 @@ export function App() {
   // Execution mode per board. Never changed silently: the real compiler (avr-gcc for a UNO, clang/WebAssembly for an ESP32) is used when it is installed;
   // otherwise the compatibility interpreter is used and the UI says so. A failed compile is an error, never a fallback.
   // The mode belongs to the PROJECT (saved with it, reset to Automatic for a new project or example): it is never a hidden global setting that changes how unrelated projects run.
-  const [execPref, setExecPref] = useState<ExecMode | 'auto'>('auto');
+  const [execPref, setExecPref] = useState<ExecMode | 'auto'>(() => { const v = pref('execMode', 'auto'); return v === 'avr' || v === 'wasm' || v === 'interp' ? v : 'auto'; });
+  useEffect(() => { try { localStorage.setItem('les.execMode', execPref); } catch { /* autosave only */ } }, [execPref]);
   const [extraMode, setExtraMode] = useState<Record<string, ExecMode | 'auto'>>({});
   const caps2 = { avr: cap('avr-compile')?.available === true, wasm: cap('wasm-compile')?.available === true };
   const kindOf = (id: string): 'uno' | 'esp32' => (boardOf(id) === UNO ? 'uno' : 'esp32');
@@ -170,7 +171,7 @@ export function App() {
                 <button className="pill" onClick={() => resolveDraft(false)}>Discard draft</button>
               </div>}
               {draftError && <p role="alert">{draftError}</p>}
-              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} onOpened={() => setFitKey((k) => k + 1)} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); }} />
+              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} onOpened={() => { setFitKey((k) => k + 1); resolveDraft(false); setPane('sim'); setView('workspace'); setDrawer('none'); }} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); }} />
             </>}
             {drawer === 'help' && <Help />}
             {drawer === 'about' && <About caps={caps} rt={rt} setRt={setRt} rm={rm} setRm={setRm} />}

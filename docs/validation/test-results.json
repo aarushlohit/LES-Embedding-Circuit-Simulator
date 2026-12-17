@@ -1,14 +1,14 @@
 {
-  "evidenceKey": "2a5eb5039bc030b5057ea3f9e5e97bc7d3db8bb124327e4198721acd68d9edca",
-  "generatedAt": "2026-12-16T09:32:54.744Z",
-  "commit": "3f5a76b",
+  "evidenceKey": "9b505f4fde0d91236317e40952bbce5e376d797257d75691e0cf4569d77fe2d1",
+  "generatedAt": "2026-12-17T06:06:00.965Z",
+  "commit": "0a683ec",
   "dirty": true,
-  "durationS": 217,
-  "files": 39,
+  "durationS": 316,
+  "files": 44,
   "node": {
     "exit": 0,
-    "total": 223,
-    "passed": 223,
+    "total": 284,
+    "passed": 284,
     "failed": 0,
     "skipped": 0,
     "todo": 0
@@ -962,6 +962,246 @@
       "outcome": "passed"
     },
     {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "every lab example imports, compiles and runs 12 s with no runtime error and no electrical warning",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "the manual's static sketches (Exp 1, 2, 3, 4, 6, 13, 15) compile and run on the ESP32 board",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "Exp 1: dry soil runs the pump flat out through the MOSFET; wet soil stops it; in between the PWM duty sets the speed",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "Exp 1: an unwired MOSFET gate never turns the pump on (wiring matters)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "Exp 2: pressing the fault button fires the ISR immediately (loop is mid-delay), lights the alarm LED and prints a latency",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "Exp 3: Preferences survives a power cycle: save with the button, restart, the energy is restored from flash",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "Exp 4: hardware timer samples TMP36 once a second; over-temperature lights the LED and the JSON line says alert true/false",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "Exp 4 (I2C): BMP280 and SHT31 answer only when SDA/SCL are wired and the chips are powered",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "Exp 5: master sends the typed zone mask over I2C; the second MCU (slave 0x08) drives its LEDs; ACK status is printed",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "Exp 5: with SDA unplugged nothing ACKs (status 2) and the slave LEDs stay off; a wrong address also NACKs",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "Exp 6: Wi-Fi + MQTT: link LED follows the broker, telemetry is published every 3 s, a broker outage is recovered from",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "Exp 12: FPGA pulse counter: the MCU reads the 4-bit bus and overflow flag; the count follows the pulses and wraps at 16",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "Exp 13: vibration RMS feature grows with vibration level and is ~0 when the machine is still",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "Exp 14: int8 quantization: both inputs mid-scale give [~0, ~0] and the low score; both full-scale saturate at 127 and give the high score",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "Exp 15: sustained vibration latches the alarm (LED + buzzer) after 3 consecutive detections; only the reset button clears it",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "PWM through a transistor switches the load: motor speed is proportional to duty, not an averaged gate voltage",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "lab examples cover the board types: Exp 1-4, 6, 12-15 run on ESP32; the Exp 5 slave runs on an UNO",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lang2.test.ts",
+      "name": "Serial.printf: %d %u %lu %ld %x %X %02X %c %s %% and float precision",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lang2.test.ts",
+      "name": "snprintf fills a char array; sizeof(array) is its length; Serial.println prints the C string",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lang2.test.ts",
+      "name": "snprintf truncates to size-1 and always terminates",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lang2.test.ts",
+      "name": "IRAM_ATTR, volatile, NULL, const char* strings and &function all compile",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lang2.test.ts",
+      "name": "range-based for loop over an array",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lang2.test.ts",
+      "name": "math f-variants: sqrtf expf powf fabsf floorf roundf logf",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lang2.test.ts",
+      "name": "Preferences: values persist across a simulated power cycle through the shared NVM map",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lang2.test.ts",
+      "name": "ESP32 hardware timer (core 3.x API): ISR fires at the programmed period while loop() is busy-waiting",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lang2.test.ts",
+      "name": "ESP32 hardware timer (core 2.x API): timerBegin(num,div,up) + timerAlarmWrite + timerAlarmEnable",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lang2.test.ts",
+      "name": "one-shot timer fires once",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lang2.test.ts",
+      "name": "Serial input: available, read, parseInt (with its 1 s timeout when no terminator follows), readStringUntil",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lang2.test.ts",
+      "name": "unknown library calls are compile errors, not silently ignored",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lang2.test.ts",
+      "name": "UNO: Wire / slave sketch from the manual compiles on UNO",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/plotter.test.ts",
+      "name": "plain numbers separated by comma, space and tab",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/plotter.test.ts",
+      "name": "labelled values (label:value and label=value), text-only tokens ignored",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/plotter.test.ts",
+      "name": "lines without numbers are not plotted",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/plotter.test.ts",
+      "name": "at most 8 series per line",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/plotter.test.ts",
+      "name": "incremental splitting keeps the unfinished line for the next call",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/realfw.test.ts",
+      "name": "the interpreter rejects this typical AI sketch (struct, enum, class, template) but avr-gcc compiles it and the real firmware runs",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/realfw.test.ts",
+      "name": "real firmware: a compile error from avr-gcc is a real error, not a silent run",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/realfw.test.ts",
+      "name": "parity (blink): real avr-gcc firmware and the interpreter drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/realfw.test.ts",
+      "name": "parity (button): real avr-gcc firmware and the interpreter drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/realfw.test.ts",
+      "name": "parity (dimmer): real avr-gcc firmware and the interpreter drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/realfw.test.ts",
+      "name": "parity (servo): real avr-gcc firmware and the interpreter drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/realfw.test.ts",
+      "name": "parity (traffic): real avr-gcc firmware and the interpreter drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/realfw.test.ts",
+      "name": "parity (buzzer): real avr-gcc firmware and the interpreter drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/realfw.test.ts",
+      "name": "parity (motor): real avr-gcc firmware and the interpreter drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/realfw.test.ts",
+      "name": "parity (interrupt): real avr-gcc firmware and the interpreter drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/realfw.test.ts",
+      "name": "parity (rgb): real avr-gcc firmware and the interpreter drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/realfw.test.ts",
+      "name": "parity (seven): real avr-gcc firmware and the interpreter drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/realfw.test.ts",
+      "name": "parity (lcd): real avr-gcc firmware and the interpreter drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
       "file": "packages/sim/test/sim.test.ts",
       "name": "wired LED blinks with sketch, current ≈ (5-1.9)/(220+25+5)",
       "outcome": "passed"
@@ -1009,6 +1249,71 @@
     {
       "file": "packages/sim/test/sim.test.ts",
       "name": "solver is pure and deterministic",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "first wasm sketch: struct + class + template + printf run on the ESP32 board, reading the wired pot and driving the wired LED",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "parity (esp32): interpreter and compiled WebAssembly drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "parity (lab1): interpreter and compiled WebAssembly drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "parity (lab2): interpreter and compiled WebAssembly drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "parity (lab3): interpreter and compiled WebAssembly drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "parity (lab4): interpreter and compiled WebAssembly drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "parity (lab4b): interpreter and compiled WebAssembly drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "parity (lab5): interpreter and compiled WebAssembly drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "parity (lab6): interpreter and compiled WebAssembly drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "parity (lab12): interpreter and compiled WebAssembly drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "parity (lab13): interpreter and compiled WebAssembly drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "parity (lab14): interpreter and compiled WebAssembly drive the circuit the same way",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "parity (lab15): interpreter and compiled WebAssembly drive the circuit the same way",
       "outcome": "passed"
     },
     {
