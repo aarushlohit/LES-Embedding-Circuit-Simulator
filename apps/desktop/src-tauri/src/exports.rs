@@ -3,11 +3,7 @@ use std::io::{Cursor, Write};
 use tauri::Manager;
 
 fn save(app: &tauri::AppHandle, name: &str, bytes: &[u8]) -> Result<String, String> {
-    let dir = app
-        .path()
-        .download_dir()
-        .map_err(|e| e.to_string())?
-        .join("LES-exports");
+    let dir = crate::projects::export_dir(app)?;
     crate::projects::export_to(&dir, name, bytes).map(|p| p.display().to_string())
 }
 

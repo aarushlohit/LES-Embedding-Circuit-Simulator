@@ -76,8 +76,8 @@ test('diagram format limits, telemetry contract and graph channels come from the
 
 test('capability limits are stated honestly; AutoFix help matches the implemented deterministic checker', () => {
   const p = H.buildAgentPrompt();
-  assert.match(p, /ESP32 firmware mode is unavailable/);
-  assert.match(p, /Student firmware compilation is disabled/);
+  assert.match(p, /compiled by the real avr-gcc/);
+  assert.match(p, /never silently switches engine/);
   assert.match(H.AUTOFIX_HELP, /Check circuit/); assert.match(H.AUTOFIX_HELP, /no generative AI/); assert.match(H.AUTOFIX_HELP, /never changes your firmware/);
   assert.ok(!/api key|https?:\/\//i.test(p), 'prompt must not reference network services');
 });

@@ -617,6 +617,15 @@ pub async fn project_save(app: tauri::AppHandle, name: String, files: BTreeMap<S
     tauri::async_runtime::spawn_blocking(move || save_to(&r, &name, &files)).await.map_err(|e| e.to_string())?
 }
 
+/// Where exports go: <Downloads>/LES-exports. Some systems have no XDG Downloads mapping (minimal Linux installs): fall back to ~/Downloads, then the home folder,
+/// and say what is wrong in plain words instead of the platform's "unknown path".
+pub fn export_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    let p = app.path();
+    let base = p.download_dir().ok().or_else(|| p.home_dir().ok().map(|h| h.join("Downloads"))).or_else(|| p.home_dir().ok())
+        .ok_or("No Downloads or home folder could be found on this computer, so nothing can be exported. Set up a user home directory and try again.")?;
+    Ok(base.join("LES-exports"))
+}
+
 pub fn valid_export_name(file_name: &str) -> bool {
     file_name.len() <= 96
         && (file_name.ends_with(".csv") || file_name.ends_with(".json") || file_name.ends_with(".svg"))
@@ -629,7 +638,7 @@ pub fn valid_export_name(file_name: &str) -> bool {
 pub async fn export_text(app: tauri::AppHandle, file_name: String, content: String) -> Result<String, String> {
     if !valid_export_name(&file_name) { return Err("invalid export file name".into()); }
     if content.len() > 64 * 1024 * 1024 { return Err("export too large".into()); }
-    let dir = app.path().download_dir().map_err(|e| e.to_string())?.join("LES-exports");
+    let dir = export_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || export_to(&dir, &file_name, content.as_bytes())).await.map_err(|e| e.to_string())?
         .map(|p| p.display().to_string())
 }

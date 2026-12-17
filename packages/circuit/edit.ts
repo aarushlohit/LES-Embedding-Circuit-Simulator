@@ -27,11 +27,18 @@ export function removeWire(c: Circuit, id: string): Circuit {
   return { ...c, wires: c.wires.filter((w) => w.id !== id) };
 }
 
+/** Short, readable ids for new parts (r1, pot1, btn1 ...); unknown types fall back to the first letters of the type name. */
+const ID_PREFIX: Record<string, string> = {
+  'wokwi-resistor': 'r', 'wokwi-potentiometer': 'pot', 'wokwi-pushbutton': 'btn', 'wokwi-buzzer': 'bz', 'wokwi-led': 'led', 'wokwi-rgb-led': 'rgb', 'wokwi-7segment': 'seg', 'wokwi-lcd1602': 'lcd', 'wokwi-servo': 'servo',
+  'wokwi-arduino-uno': 'uno', 'wokwi-esp32-devkit-v1': 'esp', 'wokwi-ntc-temperature-sensor': 'ntc', 'les-capacitor': 'c', 'les-diode': 'd', 'les-npn': 'q', 'les-nmos': 'q', 'les-dc-motor': 'm', 'les-tmp36': 'tmp', 'les-vibration': 'vib',
+  'les-bmp280': 'bmp', 'les-sht31': 'sht', 'les-counter4': 'cnt', 'les-signal-gen': 'gen', 'les-soil-moisture': 'soil',
+};
+
 export function addComponent(c: Circuit, externalType: string, left = 120, top = 80, attrs: Record<string, string | number> = {}): Circuit {
   const def = REGISTRY[externalType];
   if (!def) throw new Error(`unknown component type ${externalType}`);
   if (![left, top].every((v) => Number.isFinite(v) && Math.abs(v) <= 1e6)) throw new RangeError('coordinates must be finite');
-  const prefix = externalType.replace(/^(wokwi|les)-/, '').replace(/[^a-z0-9]/gi, '').slice(0, 6) || 'part';
+  const prefix = ID_PREFIX[externalType] ?? (externalType.replace(/^(wokwi|les)-/, '').replace(/[^a-z0-9]/gi, '').slice(0, 6) || 'part');
   let n = 1; while (c.components.some((x) => x.id === `${prefix}${n}`)) n++;
   const id = `${prefix}${n}`;
   const defaultAttrs: Record<string, string | number> = {};

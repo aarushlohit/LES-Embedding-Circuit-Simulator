@@ -38,9 +38,9 @@ function wirePath(a: [number, number, Dir], b: [number, number, Dir]): string {
   return `M${ax} ${ay} C${ax + adx * k} ${ay + ady * k} ${bx + bdx * k} ${by + bdy * k} ${bx} ${by}`;
 }
 
-export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, controls, onPress, onValue, toolbarLeft, fitKey }: {
+export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, controls, onPress, onValue, toolbarLeft, fitKey, onApplied }: {
   history: History<Circuit>; rev: number; bump: () => void; d13High: boolean | null; mode?: 'both' | 'canvas' | 'editor';
-  sim?: SimView | null; controls?: Controls; onPress?: (id: string, down: boolean) => void; onValue?: (id: string, v: number) => void; toolbarLeft?: ReactNode; fitKey?: number;
+  sim?: SimView | null; controls?: Controls; onPress?: (id: string, down: boolean) => void; onValue?: (id: string, v: number) => void; toolbarLeft?: ReactNode; fitKey?: number; /** called after diagram.json was applied (the canvas re-fits to the new circuit) */ onApplied?: () => void;
 }) {
   const c = history.state;
   const [text, setText] = useState(() => exportWokwi(c));
@@ -70,7 +70,7 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
   const apply = () => {
     const r = importWokwi(text); setDiags(r.diagnostics);
     if (!r.ok) { setErr('JSON not applied: the last valid circuit is preserved.'); return; }
-    history.apply('Apply diagram.json', () => r.circuit); setDirty(false); setErr(''); bump();
+    history.apply('Apply diagram.json', () => r.circuit); setDirty(false); setErr(''); bump(); onApplied?.();
   };
 
   // ---- geometry helpers
@@ -80,10 +80,12 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
     const g = geometry(type); const cx = view.x + view.w / 2 - OX - g.w / 2, cy = view.y + view.h / 2 - OY - g.h / 2;
     const boxes = c.components.map((k) => { const kg = geometry(k.externalType); const [l, t] = pos(k.id); return { l: l - 14, t: t - 22, r: l + kg.w + 14, b: t + kg.h + 24 }; });
     const free = (x: number, y: number) => !boxes.some((b) => x < b.r && x + g.w > b.l && y < b.b && y + g.h > b.t);
-    for (let ring = 0; ring <= 40; ring++) for (let dx = -ring; dx <= ring; dx++) for (let dy = -ring; dy <= ring; dy++) {
+    // nearest free spot that is fully inside the visible area (so the new part is never clipped off-screen); if the view is too crowded, nearest free spot anywhere
+    const visible = (x: number, y: number) => x >= view.x - OX + 8 && y >= view.y - OY + 28 && x + g.w <= view.x + view.w - OX - 8 && y + g.h <= view.y + view.h - OY - 8;
+    for (const needVisible of [true, false]) for (let ring = 0; ring <= 40; ring++) for (let dx = -ring; dx <= ring; dx++) for (let dy = -ring; dy <= ring; dy++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
       const x = Math.round(cx / GRID) * GRID + dx * 3 * GRID, y = Math.round(cy / GRID) * GRID + dy * 3 * GRID;
-      if (free(x, y)) return [x, y];
+      if (free(x, y) && (!needVisible || visible(x, y))) return [x, y];
     }
     return [Math.round(cx / GRID) * GRID, Math.round(cy / GRID) * GRID];
   };
@@ -169,6 +171,7 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
           e.preventDefault(); const type = e.dataTransfer.getData('text/les-part'); if (!type || !svg.current) return;
           const [sx, sy] = toSvg(e); tx(`Add ${type}`, (s) => addComponent(s, type, Math.round((sx - OX - 30) / GRID) * GRID, Math.round((sy - OY - 20) / GRID) * GRID));
         }}>
+        <div className="bar-wrap">
         <div className="toolbar canvas-bar">
           {toolbarLeft}
           <button className="pill primary" onClick={() => setShowAdd((v) => !v)} title="Add parts (click, or drag onto the canvas)">+ Add Part</button>
@@ -187,10 +190,11 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
           <div className="palette-bar" role="region" aria-label="Component palette">
             {PALETTE.map((p) => (
               <button key={p.type} className="pill" draggable onDragStart={(e) => e.dataTransfer.setData('text/les-part', p.type)}
-                onClick={() => { const [fx, fy] = freeSpot(p.type); tx(`Add ${p.type}`, (s) => addComponent(s, p.type, fx, fy)); setShowAdd(false); }}>{p.label}</button>
+                onClick={() => { const [fx, fy] = freeSpot(p.type); tx(`Add ${p.type}`, (s) => addComponent(s, p.type, fx, fy)); setShowAdd(false); if (p.type === 'wokwi-arduino-uno' || p.type === 'wokwi-esp32-devkit-v1') setTimeout(fit, 30); /* a new board is big: re-fit so all of it is visible */ }}>{p.label}</button>
             ))}
           </div>
         )}
+        </div>
         {selComp && selDef?.attrSchema && (
           <div className="props-bar" role="region" aria-label={`Properties of ${selComp.id}`}>
             <strong>{selComp.id}</strong>

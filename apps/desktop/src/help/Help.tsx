@@ -25,7 +25,7 @@ export function Help() {
       <h2 style={{ margin: 0 }}>Help</h2>
 
       <h3>Make a project with a chatbot</h3>
-      <p>Copy the prompt and paste it into a chatbot. Paste the diagram.json it gives you into the editor on the Circuit tab; LES checks it before using it. LES itself has no AI and sends nothing online.</p>
+      <p>Copy the prompt and paste it into a chatbot. Paste the diagram.json it gives you into the diagram.json tab and press Apply; LES checks it before using it. LES itself has no AI and sends nothing online.</p>
       <div className="row">
         <button className="pill primary" onClick={copy}>Copy prompt</button>
         <button className="pill" onClick={exportCtx}>Save context file</button>
@@ -39,9 +39,11 @@ export function Help() {
 
       <details><summary>Getting started</summary>
         <ul>
-          <li><strong>Graph Studio</strong>: press Run to see live graphs from real simulators.</li>
-          <li><strong>Circuit</strong>: wire parts together. Undo works.</li>
-          <li><strong>Projects</strong>: save and open your circuit on this computer.</li>
+          <li><strong>Home</strong>: start from a blank Arduino UNO or ESP32 project, or open a lab example.</li>
+          <li><strong>sketch.ino</strong>: write your code (add .cpp and .h files with + File). Pick how it runs with <em>Execution</em>; the mode is always shown.</li>
+          <li><strong>Start</strong> compiles and runs it. The <strong>Simulator</strong> tab shows the Serial Monitor, Serial Plotter and live graphs.</li>
+          <li><strong>diagram.json</strong> / the canvas: wire parts together (drag from pin to pin), turn knobs, press buttons. Undo works. <strong>Check circuit</strong> finds wiring mistakes.</li>
+          <li><strong>Projects</strong>: save and open your circuit and all your code on this computer; export a .lesproj file to share.</li>
         </ul>
         <p className="note">What this version cannot do yet:</p>
         <ul className="note">{ctx.capabilityLimits.map((l) => <li key={l}>{l}</li>)}</ul>
@@ -59,7 +61,7 @@ export function Help() {
       </details>
 
       <details><summary>Project files</summary>
-        <p>A project is two files: <span className="mono">project.json</span> and <span className="mono">diagram.json</span> (a subset of the Wokwi diagram format).</p>
+        <p>A project is two files: <span className="mono">project.json</span> (your source files and settings) and <span className="mono">diagram.json</span> (the circuit, a subset of the Wokwi diagram format).</p>
         <p className="note">{ctx.projectFormat.notes}</p>
       </details>
 

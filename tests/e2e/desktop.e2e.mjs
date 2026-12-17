@@ -246,8 +246,8 @@ try {
     await nav('Projects');
     await until('project name field', `return !!document.querySelector('input[aria-label="Project name"]')`);
     assert.ok(await setValue('input[aria-label="Project name"]', 'e2e-test-project'));
-    await until('save enabled', `return [...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Save current circuit'&&!b.disabled)`);
-    assert.ok(await click('Save current circuit'));
+    await until('save enabled', `return [...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Save project'&&!b.disabled)`);
+    assert.ok(await click('Save project'));
     await until('project listed', `return [...document.querySelectorAll('td')].some(t=>t.textContent==='e2e-test-project')`);
     assert.ok(existsSync(join(PROJECTS, 'e2e-test-project', 'current')), `generation pointer missing under ${PROJECTS}`);
     await js(`const row=[...document.querySelectorAll('tr')].find(r=>r.textContent.includes('e2e-test-project')); row.querySelector('button').click();`);
@@ -440,8 +440,8 @@ try {
   });
   await check('project save and reopen restores every source file and the execution mode (.lesproj content)', async () => {
     await nav('Projects'); await until('name field', `return !!document.querySelector('input[aria-label="Project name"]')`);
-    assert.ok(await setValue('input[aria-label="Project name"]', 'multi-file-proj')); await until('save enabled', `return [...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Save current circuit'&&!b.disabled)`);
-    assert.ok(await click('Save current circuit')); await until('listed', `return [...document.querySelectorAll('td')].some(t=>t.textContent==='multi-file-proj')`);
+    assert.ok(await setValue('input[aria-label="Project name"]', 'multi-file-proj')); await until('save enabled', `return [...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Save project'&&!b.disabled)`);
+    assert.ok(await click('Save project')); await until('listed', `return [...document.querySelectorAll('td')].some(t=>t.textContent==='multi-file-proj')`);
     const gen = readFileSync(join(PROJECTS, 'multi-file-proj', 'current'), 'utf8').trim(); const pj = JSON.parse(readFileSync(join(PROJECTS, 'multi-file-proj', gen, 'project.json'), 'utf8'));
     assert.deepEqual(pj.les.files.map((f) => f.name), ['sketch.ino', 'twice.h', 'twice.cpp']); assert.match(pj.les.files[2].content, /x\*2/);
     // change the editor, then reopen: the saved files must come back

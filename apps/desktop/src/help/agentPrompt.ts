@@ -16,14 +16,16 @@ export const BLUEPRINT_PROMPT = 'Generate a project for Lohit Embedded Studio, C
 
 /** Capability limits of this build, stated plainly (they mirror the Graph Studio notes). */
 export const CAPABILITY_LIMITS: string[] = [
-  'ESP32 firmware mode is unavailable: Espressif QEMU runs real firmware (boot, UART, timers) but GPIO, LEDC PWM and ADC are unsupported, so ESP32 projects cannot be executed as firmware.',
-  'Student firmware compilation is disabled until sandboxing exists. The AVR engine (avr8js, ATmega328P @ 16 MHz) only executes the bundled reference blink firmware; imported firmware is validated but not stored, compiled or run.',
+  'Arduino UNO sketches are compiled by the real avr-gcc (needs arduino-cli with the arduino:avr core on this computer) and the firmware runs on an ATmega328P emulator. Not emulated: watchdog timer, I2C slave mode, SPI devices.',
+  'ESP32 sketches are compiled by a real C++ compiler (clang) against the LES Arduino-ESP32 compatibility layer and run as WebAssembly. This is not ESP32 machine code. FreeRTOS tasks, Bluetooth, web servers and LiquidCrystal_I2C are unsupported (compile error); Wi-Fi and MQTT are simulated; timing is modelled, not cycle-accurate.',
+  'The built-in interpreter supports only a subset of C++ and is used only when you select it, or when the compiler toolchain is not installed. A failed compile is an error: LES never silently switches engine.',
+  'The compilers are not bundled with the app yet: install them (see docs/validation/wasm-api.md). Libraries are limited to an approved list that is installed once and then works offline.',
   'The DC motor (motor.*) is a labelled numerical model driven by manual inputs, not by firmware.',
-  'VHDL (GHDL) and RC transient (ngspice) runs use bundled designs only and require those external tools on the machine.',
+  'VHDL (GHDL), RC transient (ngspice) and ARM (Unicorn/QEMU) runs use bundled designs only and require those external tools on the machine.',
   'No hardware flashing. Nothing is uploaded; LES has no embedded AI and makes no API calls.',
 ];
 
-export const AUTOFIX_HELP = 'In the Circuit tab, press "Check circuit". LES checks the wiring with fixed electrical rules and Ohm\'s law (no generative AI) and lists problems in plain words. Only clear-cut problems (LED reversed, LED without a resistor, LED resistor too small) get a "Fix" button; you see a preview and must confirm, and one fix is one undo step. It never changes your firmware, and it does not guess when the intent is unclear.';
+export const AUTOFIX_HELP = 'On the "Check circuit" tab, press "Check circuit". LES checks the wiring with fixed electrical rules and Ohm\'s law (no generative AI) and lists problems in plain words. Only clear-cut problems (LED reversed, LED without a resistor, LED resistor too small) get a "Fix" button; you see a preview and must confirm, and one fix is one undo step. It never changes your firmware, and it does not guess when the intent is unclear.';
 
 /** project.json as the Projects tab writes it today (schemaVersion 1). Shared with App so docs and behaviour cannot drift. */
 export function projectManifest(name: string, createdWith = `${PRODUCT_NAME} ${APP_VERSION}`) {

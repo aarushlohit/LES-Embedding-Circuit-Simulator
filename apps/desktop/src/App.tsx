@@ -46,9 +46,9 @@ const EXPERIMENTS: { id: Exp; name: string; sub: string }[] = [
 ];
 /** Log pane that follows new output (like a terminal) unless the reader has scrolled up. */
 function SerialLog({ text, label, empty }: { text: string; label: string; empty: string }) {
-  const ref = useRef<HTMLPreElement>(null);
-  useEffect(() => { const el = ref.current; if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 80) el.scrollTop = el.scrollHeight; }, [text]);
-  return <pre ref={ref} className="serial-mon mono" aria-label={label} aria-live="off">{text || empty}</pre>;
+  const ref = useRef<HTMLPreElement>(null); const stick = useRef(true); // follow the newest output until the reader scrolls up; scrolling back to the bottom follows again
+  useEffect(() => { const el = ref.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, [text]);
+  return <pre ref={ref} className="serial-mon mono" aria-label={label} aria-live="off" onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24; }}>{text || empty}</pre>;
 }
 const pref = (k: string, d: string) => { try { return localStorage.getItem(`les.${k}`) ?? d; } catch { return d; } };
 
@@ -97,12 +97,14 @@ export function App() {
   useEffect(() => { try { localStorage.setItem('les.sketch', sketch); } catch { /* preference only */ } }, [sketch]);
   const [fitKey, setFitKey] = useState(0);
   // sketches of additional MCU boards (e.g. the I2C slave in Exp 5), keyed by component id
-  const [extra, setExtra] = useState<Record<string, string>>({});
+  const [extra, setExtra] = useState<Record<string, string>>(() => { try { const v = JSON.parse(pref('extra', '{}')); return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string')) as Record<string, string> : {}; } catch { return {}; } });
+  useEffect(() => { try { localStorage.setItem('les.extra', JSON.stringify(extra)); } catch { /* autosave only */ } }, [extra]);
   const boardOf = (id: string) => (history.state.components.find((x) => x.id === id)?.externalType === 'wokwi-arduino-uno' ? UNO : ESP32);
   const primaryId = history.state.components.find((x) => (x.externalType === 'wokwi-esp32-devkit-v1' || x.externalType === 'wokwi-arduino-uno') && !Object.hasOwn(extra, x.id))?.id ?? '';
   // Execution mode per board. Never changed silently: the real compiler (avr-gcc for a UNO, clang/WebAssembly for an ESP32) is used when it is installed;
   // otherwise the compatibility interpreter is used and the UI says so. A failed compile is an error, never a fallback.
-  const [execPref, setExecPref] = useState<ExecMode | 'auto'>(() => { const v = pref('execMode', 'auto'); return v === 'avr' || v === 'wasm' || v === 'interp' ? v : 'auto'; });
+  // The mode belongs to the PROJECT (saved with it, reset to Automatic for a new project or example): it is never a hidden global setting that changes how unrelated projects run.
+  const [execPref, setExecPref] = useState<ExecMode | 'auto'>('auto');
   const [extraMode, setExtraMode] = useState<Record<string, ExecMode | 'auto'>>({});
   const caps2 = { avr: cap('avr-compile')?.available === true, wasm: cap('wasm-compile')?.available === true };
   const kindOf = (id: string): 'uno' | 'esp32' => (boardOf(id) === UNO ? 'uno' : 'esp32');
@@ -113,7 +115,9 @@ export function App() {
     for (const [id, src] of [[primaryId, sketch] as const, ...Object.entries(extra)]) { if (modes[id] !== 'interp') continue; const e = checkSketch(src, boardOf(id)); if (e) return Object.assign(new SketchError(id === primaryId ? e.message.replace(/^line \d+: /, '') : `${id}: ${e.message.replace(/^line \d+: /, '')}`, e.line), { board: id === primaryId ? undefined : id }); }
     return null;
   }, [sketch, extra, rev, execPref, extraMode, caps2.avr, caps2.wasm]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [aux, setAux] = useState<SrcFile[]>([]); const [activeFile, setActiveFile] = useState(MAIN_FILE); const [newFile, setNewFile] = useState('');
+  const [aux, setAux] = useState<SrcFile[]>(() => { try { const v = JSON.parse(pref('aux', '[]')); return Array.isArray(v) ? v.filter((f): f is SrcFile => !!f && typeof f.name === 'string' && typeof f.content === 'string' && validFileName(f.name)) : []; } catch { return []; } });
+  useEffect(() => { try { localStorage.setItem('les.aux', JSON.stringify(aux)); } catch { /* autosave only */ } }, [aux]);
+  const [activeFile, setActiveFile] = useState(MAIN_FILE); const [newFile, setNewFile] = useState('');
   const files = useMemo<SrcFile[]>(() => [{ name: MAIN_FILE, content: sketch }, ...aux], [sketch, aux]);
   const sim = useSketchSim(history, rev, files, extra, modes, primaryId);
   // every extra board in the circuit gets its own program (a starter template); boards removed from the circuit lose theirs
@@ -127,7 +131,7 @@ export function App() {
   const [armProg, setArmProg] = useState<string | undefined>(undefined);
   const loadExample = (id: string) => {
     const ex = exampleById(id); const r = importWokwi(JSON.stringify(ex.circuit)); if (!r.ok) return;
-    sim.stop(); sim.setNet({ wifi: true, broker: true }); history.apply(`Load example ${ex.name}`, () => r.circuit); bump(); setSketch(ex.sketch); setAux([]); setActiveFile(MAIN_FILE); setExtra(ex.sketches ?? {}); setExtraMode(ex.extraModes ?? {}); setProjectName(ex.id); setFitKey((k) => k + 1);
+    sim.stop(); sim.setNet({ wifi: true, broker: true }); history.apply(`Load example ${ex.name}`, () => r.circuit); bump(); setSketch(ex.sketch); setAux([]); setActiveFile(MAIN_FILE); setExtra(ex.sketches ?? {}); setExtraMode(ex.extraModes ?? {}); setExecPref('auto'); setProjectName(ex.id); setFitKey((k) => k + 1);
   };
   const d13 = useMemo(() => {
     if (exp === 'sandbox') return null;
@@ -166,7 +170,7 @@ export function App() {
                 <button className="pill" onClick={() => resolveDraft(false)}>Discard draft</button>
               </div>}
               {draftError && <p role="alert">{draftError}</p>}
-              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); if (src.mode) { setExecPref(src.mode); try { localStorage.setItem('les.execMode', src.mode); } catch { /* preference only */ } } }} />
+              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} onOpened={() => setFitKey((k) => k + 1)} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); }} />
             </>}
             {drawer === 'help' && <Help />}
             {drawer === 'about' && <About caps={caps} rt={rt} setRt={setRt} rm={rm} setRm={setRm} />}
@@ -183,13 +187,13 @@ export function App() {
               <button className="pill primary" onClick={() => {
                 const r = importWokwi('{"version":1,"parts":[],"connections":[]}');
                 if (r.ok) { history.apply('New blank circuit', () => r.circuit); bump(); }
-                setProjectName('untitled-project'); sim.stop(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setFitKey((k) => k + 1);
+                setProjectName('untitled-project'); sim.stop(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto'); setFitKey((k) => k + 1);
                 setExp('sandbox'); setPane('sketch'); setView('workspace');
               }}>+ New project</button>
               {(['uno', 'esp32'] as const).map((k) => <button key={k} className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} aria-label={`Blank project with ${k === 'uno' ? 'Arduino UNO R3' : 'ESP32 DevKit V1'}`} onClick={() => {
                 const part = k === 'uno' ? { type: 'wokwi-arduino-uno', id: 'uno', left: 0, top: 0, attrs: {} } : { type: 'wokwi-esp32-devkit-v1', id: 'esp1', left: 0, top: 0, attrs: {} };
                 const r = importWokwi(JSON.stringify({ version: 1, parts: [part], connections: [] })); if (!r.ok) return;
-                sim.stop(); history.apply(`New blank ${k} project`, () => r.circuit); bump(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setProjectName('untitled-project'); setFitKey((n) => n + 1);
+                sim.stop(); history.apply(`New blank ${k} project`, () => r.circuit); bump(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto'); setProjectName('untitled-project'); setFitKey((n) => n + 1);
                 setExp('sandbox'); setPane('sketch'); setView('workspace');
               }}>Blank · {k === 'uno' ? 'Arduino UNO R3' : 'ESP32 DevKit V1'}</button>)}
               <button className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} onClick={() => {
@@ -249,7 +253,7 @@ export function App() {
               <div className="editor sketch-pane">
                 <div className="toolbar">
                   <label className="note" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>Execution
-                    <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Execution mode" value={execPref} onChange={(e) => { const v = e.target.value as ExecMode | 'auto'; setExecPref(v); try { localStorage.setItem('les.execMode', v); } catch { /* preference only */ } }}>
+                    <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Execution mode" value={execPref} onChange={(e) => setExecPref(e.target.value as ExecMode | 'auto')}>
                       <option value="auto">Automatic — the real compiler when installed</option>
                       <option value={primaryBoard === 'uno' ? 'avr' : 'wasm'}>{MODE_LABEL[primaryBoard === 'uno' ? 'avr' : 'wasm']}</option>
                       <option value="interp">{MODE_LABEL.interp}</option>
@@ -270,7 +274,7 @@ export function App() {
                 <SketchEditor value={cur.content} onChange={setCur} errorLine={errHere || (cur.name === MAIN_FILE && sketchErr && !(sketchErr as { board?: string }).board ? sketchErr.line : 0)} />
                 <p className={`note sketch-status ${sketchErr || sim.error || !chosen.available ? 'bad' : 'ok'}`} role="status">
                   {sim.building ? 'Compiling…' : sim.error ? `${sim.error.line > 0 || sim.error.file ? 'Compile error' : 'Error'} — ${sim.error.file ? `${sim.error.file}:` : ''}${sim.error.line ? `${sim.error.line}: ` : ''}${sim.error.message}`
-                    : !chosen.available ? (chosen.note ?? 'This execution mode is not available.') : sketchErr ? `Compile error — ${sketchErr.message}` : `Ready · ${MODE_LABEL[mode]}. ▶ Start ${mode === 'interp' ? 'runs' : 'compiles and runs'} it.`}
+                    : !chosen.available ? (chosen.note ?? 'This execution mode is not available.') : sketchErr ? `Compile error — ${sketchErr.message}${(caps2.avr && primaryBoard === 'uno') || (caps2.wasm && primaryBoard === 'esp32') ? ' · The interpreter supports only a subset of C++. Set Execution to the real compiler to run this code.' : ''}` : `Ready · ${MODE_LABEL[mode]}. ▶ Start ${mode === 'interp' ? 'runs' : 'compiles and runs'} it.`}
                 </p>
                 {chosen.note && chosen.available && <p className="note" role="note">{chosen.note}</p>}
                 {sim.notes.length > 0 && <pre className="note mono" role="status">{sim.notes.join('\n')}</pre>}
@@ -288,7 +292,7 @@ export function App() {
                 <p className={`note sketch-status ${e2 || !mf.available ? 'bad' : 'ok'}`} role="status">{e2 ? `Compile error — ${e2.message}` : !mf.available ? (mf.note ?? 'This execution mode is not available.') : `Ready · ${MODE_LABEL[mf.mode]}. This board starts together with the main sketch.`}</p>
                 {mf.note && mf.available && <p className="note" role="note">{mf.note}</p>}
               </div>); })()}
-            {pane === 'diagram' && <CircuitView history={history} rev={rev} bump={bump} d13High={d13} mode="editor" />}
+            {pane === 'diagram' && <CircuitView history={history} rev={rev} bump={bump} d13High={d13} mode="editor" onApplied={() => setFitKey((k) => k + 1)} />}
             {pane === 'autofix' && <AutoFixPanel history={history} rev={rev} bump={bump} />}
             {pane === 'sim' && <>
             {exp === 'sandbox' && <>
@@ -318,7 +322,7 @@ export function App() {
                     {sim.engine === 'avr-gcc' ? 'Your sketch was compiled by the real avr-gcc and its firmware runs on an ATmega328P emulator.'
                       : sim.engine === 'wasm' ? 'Your sketch was compiled by a real C++ compiler (clang) against the LES Arduino-ESP32 compatibility layer and runs as WebAssembly. This is not ESP32 machine code; every hardware call goes through the simulator.'
                       : sim.engine === 'interpreter' ? 'Your sketch is run by the built-in interpreter, which supports only a subset of C++. It is not compiled.'
-                      : MODE_LABEL[mode]}
+                      : `${MODE_LABEL[mode]}.`}
                     {' '}The circuit around the program (voltages, parts, sensors, buses) is simulated (source: behavioral). A part only reacts if it is actually wired.</p>
                   {sim.notes.length > 0 && <pre className="note mono" role="status">{sim.notes.join('\n')}</pre>}
                 </div>
@@ -436,8 +440,8 @@ function RcCard({ rc, available }: { rc: ReturnType<typeof useSpiceRc>; availabl
 type ProjectEntry = { name: string; trashed: boolean };
 type Action = 'rename' | 'duplicate' | 'trash' | 'restore';
 
-function Projects({ history, bump, name, setName, sources, applySources }: {
-  history: History<Circuit>; bump: () => void; name: string; setName: (name: string) => void; sources: ProjectSources; applySources: (s: ProjectSources) => void;
+function Projects({ history, bump, name, setName, sources, applySources, onOpened }: {
+  history: History<Circuit>; bump: () => void; name: string; setName: (name: string) => void; sources: ProjectSources; applySources: (s: ProjectSources) => void; onOpened?: () => void;
 }) {
   const [list, setList] = useState<ProjectEntry[]>([]);
   const [query, setQuery] = useState('');
@@ -480,7 +484,7 @@ function Projects({ history, bump, name, setName, sources, applySources }: {
       const r = importWokwi(f['diagram.json'] ?? '');
       if (!r.ok) { setMsg(`“${n}”: diagram.json invalid — ${r.diagnostics.map(d => d.code).join(', ')}. Current circuit kept.`); return; }
       history.apply(`Open project ${n}`, () => r.circuit);
-      const src = unpackSources(f['project.json']); if (src) applySources(src);
+      const src = unpackSources(f['project.json']); if (src) applySources(src); onOpened?.();
       bump(); setName(n); setMsg(`Opened “${n}” (undoable)${src ? `, with ${src.files.length} source file${src.files.length === 1 ? '' : 's'}` : ' (circuit only: this project has no saved code)'}.`);
     } catch (e) { setMsg(`Open failed: ${e}`); }
   };
@@ -496,11 +500,11 @@ function Projects({ history, bump, name, setName, sources, applySources }: {
       {!inTauri() && <p className="note">Requires the desktop host.</p>}
       <div className="row">
         <input className="field" value={name} onChange={e => setName(e.target.value)} aria-label="Project name" placeholder="Project name" maxLength={64} />
-        <button className="pill primary" onClick={save} disabled={!inTauri() || !name || busy}>Save current circuit</button>
+        <button className="pill primary" onClick={save} disabled={!inTauri() || !name || busy}>Save project</button>
         <button className="pill" onClick={blank}>New blank circuit</button>
       </div>
-      <ProjectFile name={name} onImported={n => { refresh(); load(n); }} />
-      <p className="note">Applied circuit edits autosave to one local recovery slot. Unapplied JSON is excluded. Export uses the last saved project version. Duplicate copies the saved files. Trash keeps projects locally until restored.</p>
+      <ProjectFile key={msg} name={name} onImported={n => { refresh(); load(n); }} />
+      <p className="note">Saving stores the circuit, every source file (.ino/.cpp/.h) and the execution mode. Applied circuit edits autosave to one local recovery slot; unapplied JSON is excluded. Export uses the last saved project version. Duplicate copies the saved files. Trash keeps projects locally until restored.</p>
       <input className="field" type="search" aria-label="Search projects" placeholder="Search projects" value={query} onChange={e => setQuery(e.target.value)} />
       {pending && <div className="row">
         <strong>{pending.action === 'trash' ? 'Move to Trash' : pending.action} “{pending.source}”?</strong>

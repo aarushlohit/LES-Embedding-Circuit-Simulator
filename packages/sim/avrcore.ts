@@ -40,8 +40,8 @@ export class AvrInterp {
     this.usart = new AVRUSART(this.cpu, usart0Config, F_CPU); this.adc = new AVRADC(this.cpu, adcConfig);
     this.twi = new AVRTWI(this.cpu, twiConfig, F_CPU);
     const spi = new AVRSPI(this.cpu, spiConfig, F_CPU); spi.onByte = () => spi.completeTransfer(0xff);
-    let mem = nvm?.get('eeprom') as Uint8Array | undefined; if (!(mem instanceof Uint8Array) || mem.length !== 1024) { mem = new Uint8Array(1024).fill(0xff); nvm?.set('eeprom', mem); }
-    const backend = new EEPROMMemoryBackend(1024); backend.memory.set(mem); new AVRESave(this.cpu, backend, mem); // EEPROM survives Stop/Start like a power cycle
+    let mem = nvm?.get('eeprom') as Uint8Array | undefined; let fresh = false; if (!(mem instanceof Uint8Array) || mem.length !== 1024) { mem = new Uint8Array(1024).fill(0xff); fresh = true; } // the image is registered in the persistent store only when the program first writes it
+    const backend = new EEPROMMemoryBackend(1024); backend.memory.set(mem); new AVRESave(this.cpu, backend, mem, () => { if (fresh) { nvm?.set('eeprom', mem!); fresh = false; } }); // EEPROM survives Stop/Start like a power cycle
     this.usart.onByteTransmit = (v) => this.host.print(String.fromCharCode(v));
     for (const k of ['B', 'C', 'D'] as const) this.ports[k].addListener(() => this.onPort(k));
     this.twi.eventHandler = this.twiHandler();
@@ -78,7 +78,9 @@ export class AvrInterp {
       if (port === 'B' && bit > 5) continue; // PB6/PB7 are the crystal
       const p = arduinoPin(port, bit); const t = this.track(p); const st = this.ports[port].pinState(bit);
       if (st === PinState.Input || st === PinState.InputPullUp) {
-        const m = st === PinState.InputPullUp ? 'pullup' : 'in'; if (t.mode !== m) { t.mode = m; t.periodic = false; this.host.pinMode(p, m); }
+        const m = st === PinState.InputPullUp ? 'pullup' : 'in';
+        // a pin that was never driven or pulled up is simply an untouched input (reset state): it is not registered, so graphs list only pins the program really uses
+        if (t.mode !== m) { const untouched = t.mode === null && m === 'in'; t.mode = m; t.periodic = false; if (!untouched) this.host.pinMode(p, m); }
         continue;
       }
       const lvl: 0 | 1 = st === PinState.High ? 1 : 0;
@@ -162,10 +164,10 @@ export class AvrInterp {
 
 /** Mirrors EEPROM writes into the persistent array so a Stop/Start power cycle keeps them. */
 class AVRESave {
-  constructor(cpu: CPU, backend: EEPROMMemoryBackend, persist: Uint8Array) {
+  constructor(cpu: CPU, backend: EEPROMMemoryBackend, persist: Uint8Array, touched: () => void) {
     const e = new AVREEPROM(cpu, backend, eepromConfig);
     void e;
-    const orig = backend.writeMemory.bind(backend); backend.writeMemory = (addr: number, value: number) => { orig(addr, value); persist[addr] = value; };
-    const origErase = backend.eraseMemory.bind(backend); backend.eraseMemory = (addr: number) => { origErase(addr); persist[addr] = 0xff; };
+    const orig = backend.writeMemory.bind(backend); backend.writeMemory = (addr: number, value: number) => { orig(addr, value); persist[addr] = value; touched(); };
+    const origErase = backend.eraseMemory.bind(backend); backend.eraseMemory = (addr: number) => { origErase(addr); persist[addr] = 0xff; touched(); };
   }
 }

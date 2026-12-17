@@ -343,7 +343,7 @@ pub fn import_to(root: &Path, bytes: &[u8], l: &Limits) -> Result<Parsed, String
 #[tauri::command]
 pub async fn project_export_lesproj(app: tauri::AppHandle, name: String) -> Result<String, String> {
     let r = crate::projects::root(&app)?;
-    let dir = app.path().download_dir().map_err(|e| e.to_string())?.join("LES-exports");
+    let dir = crate::projects::export_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let files = crate::projects::load_from(&r, &name)?;
         let bytes = build(&name, &files, std::time::SystemTime::now())?;
