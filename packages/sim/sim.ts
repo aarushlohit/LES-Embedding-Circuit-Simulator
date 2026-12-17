@@ -3,12 +3,13 @@
 // libraries are behavioral models; no packet ever leaves this computer.
 import type { Circuit } from '../circuit/index.ts';
 import { AvrInterp } from './avrcore.ts';
+import { WasmInterp } from './wasmcore.ts';
 import { Interp, SketchError, UNO, ESP32, type Host, type PinMode, type LcdOp } from './arduino.ts';
 import { solve, emptyDrive, isMcu, pinName, BOARD_ELEC, type Drive, type Solution, type Controls } from './world.ts';
 
 export type TraceSample = { tUs: number; channel: string; volts: number };
 export type MqttEvent = { tUs: number; client: string; dir: 'connect' | 'publish' | 'subscribe' | 'deliver' | 'inject'; topic: string; payload: string };
-export type SimOptions = { /** compiled Intel HEX per UNO board id: run the REAL firmware (avr-gcc output) on the AVR emulator instead of interpreting that board's source */ hex?: Record<string, string>; /** extra sketches for additional MCU boards, keyed by component id */ extra?: Record<string, string>; /** simulated flash per MCU id (Preferences); pass the same object to a new Simulation to model a power cycle */ flash?: Record<string, Map<string, unknown>> };
+export type SimOptions = { /** compiled WebAssembly module per ESP32 board id (WebAssembly compatibility mode): runs instead of interpreting that board's source */ wasm?: Record<string, WebAssembly.Module>; /** compiled Intel HEX per UNO board id: run the REAL firmware (avr-gcc output) on the AVR emulator instead of interpreting that board's source */ hex?: Record<string, string>; /** extra sketches for additional MCU boards, keyed by component id */ extra?: Record<string, string>; /** simulated flash per MCU id (Preferences); pass the same object to a new Simulation to model a power cycle */ flash?: Record<string, Map<string, unknown>> };
 
 type LcdRec = { mcu: string; pins: number[]; cols: number; rows: number; lines: string[]; cx: number; cy: number };
 type Core = {
@@ -37,7 +38,7 @@ export class Simulation {
     this.mcuId = primary.id; this.board = primary.externalType === 'wokwi-arduino-uno' ? 'uno' : 'esp32';
     for (const m of mcus) {
       const src = m.id === primary.id ? source : Object.hasOwn(extra, m.id) ? extra[m.id] : null; if (src === null) continue;
-      this.cores.push(this.makeCore(m.id, m.externalType as keyof typeof BOARD_ELEC, src, opts.flash, opts.hex?.[m.id]));
+      this.cores.push(this.makeCore(m.id, m.externalType as keyof typeof BOARD_ELEC, src, opts.flash, opts.hex?.[m.id], opts.wasm?.[m.id]));
     }
     for (const c of this.cores) { const it: unknown = c.interp; if (it instanceof AvrInterp) it.setLcds(this.lcdSets(c)); }
   }
@@ -59,7 +60,7 @@ export class Simulation {
   /** Type into the Serial Monitor of a board (default: the primary). */
   serialIn(text: string, id = this.mcuId) { this.cores.find((c) => c.id === id)?.interp.serialIn(text); }
 
-  private makeCore(id: string, type: keyof typeof BOARD_ELEC, src: string, flash?: Record<string, Map<string, unknown>>, hex?: string): Core {
+  private makeCore(id: string, type: keyof typeof BOARD_ELEC, src: string, flash?: Record<string, Map<string, unknown>>, hex?: string, wasm?: WebAssembly.Module): Core {
     const board: 'uno' | 'esp32' = type === 'wokwi-arduino-uno' ? 'uno' : 'esp32'; const info = BOARD_ELEC[type];
     const key = (pin: number, create = true) => { const n = pinName(board, pin); if (n === null) throw new SketchError(`GPIO ${pin} does not exist on this board`, 0); const k = `${id}:${n}`; if (create) this.drives[k] ??= emptyDrive(); return k; };
     const dirty = () => { this.sol = null; };
@@ -96,7 +97,7 @@ export class Simulation {
       lib: (kind, m, a, self) => this.lib(core, kind, m, a, self),
     };
     core.readPin = (p) => { const k = key(p); const v = this.solution().v.get(k) ?? 0; return v >= info.logicV * 0.5 ? 1 : 0; };
-    core.interp = hex ? (new AvrInterp(hex, host, nvm) as unknown as Interp) : new Interp(src, host, board === 'uno' ? UNO : ESP32, { nvm }); core.gen = core.interp.run();
+    core.interp = wasm ? (new WasmInterp(wasm, host, nvm) as unknown as Interp) : hex ? (new AvrInterp(hex, host, nvm) as unknown as Interp) : new Interp(src, host, board === 'uno' ? UNO : ESP32, { nvm }); core.gen = core.interp.run();
     return core;
   }
 
