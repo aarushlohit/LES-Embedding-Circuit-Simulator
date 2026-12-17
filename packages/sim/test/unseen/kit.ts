@@ -46,8 +46,8 @@ void execFileSync;
 
 export type Rig = { sim: Simulation; board: Board; mcu: string; circuit: Circuit; at: (sec: number) => void; pin: (p: string | number) => number; led: (id: string) => { on: boolean; brightness: number; mA: number }; part: (id: string) => any;
   serial: () => string[]; edges: (p: string | number, rising?: boolean) => number[]; avgV: (p: string | number, t0: number, t1: number) => number };
-export function rig(board: Board, circuit: Circuit, src: string, opts: Partial<SimOptions> = {}): Rig {
-  const b = compile(board, src); assert.ok(b.ok, `compile failed: ${(b as { raw?: string }).raw?.slice(0, 600)}`);
+export function rig(board: Board, circuit: Circuit, src: string, opts: Partial<SimOptions> = {}, extra: { name: string; content: string }[] = []): Rig {
+  const b = compile(board, src, extra); assert.ok(b.ok, `compile failed: ${(b as { raw?: string }).raw?.slice(0, 600)}`);
   const mcu = boardId(board); const sim = new Simulation(circuit, src, { ...opts, ...(board === 'uno' ? { hex: { [mcu]: (b as { hex: string }).hex } } : { wasm: { [mcu]: (b as { wasm: WebAssembly.Module }).wasm } }) });
   const key = (p: string | number) => { const n = typeof p === 'number' ? pinName(board, p)! : p; return `${mcu}:${n}`; };
   const at = (sec: number) => { const to = sec * 1e6; for (let t = Math.floor(sim.timeUs / 40_000) * 40_000 + 40_000; t < to; t += 40_000) sim.advance(t); sim.advance(to); assert.equal(sim.error, null, `runtime error: ${sim.error?.message}`); };
