@@ -45,6 +45,8 @@ export class AvrInterp {
     this.usart.onByteTransmit = (v) => this.host.print(String.fromCharCode(v));
     for (const k of ['B', 'C', 'D'] as const) this.ports[k].addListener(() => this.onPort(k));
     this.twi.eventHandler = this.twiHandler();
+    // Wire.begin(address) would make this board an I2C slave. avr8js emulates the TWI master only, so say so instead of letting the firmware wait forever.
+    this.cpu.writeHooks[0xba] = (value) => { if (value >> 1) { this.error = new SketchError('This UNO sketch uses I2C slave mode (Wire.begin(address) / onReceive / onRequest). The AVR emulator only supports the I2C master, so this board cannot run as a slave in AVR firmware mode. Select the interpreter for this board, or use an ESP32 board as the slave.', 0); this.done = true; } return false; };
   }
 
   /** HD44780 displays wired to this board (pins = [RS, E, D4, D5, D6, D7] as Arduino pin numbers). The real LiquidCrystal library's pin traffic is decoded here. */

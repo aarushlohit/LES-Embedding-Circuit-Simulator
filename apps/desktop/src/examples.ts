@@ -1,6 +1,6 @@
 // Ready-made circuit + sketch pairs (LES-authored). Each loads wired and runnable. Created by AarushLohit.
 import { LABS } from './labs.ts';
-export type Example = { id: string; name: string; sub: string; circuit: object; sketch: string; /** sketches for additional MCU boards, keyed by component id */ sketches?: Record<string, string> };
+export type Example = { id: string; name: string; sub: string; circuit: object; sketch: string; /** sketches for additional MCU boards, keyed by component id */ sketches?: Record<string, string>; /** execution mode per extra board (e.g. the UNO I2C slave must use the interpreter: the AVR emulator has no slave mode) */ extraModes?: Record<string, 'avr' | 'wasm' | 'interp' | 'auto'> };
 const P = (type: string, id: string, left: number, top: number, attrs: Record<string, string | number> = {}) => ({ type, id, top, left, attrs });
 const W = (a: string, b: string, color = 'green') => [a, b, color, []];
 const UNO = P('wokwi-arduino-uno', 'uno', 0, 0), ESP = P('wokwi-esp32-devkit-v1', 'esp1', 0, 0);

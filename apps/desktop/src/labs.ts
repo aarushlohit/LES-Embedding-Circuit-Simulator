@@ -197,7 +197,7 @@ void loop() {
     Serial.printf("Sent 0x%02X to Slave 0x08 -> ACK Status: %d\\n", cmd, err);
   }
 }
-`, sketches: { uno1: `#include <Wire.h>
+`, extraModes: { uno1: 'interp' }, sketches: { uno1: `#include <Wire.h>
 void receiveEvent(int bytes) {
   if (Wire.available()) {
     uint8_t state = Wire.read();

@@ -157,3 +157,23 @@ test('32 a program that never returns from loop() can be stopped: virtual time a
   const r = rig(B, build(B, [], []), `void setup(){ Serial.begin(9600); } void loop(){ while(true){ } }`);
   const t0 = Date.now(); r.at(2); assert.ok(Date.now() - t0 < 20_000, 'two simulated seconds of a tight infinite loop must complete in bounded wall time'); assert.equal(r.sim.error, null);
 });
+test('33 I2C slave mode on the AVR is refused with an explicit error (not emulated), never a silent hang', { skip }, () => {
+  const r = rig(B, build(B, [], []), `#include <Wire.h>
+void rx(int n){ while(Wire.available()) Wire.read(); } void setup(){ Wire.begin(8); Wire.onReceive(rx); } void loop(){ delay(10); }`);
+  for (let t = 40_000; t < 400_000; t += 40_000) r.sim.advance(t);
+  assert.ok(r.sim.error && /I2C slave mode/.test(r.sim.error.message), r.sim.error?.message);
+});
+test('34 UNO real firmware as I2C master talks to an ESP32 (WebAssembly) slave over the wired bus', { skip: skipFor('uno') || skipFor('esp32') }, async () => {
+  const { importWokwi } = await import('../../../circuit/index.ts'); const { Simulation } = await import('../../sim.ts');
+  const j = { version: 1, parts: [{ type: 'wokwi-arduino-uno', id: 'uno', left: 0, top: 0, attrs: {} }, { type: 'wokwi-esp32-devkit-v1', id: 'esp1', left: 400, top: 0, attrs: {} }, ...ledOn('D2', 'led1').parts.map(([t, id, a], i) => ({ type: t, id, left: 420 + i * 80, top: 300, attrs: a ?? {} }))],
+    connections: [['uno:A4', 'esp1:D21', 'green', []], ['uno:A5', 'esp1:D22', 'green', []], ['uno:GND.1', 'esp1:GND.1', 'black', []], ['esp1:D2', 'r_led1:1', 'green', []], ['r_led1:2', 'led1:A', 'green', []], ['led1:C', 'esp1:GND.2', 'black', []]] };
+  const rr = importWokwi(JSON.stringify(j)); assert.ok(rr.ok, JSON.stringify(rr.ok ? [] : rr.diagnostics));
+  const master = `#include <Wire.h>
+void setup(){ Serial.begin(9600); Wire.begin(); } void loop(){ Wire.beginTransmission(9); Wire.write(1); byte e=Wire.endTransmission(); Serial.print("ack="); Serial.println(e); delay(500); Wire.beginTransmission(9); Wire.write(0); Wire.endTransmission(); delay(500); }`;
+  const slave = `#include <Wire.h>
+void rx(int n){ int v=0; while(Wire.available()) v=Wire.read(); digitalWrite(2, v); } void setup(){ pinMode(2,OUTPUT); Wire.begin((uint8_t)9); Wire.onReceive(rx); } void loop(){ delay(5); }`; // real ESP32 cores need the uint8_t cast: Wire.begin(9) means SDA=9
+  const m = compile('uno', master), sl = compile('esp32', slave); assert.ok(m.ok && sl.ok);
+  const sim = new Simulation(rr.circuit, master, { extra: { esp1: slave }, hex: { uno: (m as any).hex }, wasm: { esp1: (sl as any).wasm } });
+  for (let t = 40_000; t <= 3_000_000; t += 40_000) { sim.advance(t); if (t === 700_000) assert.ok((sim.solution().parts['led1'] as any).led.on, 'slave LED on after the master wrote 1'); if (t === 1_300_000) assert.ok(!(sim.solution().parts['led1'] as any).led.on, 'LED off after the master wrote 0'); }
+  assert.equal(sim.error, null, sim.error?.message); assert.ok(sim.serialOf('uno').includes('ack=0'), JSON.stringify(sim.serialOf('uno')));
+});

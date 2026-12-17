@@ -181,3 +181,13 @@ test('34 runtime fault (null pointer / out-of-range write) stops the program wit
   const r = rig(B, build(B, [], []), `void setup(){ Serial.begin(115200); Serial.println("before"); volatile int* p=(int*)0xFFFFFFF0; *p=1; Serial.println("after"); } void loop(){}`);
   for (let t = 40_000; t < 500_000; t += 40_000) r.sim.advance(t); assert.ok(r.sim.error, 'a trap must surface as an error'); assert.match(r.sim.error!.message, /program stopped/); assert.ok(!r.serial().includes('after'));
 });
+test('35 external library (ArduinoJson, provisioned approved library) builds, serializes and parses JSON in WebAssembly mode', { skip }, () => {
+  const r = rig(B, build(B, [], []), `#include <ArduinoJson.h>
+void setup(){ Serial.begin(115200); JsonDocument d; d["sensor"]="esp"; d["n"]=42; d["list"][0]=1.5; d["list"][1]=2; String out; serializeJson(d, out); Serial.println(out);
+  JsonDocument p; DeserializationError e = deserializeJson(p, F("{\\"temp\\":21.5,\\"ok\\":true,\\"tags\\":[\\"a\\",\\"b\\"]}")); Serial.println(e ? "parse error" : "parsed"); Serial.println((float)p["temp"]); Serial.println((bool)p["ok"]); Serial.println((const char*)p["tags"][1]); } void loop(){ delay(1000); }`);
+  r.at(0.5); assert.deepEqual(r.serial().slice(0, 5), ['{"sensor":"esp","n":42,"list":[1.5,2]}', 'parsed', '21.50', '1', 'b']);
+});
+test('36 flash strings: F() and PROGMEM tables work through Print, String and pgm_read_*', { skip }, () => {
+  const r = rig(B, build(B, [], []), `const char msg[] PROGMEM = "stored"; const uint16_t tbl[] PROGMEM = {7, 9}; void setup(){ Serial.begin(115200); Serial.println(F("flash")); String s = F("abc"); s += F("def"); Serial.println(s); Serial.println(FPSTR(msg)); Serial.println(pgm_read_word(&tbl[1])); Serial.println(strlen_P(msg)); } void loop(){ delay(1000); }`);
+  r.at(0.3); assert.deepEqual(r.serial().slice(0, 5), ['flash', 'abcdef', 'stored', '9', '6']);
+});

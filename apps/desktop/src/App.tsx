@@ -100,23 +100,34 @@ export function App() {
   const [extra, setExtra] = useState<Record<string, string>>({});
   const boardOf = (id: string) => (history.state.components.find((x) => x.id === id)?.externalType === 'wokwi-arduino-uno' ? UNO : ESP32);
   const primaryId = history.state.components.find((x) => (x.externalType === 'wokwi-esp32-devkit-v1' || x.externalType === 'wokwi-arduino-uno') && !Object.hasOwn(extra, x.id))?.id ?? '';
-  const interpErr = useMemo(() => checkSketch(sketch, boardOf(primaryId)) ?? Object.entries(extra).map(([id, src]) => { const e = checkSketch(src, boardOf(id)); return e ? Object.assign(new SketchError(`${id}: ${e.message.replace(/^line \d+: /, '')}`, e.line), { board: id }) : null; }).find(Boolean) ?? null, [sketch, extra, rev]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Execution mode of the primary board. Never changed silently: the real compiler (avr-gcc for the UNO, clang/WebAssembly for the ESP32) is used when it is installed;
+  // Execution mode per board. Never changed silently: the real compiler (avr-gcc for a UNO, clang/WebAssembly for an ESP32) is used when it is installed;
   // otherwise the compatibility interpreter is used and the UI says so. A failed compile is an error, never a fallback.
   const [execPref, setExecPref] = useState<ExecMode | 'auto'>(() => { const v = pref('execMode', 'auto'); return v === 'avr' || v === 'wasm' || v === 'interp' ? v : 'auto'; });
-  const primaryBoard = boardOf(primaryId) === UNO ? 'uno' : 'esp32';
-  const chosen = chooseMode(primaryBoard, execPref, { avr: cap('avr-compile')?.available === true, wasm: cap('wasm-compile')?.available === true });
-  const mode = chosen.mode;
-  const sketchErr = mode === 'interp' ? interpErr : null; // compiled modes: the compiler is the only judge
+  const [extraMode, setExtraMode] = useState<Record<string, ExecMode | 'auto'>>({});
+  const caps2 = { avr: cap('avr-compile')?.available === true, wasm: cap('wasm-compile')?.available === true };
+  const kindOf = (id: string): 'uno' | 'esp32' => (boardOf(id) === UNO ? 'uno' : 'esp32');
+  const modeFor = (id: string) => chooseMode(kindOf(id), id === primaryId ? execPref : extraMode[id] ?? 'auto', caps2);
+  const chosen = modeFor(primaryId); const mode = chosen.mode; const primaryBoard = kindOf(primaryId);
+  const modes: Record<string, ExecMode> = Object.fromEntries([primaryId, ...Object.keys(extra)].map((id) => [id, modeFor(id).mode]));
+  const sketchErr = useMemo(() => {
+    for (const [id, src] of [[primaryId, sketch] as const, ...Object.entries(extra)]) { if (modes[id] !== 'interp') continue; const e = checkSketch(src, boardOf(id)); if (e) return Object.assign(new SketchError(id === primaryId ? e.message.replace(/^line \d+: /, '') : `${id}: ${e.message.replace(/^line \d+: /, '')}`, e.line), { board: id === primaryId ? undefined : id }); }
+    return null;
+  }, [sketch, extra, rev, execPref, extraMode, caps2.avr, caps2.wasm]); // eslint-disable-line react-hooks/exhaustive-deps
   const [aux, setAux] = useState<SrcFile[]>([]); const [activeFile, setActiveFile] = useState(MAIN_FILE); const [newFile, setNewFile] = useState('');
   const files = useMemo<SrcFile[]>(() => [{ name: MAIN_FILE, content: sketch }, ...aux], [sketch, aux]);
-  const sim = useSketchSim(history, rev, files, extra, mode);
+  const sim = useSketchSim(history, rev, files, extra, modes, primaryId);
+  // every extra board in the circuit gets its own program (a starter template); boards removed from the circuit lose theirs
+  useEffect(() => {
+    const mcus = history.state.components.filter((c) => c.externalType === 'wokwi-arduino-uno' || c.externalType === 'wokwi-esp32-devkit-v1').map((c) => c.id);
+    const others = mcus.filter((id) => id !== primaryId);
+    setExtra((x) => { let ch = false; const n: Record<string, string> = {}; for (const id of others) { n[id] = Object.hasOwn(x, id) ? x[id] : (ch = true, 'void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); } if (Object.keys(x).some((k) => !Object.hasOwn(n, k))) ch = true; return ch ? n : x; });
+  }, [rev, primaryId]); // eslint-disable-line react-hooks/exhaustive-deps
   const usesNet = /WiFi|PubSubClient/.test(sketch), usesFlash = /Preferences/.test(sketch);
   const [serialLine, setSerialLine] = useState(''); const [lineEnd, setLineEnd] = useState<'none' | 'nl'>('none'); const [mqttTopic, setMqttTopic] = useState('fleet/asset_01/cmd'); const [mqttBody, setMqttBody] = useState('ON');
   const [armProg, setArmProg] = useState<string | undefined>(undefined);
   const loadExample = (id: string) => {
     const ex = exampleById(id); const r = importWokwi(JSON.stringify(ex.circuit)); if (!r.ok) return;
-    sim.stop(); sim.setNet({ wifi: true, broker: true }); history.apply(`Load example ${ex.name}`, () => r.circuit); bump(); setSketch(ex.sketch); setAux([]); setActiveFile(MAIN_FILE); setExtra(ex.sketches ?? {}); setProjectName(ex.id); setFitKey((k) => k + 1);
+    sim.stop(); sim.setNet({ wifi: true, broker: true }); history.apply(`Load example ${ex.name}`, () => r.circuit); bump(); setSketch(ex.sketch); setAux([]); setActiveFile(MAIN_FILE); setExtra(ex.sketches ?? {}); setExtraMode(ex.extraModes ?? {}); setProjectName(ex.id); setFitKey((k) => k + 1);
   };
   const d13 = useMemo(() => {
     if (exp === 'sandbox') return null;
@@ -175,6 +186,12 @@ export function App() {
                 setProjectName('untitled-project'); sim.stop(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setFitKey((k) => k + 1);
                 setExp('sandbox'); setPane('sketch'); setView('workspace');
               }}>+ New project</button>
+              {(['uno', 'esp32'] as const).map((k) => <button key={k} className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} aria-label={`Blank project with ${k === 'uno' ? 'Arduino UNO R3' : 'ESP32 DevKit V1'}`} onClick={() => {
+                const part = k === 'uno' ? { type: 'wokwi-arduino-uno', id: 'uno', left: 0, top: 0, attrs: {} } : { type: 'wokwi-esp32-devkit-v1', id: 'esp1', left: 0, top: 0, attrs: {} };
+                const r = importWokwi(JSON.stringify({ version: 1, parts: [part], connections: [] })); if (!r.ok) return;
+                sim.stop(); history.apply(`New blank ${k} project`, () => r.circuit); bump(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setProjectName('untitled-project'); setFitKey((n) => n + 1);
+                setExp('sandbox'); setPane('sketch'); setView('workspace');
+              }}>Blank · {k === 'uno' ? 'Arduino UNO R3' : 'ESP32 DevKit V1'}</button>)}
               <button className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} onClick={() => {
                 loadExample('blink'); setExp('sandbox'); setPane('sketch'); setView('workspace');
               }}>Arduino UNO</button>
@@ -258,11 +275,18 @@ export function App() {
                 {chosen.note && chosen.available && <p className="note" role="note">{chosen.note}</p>}
                 {sim.notes.length > 0 && <pre className="note mono" role="status">{sim.notes.join('\n')}</pre>}
               </div>); })()}
-            {pane.startsWith('sketch:') && Object.hasOwn(extra, pane.slice(7)) && (() => { const id = pane.slice(7); const e2 = checkSketch(extra[id], boardOf(id)); return (
+            {pane.startsWith('sketch:') && Object.hasOwn(extra, pane.slice(7)) && (() => { const id = pane.slice(7); const mf = modeFor(id); const kind = kindOf(id); const e2 = mf.mode === 'interp' ? checkSketch(extra[id], boardOf(id)) : null; return (
               <div className="editor sketch-pane">
-                <div className="toolbar"><strong>{id}.ino</strong><span className="note">Runs on board “{id}” ({boardOf(id).name === 'uno' ? 'Arduino UNO' : 'ESP32'}) · simulated</span></div>
+                <div className="toolbar"><strong>{id}.ino</strong><span className="note">Runs on board “{id}” ({kind === 'uno' ? 'Arduino UNO' : 'ESP32'})</span><span className="spacer" />
+                  <label className="note" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>Execution
+                    <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label={`Execution mode of ${id}`} value={extraMode[id] ?? 'auto'} onChange={(e) => setExtraMode((m) => ({ ...m, [id]: e.target.value as ExecMode | 'auto' }))}>
+                      <option value="auto">Automatic — the real compiler when installed</option>
+                      <option value={kind === 'uno' ? 'avr' : 'wasm'}>{MODE_LABEL[kind === 'uno' ? 'avr' : 'wasm']}</option>
+                      <option value="interp">{MODE_LABEL.interp}</option>
+                    </select></label></div>
                 <SketchEditor value={extra[id]} onChange={(v) => setExtra((x) => ({ ...x, [id]: v }))} errorLine={e2?.line || 0} />
-                <p className={`note sketch-status ${e2 ? 'bad' : 'ok'}`} role="status">{e2 ? `Compile error — ${e2.message}` : 'Compiles cleanly. This board starts together with the main sketch.'}</p>
+                <p className={`note sketch-status ${e2 || !mf.available ? 'bad' : 'ok'}`} role="status">{e2 ? `Compile error — ${e2.message}` : !mf.available ? (mf.note ?? 'This execution mode is not available.') : `Ready · ${MODE_LABEL[mf.mode]}. This board starts together with the main sketch.`}</p>
+                {mf.note && mf.available && <p className="note" role="note">{mf.note}</p>}
               </div>); })()}
             {pane === 'diagram' && <CircuitView history={history} rev={rev} bump={bump} d13High={d13} mode="editor" />}
             {pane === 'autofix' && <AutoFixPanel history={history} rev={rev} bump={bump} />}
@@ -299,6 +323,7 @@ export function App() {
                   {sim.notes.length > 0 && <pre className="note mono" role="status">{sim.notes.join('\n')}</pre>}
                 </div>
               </div>
+              {sim.plotChannels.length > 0 && <GraphPanel title="Serial Plotter (numbers printed on Serial, per line)" run={sim.plotRun} ids={sim.plotChannels.slice(0, 8)} liveWindowS={20} height={170} />}
               <GraphPanel title="GPIO voltages (simulated)" run={sim.run} ids={sim.channels.slice(0, 6)} stepped liveWindowS={10} height={190} />
             </>}
             {exp === 'blink' && <>

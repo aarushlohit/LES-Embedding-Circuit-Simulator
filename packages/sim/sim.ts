@@ -22,7 +22,9 @@ type Core = {
 const hexOrDec = (v: unknown, d: number) => { const s = String(v ?? '').trim(); const n = /^0x/i.test(s) ? parseInt(s, 16) : parseFloat(s); return Number.isFinite(n) ? n : d; };
 
 export class Simulation {
-  readonly cores: Core[] = []; readonly mcuId: string; readonly board: 'uno' | 'esp32';
+  readonly cores: Core[] = []; readonly mcuId: string;
+  /** Characters the primary board has printed in total (monotonic; the visible buffer is trimmed). Lets the Serial Plotter consume each line exactly once. */
+  serialTotal = 0; readonly board: 'uno' | 'esp32';
   controls: Controls = { pressed: new Set(), values: {} };
   drives: Record<string, Drive> = {};
   trace: TraceSample[] = []; mqttLog: MqttEvent[] = [];
@@ -92,7 +94,7 @@ export class Simulation {
           for (const ch of op.text) { if (l.cy < l.rows && l.cx < l.cols) { const r = l.lines[l.cy]; l.lines[l.cy] = r.slice(0, l.cx) + ch + r.slice(l.cx + 1); } l.cx++; } }
         dirty();
       },
-      print: (s) => { core.serial += s; if (core.serial.length > 20000) core.serial = core.serial.slice(-16000); },
+      print: (s) => { if (core.id === this.mcuId) this.serialTotal += s.length; core.serial += s; if (core.serial.length > 20000) core.serial = core.serial.slice(-16000); },
       i2c: { write: (_from, addr, bytes) => this.i2cWrite(core, addr, bytes), read: (_from, addr, n) => this.i2cRead(core, addr, n), probe: (_from, addr) => this.i2cTarget(core, addr) !== null },
       lib: (kind, m, a, self) => this.lib(core, kind, m, a, self),
     };

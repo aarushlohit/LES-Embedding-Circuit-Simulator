@@ -16,8 +16,8 @@ import type { SimView } from './CircuitView.tsx';
 
 export type SimStatus = 'idle' | 'running' | 'paused' | 'error';
 type Diag = { file?: string; line: number; column: number; severity: string; message: string };
-type AvrBuild = { ok: boolean; hex: string; diagnostics: Diag[]; raw: string; toolchain: string };
-type WasmBuild = { ok: boolean; wasmB64: string; diagnostics: Diag[]; raw: string; toolchain: string };
+type AvrBuild = { ok: boolean; hex: string; diagnostics: Diag[]; raw: string; toolchain: string; provisioned?: string[] };
+type WasmBuild = { ok: boolean; wasmB64: string; diagnostics: Diag[]; raw: string; toolchain: string; provisioned?: string[] };
 export type Engine = 'interpreter' | 'avr-gcc' | 'wasm';
 const b64bytes = (b: string) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
 /**
@@ -27,8 +27,9 @@ const b64bytes = (b: string) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0))
  *  - 'wasm'   real clang (host command) + Arduino-ESP32 compatibility layer, run in the WebAssembly sandbox
  *  - 'interp' the built-in interpreter (compatibility subset; single .ino only)
  */
-export function useSketchSim(history: History<Circuit>, rev: number, files: ProjectFile[], extra: Record<string, string> = {}, mode: ExecMode = 'interp') {
+export function useSketchSim(history: History<Circuit>, rev: number, files: ProjectFile[], extra: Record<string, string> = {}, modes: Record<string, ExecMode> = {}, primaryId = '') {
   const sketch = files.find((f) => /\.ino$/i.test(f.name))?.content ?? '';
+  const mode: ExecMode = modes[primaryId] ?? 'interp';
   /** The simulation (circuit solver + every board's program) lives in a Web Worker: a runaway student program cannot freeze the UI and Stop always works. */
   const worker = useRef<Worker | null>(null);
   const controls = useRef<Controls>({ pressed: new Set(), values: {}, net: { wifi: true, broker: true } }).current;
@@ -41,6 +42,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   const [serial, setSerial] = useState(''); const [timeS, setTimeS] = useState(0);
   const [run, setRun] = useState<TelemetryRun | null>(null); const [channels, setChannels] = useState<string[]>([]);
   const [speed, setSpeed] = useState(1);
+  const [plotRun, setPlotRun] = useState<TelemetryRun | null>(null); const [plotChannels, setPlotChannels] = useState<string[]>([]); const plotRef = useRef<TelemetryRun | null>(null); const plotSeq = useRef(0);
   const [building, setBuilding] = useState(false); const [engine, setEngine] = useState<Engine | null>(null); const [notes, setNotes] = useState<string[]>([]);
   const seq = useRef(0); const runId = useRef(0); const runRef = useRef<TelemetryRun | null>(null); const statusRef = useRef<SimStatus>('idle'); statusRef.current = status; const lastFrameAt = useRef(0); const mqttAll = useRef<MqttEvent[]>([]);
   const send = useCallback((m: unknown) => worker.current?.postMessage(m), []);
@@ -61,6 +63,12 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
       out.sort((a, b) => Number(BigInt(a.timeNs) - BigInt(b.timeNs)));
       rn.ingest(out, (id) => id.replace('gpio.', 'GPIO ')); setChannels([...rn.channels.keys()]);
     }
+    const pr = plotRef.current;
+    if (pr && f.plot.length) { // Serial Plotter: numbers from Serial lines, on the virtual clock
+      const out: Sample[] = []; const names: string[] = [];
+      for (const pt of f.plot) pt.values.forEach((v, i) => { const lab = pt.labels[i] ?? `series ${i + 1}`; const id = `plot.${i}`; names[i] = lab; out.push({ runId: pr.runId, channelId: id, seq: ++plotSeq.current, timeNs: String(Math.round(pt.tUs * 1000)), clock: 'simulation', value: v, unit: 'value', source: 'behavioral', quality: 'valid' }); });
+      out.sort((a, b) => Number(BigInt(a.timeNs) - BigInt(b.timeNs))); pr.ingest(out, (id) => names[Number(id.split('.')[1])] ?? id); setPlotChannels([...pr.channels.keys()]);
+    }
     if (f.error) { setError({ message: f.error.message, line: f.error.line }); setStatus('error'); }
   }, [flash]);
 
@@ -71,7 +79,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   };
   const start = useCallback(() => {
     if (statusRef.current === 'paused' && worker.current) { send({ t: 'resume' }); setStatus('running'); return; }
-    const launch = (eng: Engine, opts: { hex?: string; wasm?: WebAssembly.Module } = {}, primary?: string) => {
+    const launch = (eng: Engine, hex: Record<string, string> = {}, wasm: Record<string, WebAssembly.Module> = {}) => {
       killWorker(); setError(null);
       try {
         const w = new Worker(new URL('./simWorker.ts', import.meta.url), { type: 'module' }); worker.current = w; mqttAll.current = []; setMqtt([]);
@@ -82,35 +90,39 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
           else if (m.t === 'stopped') { for (const [k, v] of Object.entries(m.flash)) flash[k] = v; }
         };
         w.onerror = (e) => { killWorker(); setView(null); setError({ message: `simulation worker failed: ${e.message}`, line: 0 }); setStatus('error'); };
-        setEngine(eng); runId.current += 1; const r = new TelemetryRun(`sketch${runId.current}`, 'behavioral'); runRef.current = r; setRun(r); setChannels([]); seq.current = 0; lastFrameAt.current = performance.now(); setSerial(''); setTimeS(0);
+        setEngine(eng); runId.current += 1; const r = new TelemetryRun(`sketch${runId.current}`, 'behavioral'); runRef.current = r; setRun(r); setChannels([]); seq.current = 0; const pr = new TelemetryRun(`serial${runId.current}`, 'behavioral'); plotRef.current = pr; setPlotRun(pr); setPlotChannels([]); plotSeq.current = 0; lastFrameAt.current = performance.now(); setSerial(''); setTimeS(0);
         setStatus('running');
-        w.postMessage({ t: 'start', circuit: history.state, sketch, extra, flash, hex: opts.hex && primary ? { [primary]: opts.hex } : undefined, wasm: opts.wasm && primary ? { [primary]: opts.wasm } : undefined, controls: ctl(), speed });
+        w.postMessage({ t: 'start', circuit: history.state, sketch, extra, flash, hex: Object.keys(hex).length ? hex : undefined, wasm: Object.keys(wasm).length ? wasm : undefined, controls: ctl(), speed });
       } catch (e) { killWorker(); setView(null); fail(e); }
     };
-    const pm = history.state.components.find((c) => (c.externalType === 'wokwi-arduino-uno' || c.externalType === 'wokwi-esp32-devkit-v1') && !Object.hasOwn(extra, c.id));
-    const primary = pm?.id; setNotes([]); setError(null);
-    if (mode === 'avr' && primary) {
-      setBuilding(true);
-      call<AvrBuild>('avr_compile', { files }).then((b) => {
-        setBuilding(false);
-        if (!b.ok) { const errs = b.diagnostics.filter((d) => d.severity === 'error'); compileError(errs[0], errs.slice(1), b.raw); return; }
-        setNotes(b.diagnostics.map((d) => `${d.file ?? 'sketch.ino'}:${d.line}: warning: ${d.message}`).slice(0, 6)); launch('avr-gcc', { hex: b.hex }, primary);
-      }).catch((e) => { setBuilding(false); fail(e); });
-      return;
-    }
-    if (mode === 'wasm' && primary) {
-      setBuilding(true);
-      const inos = files.filter((f) => /\.ino$/i.test(f.name)); const wfiles = [{ name: 'sketch.ino.cpp', content: buildSketchCpp(inos) }, ...files.filter((f) => !/\.ino$/i.test(f.name))];
-      call<WasmBuild>('wasm_compile', { files: wfiles }).then(async (b) => {
-        if (!b.ok) { setBuilding(false); const errs = b.diagnostics.filter((d) => d.severity === 'error'); compileError(errs[0], errs.slice(1), b.raw); return; }
-        const module = await WebAssembly.compile(b64bytes(b.wasmB64)); setBuilding(false);
-        setNotes(b.diagnostics.map((d) => `${d.file}:${d.line}: warning: ${d.message}`).slice(0, 6)); launch('wasm', { wasm: module }, primary);
-      }).catch((e) => { setBuilding(false); fail(e); });
-      return;
-    }
-    if (files.some((f) => !/\.ino$/i.test(f.name)) || files.filter((f) => /\.ino$/i.test(f.name)).length > 1) { fail(new SketchError('The interpreter runs a single .ino file only. Use the compiled execution mode for projects with .cpp/.h files or several .ino tabs.', 0)); return; }
-    launch('interpreter');
-  }, [history, sketch, files, extra, flash, controls, fail, mode, speed, send, killWorker, onFrame, ctl]); // eslint-disable-line react-hooks/exhaustive-deps
+    // every board with a compiled mode is built first (sequentially); the interpreter runs the rest. A failed build is an error: nothing falls back to another engine.
+    const ids = [primaryId, ...Object.keys(extra)].filter((id, i, a) => id && a.indexOf(id) === i && history.state.components.some((c) => c.id === id));
+    const bfiles = (id: string): ProjectFile[] => (id === primaryId ? files : [{ name: 'sketch.ino', content: extra[id] ?? '' }]);
+    const jobs = ids.filter((id) => modes[id] === 'avr' || modes[id] === 'wasm'); setNotes([]); setError(null);
+    const primaryEngine: Engine = mode === 'avr' ? 'avr-gcc' : mode === 'wasm' ? 'wasm' : 'interpreter';
+    if (modes[primaryId] === 'interp' && (files.some((f) => !/\.ino$/i.test(f.name)) || files.filter((f) => /\.ino$/i.test(f.name)).length > 1)) { fail(new SketchError('The interpreter runs a single .ino file only. Use the compiled execution mode for projects with .cpp/.h files or several .ino tabs.', 0)); return; }
+    if (!jobs.length) { launch(primaryEngine); return; }
+    setBuilding(true);
+    (async () => {
+      const hex: Record<string, string> = {}; const wasm: Record<string, WebAssembly.Module> = {}; const warn: string[] = [];
+      for (const id of jobs) {
+        const tag = id === primaryId ? '' : `[${id}] `;
+        if (modes[id] === 'avr') {
+          const b = await call<AvrBuild>('avr_compile', { files: bfiles(id) });
+          if (!b.ok) { const errs = b.diagnostics.filter((d) => d.severity === 'error'); setBuilding(false); compileError(errs[0] && tag ? { ...errs[0], message: `${tag}${errs[0].message}`, file: undefined } : errs[0], errs.slice(1), b.raw); return; }
+          if (b.provisioned?.length) warn.push(...b.provisioned.map((n) => `${tag}installed approved library “${n}” (one-time download from the Arduino library index; offline afterwards)`));
+          hex[id] = b.hex; warn.push(...b.diagnostics.map((d) => `${tag}${d.file ?? 'sketch.ino'}:${d.line}: warning: ${d.message}`));
+        } else {
+          const fl = bfiles(id); const inos = fl.filter((f) => /\.ino$/i.test(f.name)); const wfiles = [{ name: 'sketch.ino.cpp', content: buildSketchCpp(inos) }, ...fl.filter((f) => !/\.ino$/i.test(f.name))];
+          const b = await call<WasmBuild>('wasm_compile', { files: wfiles });
+          if (!b.ok) { const errs = b.diagnostics.filter((d) => d.severity === 'error'); setBuilding(false); compileError(errs[0] && tag ? { ...errs[0], message: `${tag}${errs[0].message}`, file: undefined } : errs[0], errs.slice(1), b.raw); return; }
+          if (b.provisioned?.length) warn.push(...b.provisioned.map((n) => `${tag}installed approved library “${n}” (one-time download from the Arduino library index; offline afterwards)`));
+          wasm[id] = await WebAssembly.compile(b64bytes(b.wasmB64)); warn.push(...b.diagnostics.map((d) => `${tag}${d.file}:${d.line}: warning: ${d.message}`));
+        }
+      }
+      setBuilding(false); setNotes(warn.slice(0, 6)); launch(primaryEngine, hex, wasm);
+    })().catch((e) => { setBuilding(false); fail(e); });
+  }, [history, sketch, files, extra, flash, controls, fail, mode, modes, primaryId, speed, send, killWorker, onFrame, ctl]); // eslint-disable-line react-hooks/exhaustive-deps
   const pause = useCallback(() => { send({ t: 'pause' }); setStatus('paused'); }, [send]);
   const stop = useCallback(() => {
     const w = worker.current; if (w) { w.postMessage({ t: 'stop' }); setTimeout(() => { if (worker.current === w) killWorker(); }, 400); } // the worker returns the flash image; a hung one is terminated
@@ -137,5 +149,5 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   const setNet = useCallback((n: Partial<{ wifi: boolean; broker: boolean }>) => { controls.net = { ...(controls.net ?? { wifi: true, broker: true }), ...n }; setNetState(controls.net); send({ t: 'controls', controls: ctl() }); }, [controls, send, ctl]);
   const mqttInject = useCallback((topic: string, payload: string) => { send({ t: 'mqttInject', topic, payload }); }, [send]);
   const eraseFlash = useCallback(() => { for (const k of Object.keys(flash)) delete flash[k]; send({ t: 'eraseFlash' }); }, [flash, send]);
-  return { building, engine, notes, mqtt, net, setNet, serialIn, mqttInject, eraseFlash, status, error, view, serial, timeS, run, channels, controls, speed, setSpeed, start, pause, stop, press, setValue, clearSerial: () => { send({ t: 'clearSerial' }); setSerial(''); } };
+  return { plotRun, plotChannels, building, engine, notes, mqtt, net, setNet, serialIn, mqttInject, eraseFlash, status, error, view, serial, timeS, run, channels, controls, speed, setSpeed, start, pause, stop, press, setValue, clearSerial: () => { send({ t: 'clearSerial' }); setSerial(''); } };
 }

@@ -77,11 +77,31 @@ typedef bool boolean; typedef uint8_t byte; typedef uint16_t word;
 #define DEG_TO_RAD 0.017453292519943295769236907684886
 #define RAD_TO_DEG 57.295779513082320876798154814105
 #define EULER 2.718281828459045235360287471352
-#define F(x) (x)
+class __FlashStringHelper;  // Arduino's marker type for strings in flash (here: ordinary memory)
+#define FPSTR(p) (reinterpret_cast<const __FlashStringHelper*>(p))
 #define PROGMEM
 #define PSTR(x) (x)
+#define F(x) FPSTR(PSTR(x))
+typedef const char* PGM_P; typedef const void* PGM_VOID_P;
 #define pgm_read_byte(a) (*(const uint8_t*)(a))
 #define pgm_read_word(a) (*(const uint16_t*)(a))
+#define pgm_read_dword(a) (*(const uint32_t*)(a))
+#define pgm_read_float(a) (*(const float*)(a))
+#define pgm_read_ptr(a) (*(void* const*)(a))
+#define pgm_read_byte_near pgm_read_byte
+#define pgm_read_word_near pgm_read_word
+#define pgm_read_dword_near pgm_read_dword
+#define strlen_P strlen
+#define strcmp_P strcmp
+#define strncmp_P strncmp
+#define strcpy_P strcpy
+#define strncpy_P strncpy
+#define strcat_P strcat
+#define memcpy_P memcpy
+#define memcmp_P memcmp
+#define sprintf_P sprintf
+#define snprintf_P snprintf
+#define vsnprintf_P vsnprintf
 #define IRAM_ATTR
 #define DRAM_ATTR
 #define RTC_DATA_ATTR
@@ -196,7 +216,7 @@ extern "C" __attribute__((export_name("les_call_timer"))) inline void les_call_t
 // ---------------------------------------------------------------- String (Arduino-compatible)
 class String {
  public:
-  String() {} String(const char* s) : s_(s ? s : "") {} String(const String& o) : s_(o.s_) {} String(char c) : s_(1, c) {}
+  String() {} String(const char* s) : s_(s ? s : "") {} String(const __FlashStringHelper* f) : s_(f ? (const char*)f : "") {} String(const String& o) : s_(o.s_) {} String(char c) : s_(1, c) {}
   String(const std::string& s) : s_(s) {}
   explicit String(unsigned char v, unsigned char base = 10) { s_ = num((unsigned long)v, base); } explicit String(int v, unsigned char base = 10) { s_ = v < 0 && base == 10 ? "-" + num((unsigned long)-(long)v, base) : num((unsigned long)v, base); }
   explicit String(unsigned int v, unsigned char base = 10) { s_ = num(v, base); } explicit String(long v, unsigned char base = 10) { s_ = v < 0 && base == 10 ? "-" + num((unsigned long)-v, base) : num((unsigned long)v, base); }
@@ -206,7 +226,7 @@ class String {
   unsigned int length() const { return (unsigned)s_.size(); } const char* c_str() const { return s_.c_str(); } bool isEmpty() const { return s_.empty(); }
   char charAt(unsigned i) const { return i < s_.size() ? s_[i] : 0; } char operator[](unsigned i) const { return charAt(i); } char& operator[](unsigned i) { return s_[i]; }
   void setCharAt(unsigned i, char c) { if (i < s_.size()) s_[i] = c; }
-  bool concat(const String& o) { s_ += o.s_; return true; } bool concat(const char* c) { if (c) s_ += c; return true; } bool concat(char c) { s_ += c; return true; }
+  bool concat(const __FlashStringHelper* f) { if (f) s_ += (const char*)f; return true; } String& operator+=(const __FlashStringHelper* f) { concat(f); return *this; } bool concat(const String& o) { s_ += o.s_; return true; } bool concat(const char* c) { if (c) s_ += c; return true; } bool concat(char c) { s_ += c; return true; }
   bool concat(int v) { s_ += String(v).s_; return true; } bool concat(unsigned v) { s_ += String(v).s_; return true; } bool concat(long v) { s_ += String(v).s_; return true; } bool concat(unsigned long v) { s_ += String(v).s_; return true; } bool concat(float v) { s_ += String(v).s_; return true; } bool concat(double v) { s_ += String(v).s_; return true; }
   String& operator+=(const String& o) { s_ += o.s_; return *this; } String& operator+=(const char* c) { concat(c); return *this; } String& operator+=(char c) { s_ += c; return *this; }
   String& operator+=(int v) { concat(v); return *this; } String& operator+=(unsigned v) { concat(v); return *this; } String& operator+=(long v) { concat(v); return *this; } String& operator+=(unsigned long v) { concat(v); return *this; } String& operator+=(float v) { concat(v); return *this; } String& operator+=(double v) { concat(v); return *this; }
@@ -244,7 +264,7 @@ class Print {
   virtual size_t write(const uint8_t* b, size_t n) { size_t k = 0; while (n--) k += write(*b++); return k; }
   size_t write(const char* s) { return s ? write((const uint8_t*)s, strlen(s)) : 0; } size_t write(const char* b, size_t n) { return write((const uint8_t*)b, n); }
   size_t print(const Printable& x) { return x.printTo(*this); }
-  size_t print(const char* s) { return write(s); } size_t print(const String& s) { return write((const uint8_t*)s.c_str(), s.length()); } size_t print(char c) { return write((uint8_t)c); }
+  size_t print(const __FlashStringHelper* f) { return write((const char*)f); } size_t print(const char* s) { return write(s); } size_t print(const String& s) { return write((const uint8_t*)s.c_str(), s.length()); } size_t print(char c) { return write((uint8_t)c); }
   size_t print(unsigned char v, int base = DEC) { return printNum((unsigned long)v, base); } size_t print(int v, int base = DEC) { return printSigned(v, base); } size_t print(unsigned int v, int base = DEC) { return printNum(v, base); }
   size_t print(long v, int base = DEC) { return printSigned(v, base); } size_t print(unsigned long v, int base = DEC) { return printNum(v, base); }
   size_t print(long long v, int base = DEC) { return printSigned(v, base); } size_t print(unsigned long long v, int base = DEC) { return printNum(v, base); }

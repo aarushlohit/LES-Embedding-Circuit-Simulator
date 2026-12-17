@@ -10,6 +10,7 @@
 
 pub mod arm_run;
 pub mod avr_compile;
+pub mod libs;
 pub mod wasm_compile;
 pub mod motor_run;
 pub mod lesproj;

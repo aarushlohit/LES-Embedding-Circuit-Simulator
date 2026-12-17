@@ -51,6 +51,8 @@ pub struct WasmBuild {
     pub diagnostics: Vec<Diagnostic>,
     pub raw: String,
     pub toolchain: String,
+    /// Approved libraries installed for this build (one-time download from the official Arduino library index).
+    pub provisioned: Vec<String>,
 }
 
 pub fn root() -> Option<PathBuf> {
@@ -144,10 +146,25 @@ pub fn compile_with(root: Option<&Path>, clang: Option<&Path>, files: &[SourceFi
             srcs.push(src.join(&f.name).to_string_lossy().into_owned());
         }
     }
+    // approved header-only libraries (ArduinoJson): installed once if missing, then added to the include path
+    let mut provisioned: Vec<String> = Vec::new();
+    let sources: Vec<&str> = files.iter().map(|f| f.content.as_str()).collect();
+    if let Some(cli) = crate::avr_compile::cli() {
+        for a in crate::libs::missing(&sources, true) {
+            if let Ok(n) = crate::libs::provision(&cli, a) {
+                provisioned.push(n);
+            }
+        }
+    }
+    let heads: Vec<String> = sources.iter().flat_map(|s| crate::libs::included_headers(s)).collect();
+    let lib_includes: Vec<String> = crate::libs::APPROVED.iter().filter(|a| a.wasm && heads.iter().any(|h| h == a.header)).filter_map(|a| crate::libs::lib_dir(a)).map(|d| d.join("src")).filter(|d| d.is_dir()).map(|d| d.to_string_lossy().into_owned()).collect();
     let lib = root.join("usr/lib/wasm32-wasi");
     let s = |p: PathBuf| p.to_string_lossy().into_owned();
     let out_raw = dir.path().join("raw.wasm");
     let mut args: Vec<String> = ["--target=wasm32-wasi", "-std=gnu++17", "-O1", "-fno-exceptions", "-fno-rtti", "-Wall", "-Wno-unused-function", "-Wno-unused-variable", "-nostdlib", "-nostdlib++"].map(String::from).to_vec();
+    for d in &lib_includes {
+        args.extend(["-isystem".into(), d.clone()]);
+    }
     args.extend(["-I".into(), s(shim.clone()), "-I".into(), s(src.clone()), "-isystem".into(), s(root.join("usr/include/wasm32-wasi/c++/v1")), "-isystem".into(), s(root.join("usr/include/wasm32-wasi"))]);
     args.push(format!("-fuse-ld={}", s(root.join("usr/bin/wasm-ld-19"))));
     args.extend(["-Wl,--no-entry".into(), "-Wl,--allow-undefined".into()]);
@@ -161,7 +178,7 @@ pub fn compile_with(root: Option<&Path>, clang: Option<&Path>, files: &[SourceFi
     let diagnostics = parse_clang(&out);
     if !ok || !out_raw.is_file() {
         let raw = if diagnostics.iter().any(|d| d.severity == "error") { String::new() } else { out.chars().rev().take(1500).collect::<Vec<_>>().into_iter().rev().collect() };
-        return Ok(WasmBuild { ok: false, wasm_b64: String::new(), diagnostics, raw, toolchain });
+        return Ok(WasmBuild { ok: false, wasm_b64: String::new(), diagnostics, raw, toolchain, provisioned });
     }
     // asyncify: lets delay() and friends suspend the program (a virtual-time scheduler, not a real sleep)
     let out_final = dir.path().join("out.wasm");
@@ -174,14 +191,14 @@ pub fn compile_with(root: Option<&Path>, clang: Option<&Path>, files: &[SourceFi
         Duration::from_secs(120),
     )?;
     if !ok2 || !out_final.is_file() {
-        return Ok(WasmBuild { ok: false, wasm_b64: String::new(), diagnostics, raw: format!("wasm-opt failed: {}", out2.chars().take(600).collect::<String>()), toolchain });
+        return Ok(WasmBuild { ok: false, wasm_b64: String::new(), diagnostics, raw: format!("wasm-opt failed: {}", out2.chars().take(600).collect::<String>()), toolchain, provisioned });
     }
     let m = std::fs::metadata(&out_final).map_err(|e| e.to_string())?;
     if m.len() > MAX_WASM {
         return Err("compiled module is unexpectedly large".into());
     }
     let bytes = std::fs::read(&out_final).map_err(|e| e.to_string())?;
-    Ok(WasmBuild { ok: true, wasm_b64: b64(&bytes), diagnostics: diagnostics.into_iter().filter(|d| d.severity == "warning").collect(), raw: String::new(), toolchain })
+    Ok(WasmBuild { ok: true, wasm_b64: b64(&bytes), diagnostics: diagnostics.into_iter().filter(|d| d.severity == "warning").collect(), raw: String::new(), toolchain, provisioned })
 }
 
 /// Capability probe: toolchain root + clang present. Cached for the session.

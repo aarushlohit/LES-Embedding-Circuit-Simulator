@@ -24,14 +24,21 @@ export function parseClang(out: string): Diagnostic[] {
   return v.slice(0, 40);
 }
 
-export function compileWasm(files: ProjectFile[], extraIncludes: string[] = []): WasmBuild {
+/** Approved header-only libraries usable in WebAssembly mode (mirrors apps/desktop/src-tauri/src/libs.rs): header -> folder under the Arduino user libraries directory. */
+const WASM_LIBS: Record<string, string> = { 'ArduinoJson.h': 'ArduinoJson' };
+function approvedIncludes(files: ProjectFile[]): string[] {
+  const user = process.env.ARDUINO_DIRECTORIES_USER ?? join(homedir(), 'Arduino'); const out: string[] = [];
+  for (const [h, dir] of Object.entries(WASM_LIBS)) if (files.some((f) => new RegExp(`#\\s*include\\s*[<"]${h.replace('.', '\\.')}[>"]`).test(f.content)) && existsSync(join(user, 'libraries', dir, 'src'))) out.push(join(user, 'libraries', dir, 'src'));
+  return out;
+}
+export function compileWasm(files: ProjectFile[], extraIncludes: string[] = approvedIncludes(files)): WasmBuild {
   const R = toolchainRoot(), L = join(R, 'usr/lib/wasm32-wasi'); const dir = mkdtempSync(join(tmpdir(), 'les-wasm-')); mkdirSync(join(dir, 'src'));
   const inos = files.filter((f) => /\.ino$/i.test(f.name)); const others = files.filter((f) => !/\.ino$/i.test(f.name));
   writeFileSync(join(dir, 'src', 'sketch.ino.cpp'), buildSketchCpp(inos));
   for (const f of others) writeFileSync(join(dir, 'src', f.name.replace(/[^\w.\-]/g, '_')), f.content);
   const srcs = ['sketch.ino.cpp', ...others.filter((f) => /\.(cpp|cc|cxx)$/i.test(f.name)).map((f) => f.name.replace(/[^\w.\-]/g, '_'))].map((s) => join(dir, 'src', s));
   const exports = ['les_run', 'les_call_isr', 'les_call_timer', 'les_async_buf', 'les_wire_rxbuf', 'les_wire_deliver', 'les_wire_request', 'les_wire_replybuf', 'les_scratch', 'les_mqtt_deliver', '_initialize'];
-  const args = ['--target=wasm32-wasi', '-std=gnu++17', '-O1', '-fno-exceptions', '-fno-rtti', '-Wall', '-Wno-unused-function', '-Wno-unused-variable', '-nostdlib', '-nostdlib++', '-I', SHIM_DIR, '-I', join(dir, 'src'), ...extraIncludes.flatMap((i) => ['-I', i]),
+  const args = ['--target=wasm32-wasi', '-std=gnu++17', '-O1', '-fno-exceptions', '-fno-rtti', '-Wall', '-Wno-unused-function', '-Wno-unused-variable', '-nostdlib', '-nostdlib++', '-I', SHIM_DIR, '-I', join(dir, 'src'), ...extraIncludes.flatMap((i) => ['-isystem', i]),
     '-isystem', join(R, 'usr/include/wasm32-wasi/c++/v1'), '-isystem', join(R, 'usr/include/wasm32-wasi'), `-fuse-ld=${join(R, 'usr/bin/wasm-ld-19')}`, '-Wl,--no-entry', '-Wl,--allow-undefined', ...exports.map((e) => `-Wl,--export=${e}`),
     join(L, 'crt1-reactor.o'), ...srcs, `-L${L}`, '-lc++', '-lc++abi', '-lc', join(R, 'usr/lib/llvm-19/lib/clang/19/lib/wasi/libclang_rt.builtins-wasm32.a'), '-o', join(dir, 'raw.wasm')];
   const c = spawnSync('clang++', args, { encoding: 'utf8', timeout: 120_000, maxBuffer: 8 << 20 });

@@ -31,6 +31,8 @@ pub struct AvrBuild {
     /// Raw compiler text when no line-numbered diagnostic could be extracted.
     pub raw: String,
     pub toolchain: String,
+    /// Approved libraries installed for this build (one-time download from the official Arduino library index).
+    pub provisioned: Vec<String>,
 }
 
 pub fn cli() -> Option<PathBuf> {
@@ -113,6 +115,14 @@ pub fn compile_with(cli: Option<&Path>, files: &[SourceFile]) -> Result<AvrBuild
     let build = dir.path().join("build");
     let cache = std::env::temp_dir().join("les-avr-build-cache");
     let _ = std::fs::create_dir_all(&cache);
+    let mut provisioned: Vec<String> = Vec::new();
+    let mut note = String::new();
+    for a in crate::libs::missing(&files.iter().map(|f| f.content.as_str()).collect::<Vec<_>>(), false) {
+        match crate::libs::provision(cli, a) {
+            Ok(n) => provisioned.push(n),
+            Err(e) => note = e,
+        }
+    }
     let (ok, out) = run_bounded(
         cli,
         &["compile", "--fqbn", "arduino:avr:uno", "--warnings", "default", "--build-path", build.to_str().ok_or("bad path")?, "--build-cache-path", cache.to_str().ok_or("bad path")?, sk.to_str().ok_or("bad path")?],
@@ -127,11 +137,11 @@ pub fn compile_with(cli: Option<&Path>, files: &[SourceFile]) -> Result<AvrBuild
             return Err("compiled firmware is unexpectedly large".into());
         }
         let hex = std::fs::read_to_string(&hex_path).map_err(|e| e.to_string())?;
-        return Ok(AvrBuild { ok: true, hex, diagnostics: parse_diagnostics(&out).into_iter().filter(|d| d.severity == "warning").collect(), raw: String::new(), toolchain });
+        return Ok(AvrBuild { ok: true, hex, diagnostics: parse_diagnostics(&out).into_iter().filter(|d| d.severity == "warning").collect(), raw: String::new(), toolchain, provisioned });
     }
     let diagnostics = parse_diagnostics(&out);
     let raw = if diagnostics.iter().any(|d| d.severity == "error") { String::new() } else { out.chars().rev().take(1500).collect::<Vec<_>>().into_iter().rev().collect() };
-    Ok(AvrBuild { ok: false, hex: String::new(), diagnostics, raw, toolchain })
+    Ok(AvrBuild { ok: false, hex: String::new(), diagnostics, raw: if note.is_empty() { raw } else { format!("{note}\n{raw}") }, toolchain, provisioned })
 }
 
 /// Capability probe: arduino-cli present and the arduino:avr core installed. Cached for the session.
