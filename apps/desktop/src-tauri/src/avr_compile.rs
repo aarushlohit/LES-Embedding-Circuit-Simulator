@@ -3,6 +3,7 @@
 //! Needs `arduino-cli` and the `arduino:avr` core on this computer (LES_ARDUINO_CLI, or PATH); not bundled yet. Created by AarushLohit.
 
 use crate::tools::{run_bounded, JobSlot, TempDir};
+use crate::wasm_compile::SourceFile;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -12,6 +13,8 @@ const MAX_HEX: u64 = 2 * 1024 * 1024;
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Diagnostic {
+    /// Student file the message is about (`sketch.ino`, `led.cpp`, ...).
+    pub file: String,
     pub line: u32,
     pub column: u32,
     pub severity: String,
@@ -67,20 +70,20 @@ pub fn check_source(src: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Turn gcc output (`.../sketch.ino:12:5: error: message`) into line-numbered diagnostics for the editor.
+/// Turn gcc output (`.../sketch/led.cpp:12:5: error: message`) into line-numbered diagnostics for the editor.
 pub fn parse_diagnostics(out: &str) -> Vec<Diagnostic> {
     let mut v = Vec::new();
     for l in out.lines() {
-        let Some(k) = l.find("sketch.ino:") else { continue };
-        let rest = &l[k + "sketch.ino:".len()..];
-        let mut it = rest.splitn(4, ':');
-        let (Some(a), Some(b), Some(c), Some(d)) = (it.next(), it.next(), it.next(), it.next()) else { continue };
+        let Some(k) = l.find("/sketch/").map(|k| k + "/sketch/".len()).or_else(|| l.find("sketch.ino:").map(|_| 0)) else { continue };
+        let rest = &l[k..];
+        let mut it = rest.splitn(5, ':');
+        let (Some(f), Some(a), Some(b), Some(c), Some(d)) = (it.next(), it.next(), it.next(), it.next(), it.next()) else { continue };
         let (Ok(line), Ok(column)) = (a.trim().parse::<u32>(), b.trim().parse::<u32>()) else { continue };
         let sev = c.trim();
         if sev != "error" && sev != "fatal error" && sev != "warning" {
             continue;
         }
-        v.push(Diagnostic { line, column, severity: if sev == "warning" { "warning".into() } else { "error".into() }, message: d.trim().chars().take(300).collect() });
+        v.push(Diagnostic { file: f.rsplit('/').next().unwrap_or(f).to_string(), line, column, severity: if sev == "warning" { "warning".into() } else { "error".into() }, message: d.trim().chars().take(300).collect() });
         if v.len() >= 30 {
             break;
         }
@@ -88,13 +91,25 @@ pub fn parse_diagnostics(out: &str) -> Vec<Diagnostic> {
     v
 }
 
-pub fn compile_with(cli: Option<&Path>, source: &str) -> Result<AvrBuild, String> {
+pub fn compile_with(cli: Option<&Path>, files: &[SourceFile]) -> Result<AvrBuild, String> {
     let cli = cli.ok_or("arduino-cli was not found (install arduino-cli with the arduino:avr core, or set LES_ARDUINO_CLI)")?;
-    check_source(source)?;
+    crate::wasm_compile::check_files(files)?;
+    if !files.iter().any(|f| f.name.to_ascii_lowercase().ends_with(".ino")) {
+        return Err("a UNO project needs a sketch.ino".into());
+    }
     let dir = TempDir::new("avr").map_err(|e| e.to_string())?;
     let sk = dir.path().join("sketch");
     std::fs::create_dir(&sk).map_err(|e| e.to_string())?;
-    std::fs::write(sk.join("sketch.ino"), source).map_err(|e| e.to_string())?;
+    // arduino-cli wants the main file to be <folder>.ino: the first .ino is the main sketch; further .ino tabs, .cpp and .h keep their names.
+    let mut main_done = false;
+    for f in files {
+        let is_ino = f.name.to_ascii_lowercase().ends_with(".ino");
+        let name = if is_ino && !main_done { main_done = true; "sketch.ino".to_string() } else { f.name.clone() };
+        if name == "sketch.ino" && !is_ino {
+            return Err("a file named sketch.ino must be the main .ino file".into());
+        }
+        std::fs::write(sk.join(&name), &f.content).map_err(|e| e.to_string())?;
+    }
     let build = dir.path().join("build");
     let cache = std::env::temp_dir().join("les-avr-build-cache");
     let _ = std::fs::create_dir_all(&cache);
@@ -136,11 +151,11 @@ pub fn availability() -> (bool, String) {
 }
 
 #[tauri::command]
-pub async fn avr_compile(source: String) -> Result<AvrBuild, String> {
+pub async fn avr_compile(files: Vec<SourceFile>) -> Result<AvrBuild, String> {
     let slot = JobSlot::acquire()?;
     tauri::async_runtime::spawn_blocking(move || {
         let _slot = slot;
-        compile_with(cli().as_deref(), &source)
+        compile_with(cli().as_deref(), &files)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -174,7 +189,7 @@ mod tests {
 
     #[test]
     fn without_arduino_cli_it_is_a_clear_error() {
-        let e = compile_with(None, "void setup(){}void loop(){}").unwrap_err();
+        let e = compile_with(None, &[SourceFile { name: "sketch.ino".into(), content: "void setup(){}void loop(){}".into() }]).unwrap_err();
         assert!(e.contains("arduino-cli was not found"), "{e}");
     }
 
@@ -183,10 +198,13 @@ mod tests {
     fn real_compile_ok_and_real_error_lines() {
         let Some(c) = cli() else { eprintln!("NOT RUN: arduino-cli not found"); return };
         if !availability().0 { eprintln!("NOT RUN: arduino:avr core missing"); return }
-        let good = compile_with(Some(&c), "struct P{int a;}; class L{public: L(int p){pinMode(p,OUTPUT);} }; L l(13); void setup(){} void loop(){ P p{1}; digitalWrite(13, p.a); }").unwrap();
-        assert!(good.ok && good.hex.starts_with(":"), "{:?}", good.raw);
-        let bad = compile_with(Some(&c), "void setup(){ Serial.begin(9600) }\nvoid loop(){}\n").unwrap();
+        let sf = |n: &str, c: &str| SourceFile { name: n.into(), content: c.into() };
+        let good = compile_with(Some(&c), &[sf("sketch.ino", "#include \"led.h\"\nvoid setup(){ pinMode(13,OUTPUT);} void loop(){ digitalWrite(13, twice(1)); }"), sf("led.h", "int twice(int x);\n"), sf("led.cpp", "#include \"led.h\"\nint twice(int x){ return x*2; }\n")]).unwrap();
+        assert!(good.ok && good.hex.starts_with(":"), "{:?} {}", good.diagnostics, good.raw);
+        let bad = compile_with(Some(&c), &[sf("sketch.ino", "void setup(){ Serial.begin(9600) }\nvoid loop(){}\n")]).unwrap();
         assert!(!bad.ok && bad.hex.is_empty());
-        assert!(bad.diagnostics.iter().any(|d| d.severity == "error" && d.line == 1), "{:?} {}", bad.diagnostics, bad.raw);
+        assert!(bad.diagnostics.iter().any(|d| d.severity == "error" && d.line == 1 && d.file == "sketch.ino"), "{:?} {}", bad.diagnostics, bad.raw);
+        let bad2 = compile_with(Some(&c), &[sf("sketch.ino", "void setup(){} void loop(){}"), sf("oops.cpp", "int f(){ return missing_var; }\n")]).unwrap();
+        assert!(bad2.diagnostics.iter().any(|d| d.file == "oops.cpp" && d.line == 1), "{:?}", bad2.diagnostics);
     }
 }

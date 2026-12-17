@@ -236,6 +236,10 @@ pub fn capabilities() -> Vec<Capability> {
             let (available, detail) = crate::avr_compile::availability();
             Capability { id: "avr-compile", available, detail }
         },
+        {
+            let (available, detail) = crate::wasm_compile::availability();
+            Capability { id: "wasm-compile", available, detail }
+        },
         Capability { id: "esp32", available: false, detail: "ESP32 firmware mode is not available in the desktop app (see capability matrix)".into() },
     ]
 }

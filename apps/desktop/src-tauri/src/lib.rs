@@ -10,6 +10,7 @@
 
 pub mod arm_run;
 pub mod avr_compile;
+pub mod wasm_compile;
 pub mod motor_run;
 pub mod lesproj;
 pub mod projects;
@@ -48,6 +49,7 @@ pub fn run() {
             arm_run::arm_run,
             arm_run::arm_exceptions,
             avr_compile::avr_compile,
+            wasm_compile::wasm_compile,
             motor_run::motor_start,
             motor_run::motor_set,
             motor_run::motor_stop,

@@ -9,6 +9,7 @@ fn main() {
         "arm_run",
         "arm_exceptions",
         "avr_compile",
+        "wasm_compile",
         "motor_start",
         "motor_set",
         "motor_stop",

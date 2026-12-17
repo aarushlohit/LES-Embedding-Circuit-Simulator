@@ -400,6 +400,59 @@ try {
     assert.match(st, /expected/i); assert.ok(await js(`return !!document.querySelector('.code-gutter .err')`), 'error line is highlighted');
     return st.slice(0, 90);
   });
+
+  const goSim = () => js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='Simulator').click()`);
+  const serialText = (re, ms = 60_000) => until('serial output', `return document.querySelector('.serial-mon')?.textContent`, (t) => re.test(t ?? ''), ms);
+  const setEditor = (code) => js(`const t=document.querySelector('textarea[aria-label="sketch.ino code editor"]'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,arguments[0]); t.dispatchEvent(new Event('input',{bubbles:true}));`, code);
+  const openTab = async (name) => { await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`); await js(`[...document.querySelectorAll('[role=tab]')].find(b=>b.textContent===arguments[0])?.click()`, name); };
+  const newProject = async (label) => { await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Home')?.click()`); await until('home', `return !!document.querySelector('.wokwi-hero')`); assert.ok(await click(label)); await until('canvas', `return !!document.querySelector('svg[role=application]')`); await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino').click()`); await until('editor', `return !!document.querySelector('textarea[aria-label="sketch.ino code editor"]')`); };
+  const ESP_SKETCH = '#include <vector>\n#include <functional>\nstruct Reading { int pin; float volts; };\ntemplate<typename T> T biggest(T a, T b){ return a>b?a:b; }\nclass Led { public: Led(int p):pin(p){ pinMode(pin,OUTPUT);} void set(bool on){ digitalWrite(pin,on);} private: int pin; };\nLed led(2); Reading r={34,0}; int counter=0;\nvoid setup(){ Serial.begin(115200); std::vector<int> v={3,1,2}; std::sort(v.begin(), v.end()); auto sq=[](int x){return x*x;}; Serial.printf("vec=%d sq=%d\\n", v[0], sq(7)); }\nvoid loop(){ r.volts=analogRead(r.pin)*3.3f/4095; led.set(r.volts>1.0f); Serial.printf("n=%d\\n", biggest(counter++,2)); delay(300); }\n';
+  await check('ESP32: pasted C++ (class, template, std::vector, lambda, printf) compiles with real clang and runs as WebAssembly; the UI states the mode', async () => {
+    await newProject('ESP32 DevKit V1'); await setEditor(ESP_SKETCH);
+    const st = await until('status', `return document.querySelector('.sketch-status')?.textContent`, (t) => /WebAssembly/.test(t ?? ''), 8000);
+    assert.ok(await click('▶ Start'), 'Start (is the WebAssembly toolchain installed?)'); await goSim();
+    const t = await serialText(/vec=1 sq=49[\s\S]*n=2[\s\S]*n=3/);
+    assert.ok(await js(`return document.body.textContent.includes('Execution: WebAssembly') && document.body.textContent.includes('not ESP32 machine code')`), 'mode disclosure must be visible');
+    assert.ok(await click('Stop')); return { status: st.slice(0, 70), serial: t.replace(/\s+/g, ' ').slice(0, 40) };
+  });
+  await check('ESP32: an infinite loop without delay() is stopped by the watchdog and the app stays responsive', async () => {
+    await newProject('ESP32 DevKit V1'); await setEditor('void setup(){ Serial.begin(115200); Serial.println("hang"); } void loop(){ while(true){} }\n');
+    assert.ok(await click('▶ Start')); const t0 = Date.now();
+    const st = await until('watchdog', `return document.querySelector('.sketch-status')?.textContent`, (x) => /stopped responding/.test(x ?? ''), 20_000);
+    assert.ok(Date.now() - t0 < 15_000, 'must be stopped within seconds'); assert.ok(await js(`return !!document.querySelector('.start')`), 'UI still shows Start');
+    return { ms: Date.now() - t0, status: st.slice(0, 60) };
+  });
+  await check('ESP32: unsupported hardware (BluetoothSerial) is a compile error on the right file and line', async () => {
+    await newProject('ESP32 DevKit V1'); await setEditor('#include <Arduino.h>\n#include <BluetoothSerial.h>\nvoid setup(){}\nvoid loop(){}\n');
+    assert.ok(await click('▶ Start')); const st = await until('error', `return document.querySelector('.sketch-status')?.textContent`, (x) => /Compile error/.test(x ?? ''), 60_000);
+    assert.match(st, /sketch\.ino:2/); assert.match(st, /BluetoothSerial\.h/); return st.slice(0, 100);
+  });
+  await check('multi-file project (.ino + .h + .cpp) compiles with avr-gcc; an error in the .cpp names that file', async () => {
+    await newProject('Arduino UNO'); await setEditor('#include "twice.h"\nvoid setup(){ Serial.begin(9600); Serial.println(twice(21)); }\nvoid loop(){}\n');
+    for (const [name, code] of [['twice.h', 'int twice(int x);\n'], ['twice.cpp', '#include <Arduino.h>\n#include "twice.h"\nint twice(int x){ return x*2; }\n']]) {
+      assert.ok(await setValue('input[aria-label="New file name"]', name)); assert.ok(await click('+ File')); await until('tab', `return [...document.querySelectorAll('[role=tab]')].some(b=>b.textContent===arguments[0])`, Boolean, 5000, name); await setEditor(code);
+    }
+    assert.ok(await click('▶ Start')); await goSim(); const t = await serialText(/42/); assert.ok(await click('Stop'));
+    await openTab('twice.cpp'); await setEditor('#include <Arduino.h>\n#include "twice.h"\nint twice(int x){ return x*missing_var; }\n'); assert.ok(await click('▶ Start'));
+    const st = await until('error', `return document.querySelector('.sketch-status')?.textContent`, (x) => /Compile error/.test(x ?? ''), 60_000); assert.match(st, /twice\.cpp:3/); assert.match(st, /missing_var/);
+    assert.ok(await js(`return !!document.querySelector('.code-gutter .err')`), 'error line highlighted in twice.cpp');
+    await setEditor('#include <Arduino.h>\n#include "twice.h"\nint twice(int x){ return x*2; }\n'); return { serial: t.replace(/\s+/g, ' ').slice(0, 20), error: st.slice(0, 70) };
+  });
+  await check('project save and reopen restores every source file and the execution mode (.lesproj content)', async () => {
+    await nav('Projects'); await until('name field', `return !!document.querySelector('input[aria-label="Project name"]')`);
+    assert.ok(await setValue('input[aria-label="Project name"]', 'multi-file-proj')); await until('save enabled', `return [...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Save current circuit'&&!b.disabled)`);
+    assert.ok(await click('Save current circuit')); await until('listed', `return [...document.querySelectorAll('td')].some(t=>t.textContent==='multi-file-proj')`);
+    const gen = readFileSync(join(PROJECTS, 'multi-file-proj', 'current'), 'utf8').trim(); const pj = JSON.parse(readFileSync(join(PROJECTS, 'multi-file-proj', gen, 'project.json'), 'utf8'));
+    assert.deepEqual(pj.les.files.map((f) => f.name), ['sketch.ino', 'twice.h', 'twice.cpp']); assert.match(pj.les.files[2].content, /x\*2/);
+    // change the editor, then reopen: the saved files must come back
+    await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Home')?.click()`); await until('home', `return !!document.querySelector('.wokwi-hero')`); assert.ok(await click('Arduino UNO'));
+    await nav('Projects'); await until('row', `return [...document.querySelectorAll('tr')].some(r=>r.textContent.includes('multi-file-proj'))`);
+    await js(`const row=[...document.querySelectorAll('tr')].find(r=>r.textContent.includes('multi-file-proj')); row.querySelector('button').click();`);
+    const msg = await until('opened', 'return [...document.querySelectorAll("[role=status]")].map(x=>x.textContent).find(t=>/Opened/.test(t))'); assert.match(msg, /3 source files/);
+    await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Simulator')?.click()`); await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`);
+    const tabs = await until('tabs', `return [...document.querySelectorAll('[role=tab]')].map(b=>b.textContent)`, (t) => t.length >= 3, 5000); assert.deepEqual(tabs, ['sketch.ino', 'twice.h', 'twice.cpp']);
+    return { tabs, msg: msg.slice(0, 70) };
+  });
 } catch { /* already recorded by check() */ } finally {
   if (sid) await wd('DELETE', `/session/${sid}`).catch(() => {});
   // Descendants may inherit a log pipe after the driver has exited. Close

@@ -9,3 +9,5 @@ export ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS="https://espressif.github.io/arduin
 export LES_PY="$L/venv/bin/python"
 export LES_EMU_PY="$L/venv-emu/bin/python"
 export PKG_CONFIG_PATH="$L/pkgconfig-overlay/pc${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" LIBRARY_PATH="$L/pkgconfig-overlay/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
+# WebAssembly toolchain for the ESP32 compatibility mode (clang is the system one; lld, wasi-libc, libc++ for wasm32 and binaryen are unpacked here by tools/provision-wasm.sh)
+export LES_WASM_ROOT="$L/wasm/root"

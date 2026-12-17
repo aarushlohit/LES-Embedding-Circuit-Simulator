@@ -11,6 +11,7 @@
     "allow-arm-run",
     "allow-arm-exceptions",
     "allow-avr-compile",
+    "allow-wasm-compile",
     "allow-motor-start",
     "allow-motor-set",
     "allow-motor-stop",

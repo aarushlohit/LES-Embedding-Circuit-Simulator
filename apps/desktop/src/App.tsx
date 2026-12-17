@@ -14,6 +14,7 @@ import { VibrationCard } from './VibrationCard.tsx';
 import { useVibration } from './sources/useSources.ts';
 import { checkSketch } from '../../../packages/sim/arduino.ts';
 import { useSketchSim } from './useSim.ts';
+import { chooseMode, MODE_LABEL, MODE_SHORT, MAIN_FILE, validFileName, packSources, unpackSources, type ExecMode, type ProjectFile as SrcFile, type ProjectSources } from './projectSrc.ts';
 import { EXAMPLES, exampleById } from './examples.ts';
 import { LAB_LIST } from './labs.ts';
 import { SketchEditor } from './SketchEditor.tsx';
@@ -99,19 +100,23 @@ export function App() {
   const [extra, setExtra] = useState<Record<string, string>>({});
   const boardOf = (id: string) => (history.state.components.find((x) => x.id === id)?.externalType === 'wokwi-arduino-uno' ? UNO : ESP32);
   const primaryId = history.state.components.find((x) => (x.externalType === 'wokwi-esp32-devkit-v1' || x.externalType === 'wokwi-arduino-uno') && !Object.hasOwn(extra, x.id))?.id ?? '';
-  const sketchErr = useMemo(() => checkSketch(sketch, boardOf(primaryId)) ?? Object.entries(extra).map(([id, src]) => { const e = checkSketch(src, boardOf(id)); return e ? Object.assign(new SketchError(`${id}: ${e.message.replace(/^line \d+: /, '')}`, e.line), { board: id }) : null; }).find(Boolean) ?? null, [sketch, extra, rev]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Real firmware (UNO): compile with the real avr-gcc and run the program on the AVR emulator. Used when the user prefers it, and always when the
-  // built-in interpreter cannot run the sketch (structs, classes, templates, pointers ...). Needs arduino-cli + the AVR core (capability "avr-compile").
-  const [realPref, setRealPref] = useState(() => pref('realFirmware', '1') === '1');
-  const realAvailable = cap('avr-compile')?.available === true && boardOf(primaryId) === UNO;
-  const real = realAvailable && (realPref || !!sketchErr);
-  const sim = useSketchSim(history, rev, sketch, extra, real);
+  const interpErr = useMemo(() => checkSketch(sketch, boardOf(primaryId)) ?? Object.entries(extra).map(([id, src]) => { const e = checkSketch(src, boardOf(id)); return e ? Object.assign(new SketchError(`${id}: ${e.message.replace(/^line \d+: /, '')}`, e.line), { board: id }) : null; }).find(Boolean) ?? null, [sketch, extra, rev]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Execution mode of the primary board. Never changed silently: the real compiler (avr-gcc for the UNO, clang/WebAssembly for the ESP32) is used when it is installed;
+  // otherwise the compatibility interpreter is used and the UI says so. A failed compile is an error, never a fallback.
+  const [execPref, setExecPref] = useState<ExecMode | 'auto'>(() => { const v = pref('execMode', 'auto'); return v === 'avr' || v === 'wasm' || v === 'interp' ? v : 'auto'; });
+  const primaryBoard = boardOf(primaryId) === UNO ? 'uno' : 'esp32';
+  const chosen = chooseMode(primaryBoard, execPref, { avr: cap('avr-compile')?.available === true, wasm: cap('wasm-compile')?.available === true });
+  const mode = chosen.mode;
+  const sketchErr = mode === 'interp' ? interpErr : null; // compiled modes: the compiler is the only judge
+  const [aux, setAux] = useState<SrcFile[]>([]); const [activeFile, setActiveFile] = useState(MAIN_FILE); const [newFile, setNewFile] = useState('');
+  const files = useMemo<SrcFile[]>(() => [{ name: MAIN_FILE, content: sketch }, ...aux], [sketch, aux]);
+  const sim = useSketchSim(history, rev, files, extra, mode);
   const usesNet = /WiFi|PubSubClient/.test(sketch), usesFlash = /Preferences/.test(sketch);
   const [serialLine, setSerialLine] = useState(''); const [lineEnd, setLineEnd] = useState<'none' | 'nl'>('none'); const [mqttTopic, setMqttTopic] = useState('fleet/asset_01/cmd'); const [mqttBody, setMqttBody] = useState('ON');
   const [armProg, setArmProg] = useState<string | undefined>(undefined);
   const loadExample = (id: string) => {
     const ex = exampleById(id); const r = importWokwi(JSON.stringify(ex.circuit)); if (!r.ok) return;
-    sim.stop(); sim.setNet({ wifi: true, broker: true }); history.apply(`Load example ${ex.name}`, () => r.circuit); bump(); setSketch(ex.sketch); setExtra(ex.sketches ?? {}); setProjectName(ex.id); setFitKey((k) => k + 1);
+    sim.stop(); sim.setNet({ wifi: true, broker: true }); history.apply(`Load example ${ex.name}`, () => r.circuit); bump(); setSketch(ex.sketch); setAux([]); setActiveFile(MAIN_FILE); setExtra(ex.sketches ?? {}); setProjectName(ex.id); setFitKey((k) => k + 1);
   };
   const d13 = useMemo(() => {
     if (exp === 'sandbox') return null;
@@ -150,7 +155,7 @@ export function App() {
                 <button className="pill" onClick={() => resolveDraft(false)}>Discard draft</button>
               </div>}
               {draftError && <p role="alert">{draftError}</p>}
-              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} />
+              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); if (src.mode) { setExecPref(src.mode); try { localStorage.setItem('les.execMode', src.mode); } catch { /* preference only */ } } }} />
             </>}
             {drawer === 'help' && <Help />}
             {drawer === 'about' && <About caps={caps} rt={rt} setRt={setRt} rm={rm} setRm={setRm} />}
@@ -167,7 +172,7 @@ export function App() {
               <button className="pill primary" onClick={() => {
                 const r = importWokwi('{"version":1,"parts":[],"connections":[]}');
                 if (r.ok) { history.apply('New blank circuit', () => r.circuit); bump(); }
-                setProjectName('untitled-project'); sim.stop(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setFitKey((k) => k + 1);
+                setProjectName('untitled-project'); sim.stop(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setFitKey((k) => k + 1);
                 setExp('sandbox'); setPane('sketch'); setView('workspace');
               }}>+ New project</button>
               <button className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} onClick={() => {
@@ -218,20 +223,41 @@ export function App() {
                 {EXPERIMENTS.map((e) => <option key={e.id} value={e.id}>{e.name} — {e.sub}</option>)}
               </select>
             </div>
-            {pane === 'sketch' && (
+            {pane === 'sketch' && (() => {
+              const cur = activeFile === MAIN_FILE ? { name: MAIN_FILE, content: sketch } : aux.find((f) => f.name === activeFile) ?? { name: MAIN_FILE, content: sketch };
+              const setCur = (v: string) => (cur.name === MAIN_FILE ? setSketch(v) : setAux((a) => a.map((f) => (f.name === cur.name ? { ...f, content: v } : f))));
+              const errHere = sim.error && (!sim.error.file || sim.error.file === cur.name) ? sim.error.line : 0;
+              const addFile = () => { const n = newFile.trim(); if (!validFileName(n) || files.some((f) => f.name.toLowerCase() === n.toLowerCase())) return; setAux((a) => [...a, { name: n, content: /\.(h|hpp)$/i.test(n) ? '#pragma once\n\n' : /\.ino$/i.test(n) ? '' : '#include <Arduino.h>\n\n' }]); setActiveFile(n); setNewFile(''); };
+              return (
               <div className="editor sketch-pane">
                 <div className="toolbar">
-                  <strong>sketch.ino</strong><span className="note">Arduino / ESP32 C++ · simulated</span><span className="spacer" />
+                  <label className="note" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>Execution
+                    <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Execution mode" value={execPref} onChange={(e) => { const v = e.target.value as ExecMode | 'auto'; setExecPref(v); try { localStorage.setItem('les.execMode', v); } catch { /* preference only */ } }}>
+                      <option value="auto">Automatic — the real compiler when installed</option>
+                      <option value={primaryBoard === 'uno' ? 'avr' : 'wasm'}>{MODE_LABEL[primaryBoard === 'uno' ? 'avr' : 'wasm']}</option>
+                      <option value="interp">{MODE_LABEL.interp}</option>
+                    </select></label>
+                  <span className="spacer" />
                   <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Load an example" value="" onChange={(e) => { if (e.target.value) { loadExample(e.target.value); setExp('sandbox'); } }}>
                     <option value="">Load example…</option>{EXAMPLES.map((x) => <option key={x.id} value={x.id}>{x.name} — {x.sub}</option>)}
                   </select>
                 </div>
-                <SketchEditor value={sketch} onChange={setSketch} errorLine={sim.error?.line || ((sketchErr as { board?: string } | null)?.board ? 0 : sketchErr?.line) || 0} />
-                <p className={`note sketch-status ${(sketchErr && !realAvailable) || sim.error ? 'bad' : 'ok'}`} role="status">
-                  {sim.error ? `${sim.engine === 'avr-gcc' || (real && sim.status === 'error' && sim.error.line > 0 && !sim.engine) ? 'Compile error' : 'Runtime error'} — ${sim.error.message}` : sketchErr && realAvailable ? 'The built-in interpreter cannot run this sketch, so ▶ Start compiles it with the real avr-gcc.' : sketchErr ? `Compile error — ${sketchErr.message}` : real ? 'Ready. ▶ Start compiles with the real avr-gcc and runs the firmware on the AVR emulator.' : 'Compiles cleanly. Press ▶ Start on the circuit.'}
+                <div className="toolbar file-tabs" role="tablist" aria-label="Project files">
+                  {files.map((f) => <span key={f.name} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                    <button role="tab" aria-selected={f.name === cur.name} className={`subtab ${f.name === cur.name ? 'on' : ''}`} onClick={() => setActiveFile(f.name)}>{f.name}</button>
+                    {f.name !== MAIN_FILE && <button className="pill" style={{ padding: '0 6px' }} title={`Delete ${f.name}`} aria-label={`Delete ${f.name}`} onClick={() => { setAux((a) => a.filter((x) => x.name !== f.name)); if (activeFile === f.name) setActiveFile(MAIN_FILE); }}>✕</button>}
+                  </span>)}
+                  <input className="field" style={{ width: 130, padding: '2px 6px', fontSize: 12 }} aria-label="New file name" placeholder="new file (.cpp .h .ino)" value={newFile} onChange={(e) => setNewFile(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addFile(); }} />
+                  <button className="pill" onClick={addFile} disabled={!validFileName(newFile.trim()) || files.some((f) => f.name.toLowerCase() === newFile.trim().toLowerCase())}>+ File</button>
+                </div>
+                <SketchEditor value={cur.content} onChange={setCur} errorLine={errHere || (cur.name === MAIN_FILE && sketchErr && !(sketchErr as { board?: string }).board ? sketchErr.line : 0)} />
+                <p className={`note sketch-status ${sketchErr || sim.error || !chosen.available ? 'bad' : 'ok'}`} role="status">
+                  {sim.building ? 'Compiling…' : sim.error ? `${sim.error.line > 0 || sim.error.file ? 'Compile error' : 'Error'} — ${sim.error.file ? `${sim.error.file}:` : ''}${sim.error.line ? `${sim.error.line}: ` : ''}${sim.error.message}`
+                    : !chosen.available ? (chosen.note ?? 'This execution mode is not available.') : sketchErr ? `Compile error — ${sketchErr.message}` : `Ready · ${MODE_LABEL[mode]}. ▶ Start ${mode === 'interp' ? 'runs' : 'compiles and runs'} it.`}
                 </p>
-              </div>
-            )}
+                {chosen.note && chosen.available && <p className="note" role="note">{chosen.note}</p>}
+                {sim.notes.length > 0 && <pre className="note mono" role="status">{sim.notes.join('\n')}</pre>}
+              </div>); })()}
             {pane.startsWith('sketch:') && Object.hasOwn(extra, pane.slice(7)) && (() => { const id = pane.slice(7); const e2 = checkSketch(extra[id], boardOf(id)); return (
               <div className="editor sketch-pane">
                 <div className="toolbar"><strong>{id}.ino</strong><span className="note">Runs on board “{id}” ({boardOf(id).name === 'uno' ? 'Arduino UNO' : 'ESP32'}) · simulated</span></div>
@@ -264,10 +290,12 @@ export function App() {
                       <input className="field" style={{ flex: 1 }} aria-label="MQTT topic" value={mqttTopic} onChange={(e) => setMqttTopic(e.target.value)} /><input className="field" style={{ flex: 1 }} aria-label="MQTT payload" value={mqttBody} onChange={(e) => setMqttBody(e.target.value)} />
                       <button className="pill" type="submit" disabled={sim.status !== 'running' && sim.status !== 'paused'}>Publish to board</button></form></details>}
                   {(sim.view?.warnings.length ?? 0) > 0 && <ul className="diag">{sim.view!.warnings.map((w, i) => <li key={i} className="warning">{w}</li>)}</ul>}
-                  {sim.engine === 'avr-gcc'
-                    ? <p className="note">Your sketch was compiled by the real avr-gcc and its firmware runs on an AVR (ATmega328P) emulator. The circuit around it (voltages, parts, sensors) is simulated (source: behavioral). A part only reacts if it is actually wired.</p>
-                    : <p className="note">Everything here is simulated (source: behavioral): your sketch is interpreted and the circuit you wired is solved electrically. It is not compiled firmware. A part only reacts if it is actually wired.</p>}
-                  {realAvailable && <label className="note" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={realPref} onChange={(e) => { setRealPref(e.target.checked); try { localStorage.setItem('les.realFirmware', e.target.checked ? '1' : '0'); } catch { /* preference only */ } }} />Compile with the real avr-gcc (any valid code; more accurate)</label>}
+                  <p className="note" role="note"><strong>Execution: {sim.engine ? MODE_SHORT[sim.engine === 'avr-gcc' ? 'avr' : sim.engine === 'wasm' ? 'wasm' : 'interp'] : MODE_SHORT[mode]}.</strong>{' '}
+                    {sim.engine === 'avr-gcc' ? 'Your sketch was compiled by the real avr-gcc and its firmware runs on an ATmega328P emulator.'
+                      : sim.engine === 'wasm' ? 'Your sketch was compiled by a real C++ compiler (clang) against the LES Arduino-ESP32 compatibility layer and runs as WebAssembly. This is not ESP32 machine code; every hardware call goes through the simulator.'
+                      : sim.engine === 'interpreter' ? 'Your sketch is run by the built-in interpreter, which supports only a subset of C++. It is not compiled.'
+                      : MODE_LABEL[mode]}
+                    {' '}The circuit around the program (voltages, parts, sensors, buses) is simulated (source: behavioral). A part only reacts if it is actually wired.</p>
                   {sim.notes.length > 0 && <pre className="note mono" role="status">{sim.notes.join('\n')}</pre>}
                 </div>
               </div>
@@ -323,7 +351,7 @@ export function App() {
               toolbarLeft={exp === 'sandbox' ? <>
                 {sim.status === 'running'
                   ? <button className="pill start" onClick={sim.pause} aria-label="Pause simulation">Pause</button>
-                  : <button className="pill start" onClick={() => { if (sim.status === 'error') sim.stop(); sim.start(); }} aria-label="Start simulation" disabled={((!!sketchErr && !realAvailable) || sim.building) && sim.status !== 'paused'} title={sketchErr && !realAvailable ? sketchErr.message : 'Compile the sketch and run the circuit'}>{sim.building ? 'Compiling…' : `▶ ${sim.status === 'paused' ? 'Resume' : 'Start'}`}</button>}
+                  : <button className="pill start" onClick={() => { if (sim.status === 'error') sim.stop(); sim.start(); }} aria-label="Start simulation" disabled={((!!sketchErr || !chosen.available) || sim.building) && sim.status !== 'paused'} title={!chosen.available ? (chosen.note ?? 'This execution mode is not available') : sketchErr ? sketchErr.message : `Compile and run (${MODE_SHORT[mode]})`}>{sim.building ? 'Compiling…' : `▶ ${sim.status === 'paused' ? 'Resume' : 'Start'}`}</button>}
                 <button className="pill" onClick={sim.stop} disabled={sim.status === 'idle'} aria-label="Stop simulation">Stop</button>
                 <span className={`badge sim-state ${sim.status}`} role="status">{sim.status === 'running' ? `● ${sim.timeS.toFixed(1)} s` : sim.status === 'paused' ? 'paused' : sim.status === 'error' ? 'error' : 'stopped'}</span>
                 <select className="field" style={{ width: 'auto', padding: '3px 6px', fontSize: 12 }} aria-label="Simulation speed" value={sim.speed} onChange={(e) => sim.setSpeed(Number(e.target.value))}>
@@ -383,8 +411,8 @@ function RcCard({ rc, available }: { rc: ReturnType<typeof useSpiceRc>; availabl
 type ProjectEntry = { name: string; trashed: boolean };
 type Action = 'rename' | 'duplicate' | 'trash' | 'restore';
 
-function Projects({ history, bump, name, setName }: {
-  history: History<Circuit>; bump: () => void; name: string; setName: (name: string) => void;
+function Projects({ history, bump, name, setName, sources, applySources }: {
+  history: History<Circuit>; bump: () => void; name: string; setName: (name: string) => void; sources: ProjectSources; applySources: (s: ProjectSources) => void;
 }) {
   const [list, setList] = useState<ProjectEntry[]>([]);
   const [query, setQuery] = useState('');
@@ -411,8 +439,11 @@ function Projects({ history, bump, name, setName }: {
   const save = async () => {
     try {
       const files: Record<string, string> = { 'diagram.json': exportWokwi(history.state) };
-      // Preserve imported project metadata and tuning when updating a saved diagram.
-      if (!list.some(p => !p.trashed && p.name === name)) files['project.json'] = JSON.stringify(projectManifest(name), null, 2);
+      // The complete project is saved: circuit AND source files (.ino/.cpp/.h per board) AND the execution mode, inside project.json under "les".
+      // Imported project metadata is preserved when updating a saved project.
+      let manifest: Record<string, unknown> = projectManifest(name) as unknown as Record<string, unknown>;
+      if (list.some(p => !p.trashed && p.name === name)) { try { const cur = await call<Record<string, string>>('project_load', { name }); if (cur['project.json']) manifest = JSON.parse(cur['project.json']); } catch { /* new manifest */ } }
+      manifest.les = packSources(sources); files['project.json'] = JSON.stringify(manifest, null, 2);
       await call('project_save', { name, files });
       setMsg(`Saved “${name}”.`);
       refresh();
@@ -424,7 +455,8 @@ function Projects({ history, bump, name, setName }: {
       const r = importWokwi(f['diagram.json'] ?? '');
       if (!r.ok) { setMsg(`“${n}”: diagram.json invalid — ${r.diagnostics.map(d => d.code).join(', ')}. Current circuit kept.`); return; }
       history.apply(`Open project ${n}`, () => r.circuit);
-      bump(); setName(n); setMsg(`Opened “${n}” (undoable).`);
+      const src = unpackSources(f['project.json']); if (src) applySources(src);
+      bump(); setName(n); setMsg(`Opened “${n}” (undoable)${src ? `, with ${src.files.length} source file${src.files.length === 1 ? '' : 's'}` : ' (circuit only: this project has no saved code)'}.`);
     } catch (e) { setMsg(`Open failed: ${e}`); }
   };
   const blank = () => {
