@@ -8,6 +8,8 @@ fn main() {
         "ghdl_run",
         "arm_run",
         "arm_exceptions",
+        "deps_status",
+        "deps_install",
         "avr_compile",
         "wasm_compile",
         "motor_start",

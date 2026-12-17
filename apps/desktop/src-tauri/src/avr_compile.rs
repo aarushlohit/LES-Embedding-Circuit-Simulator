@@ -40,7 +40,7 @@ pub fn cli() -> Option<PathBuf> {
         let p = PathBuf::from(p);
         return p.is_file().then_some(p);
     }
-    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join("arduino-cli")).find(|p| p.is_file()))
+    crate::deps::managed_cli().or_else(|| std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join("arduino-cli")).find(|p| p.is_file())))
 }
 
 /// Refuse sources that could make the compiler read files outside the sketch (`#include "/etc/passwd"`, `#include <../x>`,
@@ -94,7 +94,10 @@ pub fn parse_diagnostics(out: &str) -> Vec<Diagnostic> {
 }
 
 pub fn compile_with(cli: Option<&Path>, files: &[SourceFile]) -> Result<AvrBuild, String> {
-    let cli = cli.ok_or("arduino-cli was not found (install arduino-cli with the arduino:avr core, or set LES_ARDUINO_CLI)")?;
+    let cli = cli.ok_or("TOOLCHAIN_MISSING:avr — the AVR compiler is not installed yet (one-time download, then it works offline)")?;
+    if !crate::deps::avr_core_present() {
+        return Err("TOOLCHAIN_MISSING:avr — the Arduino AVR core (avr-gcc) is not installed yet (one-time download, then it works offline)".into());
+    }
     crate::wasm_compile::check_files(files)?;
     if !files.iter().any(|f| f.name.to_ascii_lowercase().ends_with(".ino")) {
         return Err("a UNO project needs a sketch.ino".into());
@@ -147,8 +150,8 @@ pub fn compile_with(cli: Option<&Path>, files: &[SourceFile]) -> Result<AvrBuild
 /// Capability probe: arduino-cli present and the arduino:avr core installed. Cached for the session.
 pub fn availability() -> (bool, String) {
     static CACHE: std::sync::OnceLock<(bool, String)> = std::sync::OnceLock::new();
-    CACHE
-        .get_or_init(|| {
+    if let Some(v) = CACHE.get() { return v.clone() }
+    let r = (|| {
             let Some(c) = cli() else { return (false, "arduino-cli not found (install it with the arduino:avr core, or set LES_ARDUINO_CLI)".into()) };
             let Ok(d) = TempDir::new("avrprobe") else { return (false, "cannot create a scratch directory".into()) };
             match run_bounded(&c, &["core", "list"], d.path(), Duration::from_secs(20)) {
@@ -156,8 +159,9 @@ pub fn availability() -> (bool, String) {
                 Ok(_) => (false, "the arduino:avr core is not installed (arduino-cli core install arduino:avr)".into()),
                 Err(e) => (false, e),
             }
-        })
-        .clone()
+    })();
+    if r.0 { let _ = CACHE.set(r.clone()); } // only success is cached: a later install must be noticed
+    r
 }
 
 #[tauri::command]
@@ -200,7 +204,7 @@ mod tests {
     #[test]
     fn without_arduino_cli_it_is_a_clear_error() {
         let e = compile_with(None, &[SourceFile { name: "sketch.ino".into(), content: "void setup(){}void loop(){}".into() }]).unwrap_err();
-        assert!(e.contains("arduino-cli was not found"), "{e}");
+        assert!(e.contains("TOOLCHAIN_MISSING:avr"), "{e}");
     }
 
     /// Real compile: needs arduino-cli + arduino:avr; reports itself as not run (never as passed) otherwise.

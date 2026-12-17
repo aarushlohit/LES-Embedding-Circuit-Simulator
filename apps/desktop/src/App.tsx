@@ -1,5 +1,5 @@
 // Lohit Embedded Studio — desktop shell. Created by AarushLohit.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Graph as GraphPanel } from './Graph.tsx';
 import type { Reference } from './GraphPanel.tsx';
 import { localeFix } from './locale-guard.ts';
@@ -30,7 +30,7 @@ const LED_FIXTURE = { version: 1, author: 'AarushLohit', parts: [
   connections: [['uno:13', 'r1:1', 'green', []], ['r1:2', 'led1:A', 'green', []], ['led1:C', 'uno:GND.1', 'black', []]] };
 const initial = (() => { const r = importWokwi(JSON.stringify(LED_FIXTURE)); if (!r.ok) throw new Error('fixture invalid'); return r.circuit; })();
 
-type Drawer = 'none' | 'projects' | 'help' | 'about';
+type Drawer = 'none' | 'projects' | 'help' | 'about' | 'compilers';
 type Exp = 'sandbox' | 'blink' | 'motor' | 'rc' | 'traffic' | 'counter' | 'vibrms' | 'vibalarm' | 'arm';
 /** Plain-language experiment list (one at a time keeps the screen simple). */
 const EXPERIMENTS: { id: Exp; name: string; sub: string }[] = [
@@ -69,6 +69,9 @@ export function App() {
   const [caps, setCaps] = useState<Capability[]>([]);
   useEffect(() => { if (inTauri()) call<Capability[]>('capabilities').then(setCaps).catch(() => setCaps([])); }, []);
   const cap = (id: string) => caps.find((c) => c.id === id);
+  const [deps, setDeps] = useState<DepStatus[]>([]);
+  const refreshDeps = useCallback(() => { if (!inTauri()) return; call<DepStatus[]>('deps_status').then(setDeps).catch(() => setDeps([])); call<Capability[]>('capabilities').then(setCaps).catch(() => {}); }, []);
+  useEffect(() => { refreshDeps(); }, [refreshDeps]);
 
   const history = useRef(new History<Circuit>(initial, 500)).current; const [rev, setRev] = useState(0); const bump = () => setRev((x) => x + 1);
   const [recovery, setRecovery] = useState(() => pref('draft', ''));
@@ -151,6 +154,7 @@ export function App() {
           <button className={`pill ${view === 'workspace' && drawer === 'none' ? 'primary' : ''}`} onClick={() => { setView('workspace'); setDrawer('none'); }}>Simulator</button>
           <button className={`pill ${drawer === 'projects' ? 'primary' : ''}`} onClick={() => toggleDrawer('projects')}>Projects</button>
           <button className={`pill ${drawer === 'help' ? 'primary' : ''}`} onClick={() => toggleDrawer('help')}>Help</button>
+          <button className={`pill ${drawer === 'compilers' ? 'primary' : ''}`} onClick={() => toggleDrawer('compilers')}>Compilers{deps.some((d) => d.required && !d.installed) ? ' ●' : ''}</button>
           <button className={`pill ${drawer === 'about' ? 'primary' : ''}`} onClick={() => toggleDrawer('about')}>About</button>
         </div>
         <span className="spacer" />
@@ -161,7 +165,7 @@ export function App() {
         <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setDrawer('none')}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <strong>{{ projects: 'Projects', help: 'Help', about: 'About' }[drawer]}</strong>
+              <strong>{{ projects: 'Projects', help: 'Help', about: 'About', compilers: 'Compilers' }[drawer]}</strong>
               <button className="pill" onClick={() => setDrawer('none')}>Close</button>
             </div>
             {drawer === 'projects' && <>
@@ -174,6 +178,7 @@ export function App() {
               <Projects name={projectName} setName={setProjectName} history={history} bump={bump} onOpened={() => { setFitKey((k) => k + 1); resolveDraft(false); setPane('sim'); setView('workspace'); setDrawer('none'); }} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); }} />
             </>}
             {drawer === 'help' && <Help />}
+            {drawer === 'compilers' && <Compilers deps={deps} refresh={refreshDeps} />}
             {drawer === 'about' && <About caps={caps} rt={rt} setRt={setRt} rm={rm} setRm={setRm} />}
           </div>
         </div>
@@ -277,6 +282,7 @@ export function App() {
                   {sim.building ? 'Compiling…' : sim.error ? `${sim.error.line > 0 || sim.error.file ? 'Compile error' : 'Error'} — ${sim.error.file ? `${sim.error.file}:` : ''}${sim.error.line ? `${sim.error.line}: ` : ''}${sim.error.message}`
                     : !chosen.available ? (chosen.note ?? 'This execution mode is not available.') : sketchErr ? `Compile error — ${sketchErr.message}${(caps2.avr && primaryBoard === 'uno') || (caps2.wasm && primaryBoard === 'esp32') ? ' · The interpreter supports only a subset of C++. Set Execution to the real compiler to run this code.' : ''}` : `Ready · ${MODE_LABEL[mode]}. ▶ Start ${mode === 'interp' ? 'runs' : 'compiles and runs'} it.`}
                 </p>
+                {deps.some((d) => d.required && !d.installed && d.forModes.includes(primaryBoard === 'uno' ? 'avr' : 'wasm')) && <p className="note" role="note">The real compiler for this board is not installed yet. <button className="pill" onClick={() => toggleDrawer('compilers')}>Download compilers…</button> (one time, then fully offline)</p>}
                 {chosen.note && chosen.available && <p className="note" role="note">{chosen.note}</p>}
                 {sim.notes.length > 0 && <pre className="note mono" role="status">{sim.notes.join('\n')}</pre>}
               </div>); })()}
@@ -541,4 +547,34 @@ function About({ caps, rt, setRt, rm, setRm }: { caps: Capability[]; rt: string;
         <table className="table"><tbody>{caps.map((c) => <tr key={c.id}><td>{c.id}</td><td>{c.available ? 'available' : 'unavailable'}</td><td className="note">{c.detail}</td></tr>)}</tbody></table></details>
       <h3>Third-party</h3><p className="note">avr8js (MIT), uPlot (MIT), React (MIT), Tauri (MIT/Apache-2.0). External tools (ngspice, GHDL) are invoked as separate programs and are not bundled.</p>
     </div>);
+}
+
+type DepStatus = { id: string; name: string; version: string; purpose: string; required: boolean; needs: string[]; installed: boolean; cached: boolean; downloadBytes: number; installedBytes: number; forModes: string[] };
+const mb = (n: number) => `${Math.round(n / 1e6)} MB`;
+function Compilers({ deps, refresh }: { deps: DepStatus[]; refresh: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null); const [log, setLog] = useState<string[]>([]);
+  const todo = deps.filter((d) => d.required && !d.installed);
+  const need = todo.reduce((a, d) => a + (d.cached ? 0 : d.downloadBytes), 0);
+  const run = async (ids: string[]) => {
+    setLog([]);
+    for (const id of ids) {
+      setBusy(id);
+      try { const r = await call<string>('deps_install', { id }); setLog((l) => [...l, `✓ ${r}`]); }
+      catch (e) { setLog((l) => [...l, `✗ ${id}: ${String(e)}`]); setBusy(null); refresh(); return; }
+    }
+    setBusy(null); refresh();
+  };
+  if (!inTauri()) return <p className="note">Compilers are managed by the desktop app.</p>;
+  return <div>
+    <p className="note">LES does not ship compilers inside the installer. The pinned official releases below are downloaded <b>once</b> from their publishers, verified against a SHA-256 checksum before they are unpacked, and kept in a local cache. After that, building works offline. Only these fixed files are fetched; no project data is ever sent.</p>
+    <table className="mono" style={{ width: '100%', fontSize: 12 }}><thead><tr><th align="left">Component</th><th align="left">Needed for</th><th align="right">Download</th><th align="left">State</th></tr></thead><tbody>
+      {deps.map((d) => <tr key={d.id}><td>{d.name} <span className="note">{d.version}</span></td><td>{d.forModes.map((m) => (m === 'avr' ? 'UNO' : 'ESP32')).join(', ')}{d.required ? '' : ' (optional)'}</td><td align="right">{mb(d.downloadBytes)}</td><td>{busy === d.id ? 'installing…' : d.installed ? 'installed' : d.cached ? 'cached (offline install)' : 'not installed'}</td></tr>)}
+    </tbody></table>
+    <p>
+      <button className="pill primary" disabled={!!busy || todo.length === 0} onClick={() => run(todo.map((d) => d.id))}>{todo.length === 0 ? 'All required compilers installed' : `Download and install (${mb(need)})`}</button>
+      {' '}<button className="pill" disabled={!!busy} onClick={refresh}>Re-check</button>
+    </p>
+    {busy && <p className="note" role="status">Installing {busy}… this can take a few minutes. You can keep using the interpreter meanwhile.</p>}
+    {log.length > 0 && <pre className="note mono" role="status">{log.join('\n')}</pre>}
+  </div>;
 }

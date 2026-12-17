@@ -10,6 +10,7 @@
 
 pub mod arm_run;
 pub mod avr_compile;
+pub mod deps;
 pub mod libs;
 pub mod wasm_compile;
 pub mod motor_run;
@@ -40,6 +41,7 @@ fn about() -> About {
 }
 
 pub fn run() {
+    deps::init_env();
     tauri::Builder::default()
         .manage(motor_run::MotorState::default())
         .invoke_handler(tauri::generate_handler![
@@ -49,6 +51,8 @@ pub fn run() {
             tools::ghdl_run,
             arm_run::arm_run,
             arm_run::arm_exceptions,
+            deps::deps_status,
+            deps::deps_install,
             avr_compile::avr_compile,
             wasm_compile::wasm_compile,
             motor_run::motor_start,

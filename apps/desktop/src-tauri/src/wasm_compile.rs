@@ -55,12 +55,27 @@ pub struct WasmBuild {
     pub provisioned: Vec<String>,
 }
 
+/// Toolchain root. Managed install (WASI SDK, downloaded by the dependency manager) first, then the developer layout (LES_WASM_ROOT / ~/.local/share/les-dev/wasm/root).
 pub fn root() -> Option<PathBuf> {
+    if std::env::var_os("LES_WASM_ROOT").is_none() {
+        if let Some(r) = crate::deps::managed_wasi_root() {
+            return Some(r);
+        }
+    }
     let p = std::env::var_os("LES_WASM_ROOT").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/les-dev/wasm/root")))?;
     p.join("usr/bin/wasm-ld-19").is_file().then_some(p)
 }
 
+/// WASI SDK layout (managed install) versus the Debian-package layout used for development.
+fn is_wasi_sdk(root: &Path) -> bool {
+    root.join("share/wasi-sysroot").is_dir()
+}
+
 pub fn clang() -> Option<PathBuf> {
+    if let Some(r) = root().filter(|r| is_wasi_sdk(r)) {
+        let c = r.join("bin/clang++");
+        return c.is_file().then_some(c);
+    }
     std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).flat_map(|d| [d.join("clang++"), d.join("clang++-19")]).find(|p| p.is_file()))
 }
 
@@ -122,8 +137,8 @@ pub fn b64(data: &[u8]) -> String {
 }
 
 pub fn compile_with(root: Option<&Path>, clang: Option<&Path>, files: &[SourceFile]) -> Result<WasmBuild, String> {
-    let root = root.ok_or("the WebAssembly toolchain was not found (set LES_WASM_ROOT; see docs/validation/wasm-api.md)")?;
-    let clang = clang.ok_or("clang++ was not found on PATH")?;
+    let root = root.ok_or("TOOLCHAIN_MISSING:wasm — the WebAssembly compiler is not installed yet (one-time download, then it works offline)")?;
+    let clang = clang.ok_or("TOOLCHAIN_MISSING:wasm — clang++ is not available (install the compilers from the app, or put clang++ on PATH for the developer layout)")?;
     check_files(files)?;
     if let Some(f) = files.iter().find(|f| f.content.contains("__asm") || f.content.contains("asm(") || f.content.contains("asm volatile")) {
         return Err(format!("{}: inline assembly is not supported in WebAssembly mode (the target is WebAssembly, not Xtensa)", f.name));
@@ -158,20 +173,26 @@ pub fn compile_with(root: Option<&Path>, clang: Option<&Path>, files: &[SourceFi
     }
     let heads: Vec<String> = sources.iter().flat_map(|s| crate::libs::included_headers(s)).collect();
     let lib_includes: Vec<String> = crate::libs::APPROVED.iter().filter(|a| a.wasm && heads.iter().any(|h| h == a.header)).filter_map(|a| crate::libs::lib_dir(a)).map(|d| d.join("src")).filter(|d| d.is_dir()).map(|d| d.to_string_lossy().into_owned()).collect();
-    let lib = root.join("usr/lib/wasm32-wasi");
+    let wasi = is_wasi_sdk(root);
+    let (inc_cxx, inc_c, lib, wasm_ld, builtins) = if wasi {
+        let sr = root.join("share/wasi-sysroot");
+        (sr.join("include/wasm32-wasi/c++/v1"), sr.join("include/wasm32-wasi"), sr.join("lib/wasm32-wasi"), root.join("bin/wasm-ld"), root.join("lib/clang/19/lib/wasi/libclang_rt.builtins-wasm32.a"))
+    } else {
+        (root.join("usr/include/wasm32-wasi/c++/v1"), root.join("usr/include/wasm32-wasi"), root.join("usr/lib/wasm32-wasi"), root.join("usr/bin/wasm-ld-19"), root.join("usr/lib/llvm-19/lib/clang/19/lib/wasi/libclang_rt.builtins-wasm32.a"))
+    };
     let s = |p: PathBuf| p.to_string_lossy().into_owned();
     let out_raw = dir.path().join("raw.wasm");
     let mut args: Vec<String> = ["--target=wasm32-wasi", "-std=gnu++17", "-O1", "-fno-exceptions", "-fno-rtti", "-Wall", "-Wno-unused-function", "-Wno-unused-variable", "-nostdlib", "-nostdlib++"].map(String::from).to_vec();
     for d in &lib_includes {
         args.extend(["-isystem".into(), d.clone()]);
     }
-    args.extend(["-I".into(), s(shim.clone()), "-I".into(), s(src.clone()), "-isystem".into(), s(root.join("usr/include/wasm32-wasi/c++/v1")), "-isystem".into(), s(root.join("usr/include/wasm32-wasi"))]);
-    args.push(format!("-fuse-ld={}", s(root.join("usr/bin/wasm-ld-19"))));
+    args.extend(["-I".into(), s(shim.clone()), "-I".into(), s(src.clone()), "-isystem".into(), s(inc_cxx), "-isystem".into(), s(inc_c)]);
+    args.push(format!("-fuse-ld={}", s(wasm_ld)));
     args.extend(["-Wl,--no-entry".into(), "-Wl,--allow-undefined".into()]);
     args.extend(EXPORTS.iter().map(|e| format!("-Wl,--export={e}")));
     args.push(s(lib.join("crt1-reactor.o")));
     args.extend(srcs);
-    args.extend([format!("-L{}", s(lib.clone())), "-lc++".into(), "-lc++abi".into(), "-lc".into(), s(root.join("usr/lib/llvm-19/lib/clang/19/lib/wasi/libclang_rt.builtins-wasm32.a")), "-o".into(), s(out_raw.clone())]);
+    args.extend([format!("-L{}", s(lib.clone())), "-lc++".into(), "-lc++abi".into(), "-lc".into(), s(builtins), "-o".into(), s(out_raw.clone())]);
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let (ok, out) = run_bounded(clang, &arg_refs, dir.path(), Duration::from_secs(120))?;
     let toolchain = "clang (wasm32-wasi, libc++) + LES Arduino-ESP32 compatibility layer".to_string();
@@ -184,9 +205,10 @@ pub fn compile_with(root: Option<&Path>, clang: Option<&Path>, files: &[SourceFi
     let out_final = dir.path().join("out.wasm");
     let imports = SUSPENDING.iter().map(|n| format!("les.{n}")).collect::<Vec<_>>().join(",");
     let libdir = s(root.join("usr/lib/x86_64-linux-gnu"));
+    let wasm_opt = if wasi { crate::deps::managed_wasm_opt().ok_or("TOOLCHAIN_MISSING:wasm — binaryen (wasm-opt) is not installed yet")? } else { root.join("usr/bin/wasm-opt") };
     let (ok2, out2) = run_bounded(
         Path::new("/usr/bin/env"),
-        &[&format!("LD_LIBRARY_PATH={libdir}"), &s(root.join("usr/bin/wasm-opt")), "-O1", "--asyncify", &format!("--pass-arg=asyncify-imports@{imports}"), &s(out_raw), "-o", &s(out_final.clone())],
+        &[&format!("LD_LIBRARY_PATH={libdir}"), &s(wasm_opt), "-O1", "--asyncify", &format!("--pass-arg=asyncify-imports@{imports}"), &s(out_raw), "-o", &s(out_final.clone())],
         dir.path(),
         Duration::from_secs(120),
     )?;
@@ -203,14 +225,11 @@ pub fn compile_with(root: Option<&Path>, clang: Option<&Path>, files: &[SourceFi
 
 /// Capability probe: toolchain root + clang present. Cached for the session.
 pub fn availability() -> (bool, String) {
-    static CACHE: std::sync::OnceLock<(bool, String)> = std::sync::OnceLock::new();
-    CACHE
-        .get_or_init(|| match (root(), clang()) {
-            (Some(r), Some(c)) => (true, format!("clang {} + libc++ (wasm32) under {}", c.display(), r.display())),
-            (None, _) => (false, "WebAssembly toolchain not installed (see docs/validation/wasm-api.md)".into()),
-            (_, None) => (false, "clang++ not found on PATH".into()),
-        })
-        .clone()
+    match (root(), clang()) {
+        (Some(r), Some(c)) => (true, format!("clang {} + libc++ (wasm32) under {}", c.display(), r.display())),
+        (None, _) => (false, "WebAssembly toolchain not installed (the app downloads it once on first use)".into()),
+        (_, None) => (false, "clang++ not found".into()),
+    }
 }
 
 #[tauri::command]
