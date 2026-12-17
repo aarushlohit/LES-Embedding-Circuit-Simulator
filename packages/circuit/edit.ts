@@ -26,3 +26,43 @@ export function removeWire(c: Circuit, id: string): Circuit {
   if (!c.wires.some((w) => w.id === id)) throw new Error(`no wire ${id}`);
   return { ...c, wires: c.wires.filter((w) => w.id !== id) };
 }
+
+export function addComponent(c: Circuit, externalType: string, left = 120, top = 80, attrs: Record<string, string | number> = {}): Circuit {
+  const def = REGISTRY[externalType];
+  if (!def) throw new Error(`unknown component type ${externalType}`);
+  if (![left, top].every((v) => Number.isFinite(v) && Math.abs(v) <= 1e6)) throw new RangeError('coordinates must be finite');
+  const prefix = externalType.replace(/^(wokwi|les)-/, '').replace(/[^a-z0-9]/gi, '').slice(0, 6) || 'part';
+  let n = 1; while (c.components.some((x) => x.id === `${prefix}${n}`)) n++;
+  const id = `${prefix}${n}`;
+  const defaultAttrs: Record<string, string | number> = {};
+  if (def.attrSchema) {
+    for (const [k, s] of Object.entries(def.attrSchema)) {
+      if (s.default !== undefined) defaultAttrs[k] = s.default;
+    }
+  }
+  return {
+    ...c,
+    components: [
+      ...c.components,
+      { id, externalType, modelId: def.modelId, executable: def.fidelity !== 'visual-only', left: Math.round(left), top: Math.round(top), attrs: { ...defaultAttrs, ...attrs } },
+    ],
+  };
+}
+
+export function removeComponent(c: Circuit, id: string): Circuit {
+  if (!c.components.some((x) => x.id === id)) throw new Error(`no component ${id}`);
+  return {
+    ...c,
+    components: c.components.filter((x) => x.id !== id),
+    wires: c.wires.filter((w) => w.from.component !== id && w.to.component !== id),
+  };
+}
+
+/** Set one attribute of a component (validated against the registry's attribute types). */
+export function setAttr(c: Circuit, id: string, key: string, value: string | number): Circuit {
+  const comp = c.components.find((x) => x.id === id); if (!comp) throw new Error(`no component ${id}`);
+  const def = REGISTRY[comp.externalType]; if (!def || !Object.hasOwn(def.attrs, key)) throw new Error(`${comp.externalType} has no attribute ${key}`);
+  const v = def.attrs[key] === 'number' ? Number(value) : String(value);
+  if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`${key} must be a number`);
+  return { ...c, components: c.components.map((x) => (x.id === id ? { ...x, attrs: { ...x.attrs, [key]: v } } : x)) };
+}
