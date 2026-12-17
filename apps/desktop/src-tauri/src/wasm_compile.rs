@@ -284,7 +284,7 @@ mod tests {
     #[test]
     fn without_a_toolchain_it_is_a_clear_error() {
         let e = compile_with(None, None, &[f("sketch.ino", "")]).unwrap_err();
-        assert!(e.contains("WebAssembly toolchain was not found"), "{e}");
+        assert!(e.starts_with("TOOLCHAIN_MISSING:wasm"), "{e}"); // the UI turns this marker into the one-time download offer
     }
 
     /// Real compile through the sandboxed runner; reports itself as not run (never as passed) without the toolchain.
