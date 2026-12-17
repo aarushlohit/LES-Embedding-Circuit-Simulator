@@ -1,14 +1,14 @@
 {
-  "evidenceKey": "35e106c99c2324577ac07a4658f0edc9f1c759a3d8392e4d3ff16496c17b0b24",
-  "generatedAt": "2026-12-16T05:43:23.114Z",
-  "commit": "a332a35",
+  "evidenceKey": "2a5eb5039bc030b5057ea3f9e5e97bc7d3db8bb124327e4198721acd68d9edca",
+  "generatedAt": "2026-12-16T09:32:54.744Z",
+  "commit": "3f5a76b",
   "dirty": true,
-  "durationS": 223,
-  "files": 35,
+  "durationS": 217,
+  "files": 39,
   "node": {
     "exit": 0,
-    "total": 182,
-    "passed": 182,
+    "total": 223,
+    "passed": 223,
     "failed": 0,
     "skipped": 0,
     "todo": 0
@@ -117,6 +117,46 @@
       "outcome": "passed"
     },
     {
+      "file": "apps/desktop/test/derived.test.ts",
+      "name": "expression precedence and associativity match standard arithmetic",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/derived.test.ts",
+      "name": "functions evaluate; wrong arity, unknown names and junk are rejected, never eval-ed",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/derived.test.ts",
+      "name": "non-finite results are missing (null), never Infinity or 0",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/derived.test.ts",
+      "name": "derived channel: exact-timestamp pairing, no interpolation, missing propagates",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/derived.test.ts",
+      "name": "scatter pairs only equal timestamps and excludes missing",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/derived.test.ts",
+      "name": "log axis is valid only for strictly positive data; reports offenders",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/derived.test.ts",
+      "name": "threshold crossings: interpolated, directional, never across a missing sample",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/derived.test.ts",
+      "name": "summary: min/max/mean/RMS/population std against hand-computed values; missing excluded",
+      "outcome": "passed"
+    },
+    {
       "file": "apps/desktop/test/locale-guard.test.ts",
       "name": "\"C\", \"C.UTF-8\" and empty are invalid BCP 47 tags (\"posix\" is syntactically valid and harmless); normal tags are valid",
       "outcome": "passed"
@@ -169,6 +209,11 @@
     {
       "file": "apps/desktop/test/svgExport.test.ts",
       "name": "stepped series emit horizontal-then-vertical segments; notes are included",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/svgExport.test.ts",
+      "name": "scatter points and log axis: markers not path; log refuses non-positive data; decades labelled",
       "outcome": "passed"
     },
     {
@@ -804,6 +849,166 @@
     {
       "file": "packages/protocol/test/protocol.test.ts",
       "name": "1.1: optional raw logic state is validated (ADR 0008)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/arduino.test.ts",
+      "name": "blink: toggles pin 13 every 1000 ms of virtual time",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/arduino.test.ts",
+      "name": "integer vs float division, int16 wrap on UNO, int32 on ESP32",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/arduino.test.ts",
+      "name": "control flow: for/while/do/switch/ternary/break/continue/user functions/recursion/arrays",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/arduino.test.ts",
+      "name": "digitalRead/analogRead come from the host; button-controlled output",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/arduino.test.ts",
+      "name": "analogWrite, tone, Servo, ledc",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/arduino.test.ts",
+      "name": "#define, hex/binary literals, char printing, String concat, millis",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/arduino.test.ts",
+      "name": "compile errors carry line numbers",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/arduino.test.ts",
+      "name": "runtime errors stop the sketch with a line number, no hang on busy loops",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/arduino.test.ts",
+      "name": "attachInterrupt registers a named handler; bad handlers are compile-time/attach errors",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/examples.test.ts",
+      "name": "all examples import, compile, run 10 s with no runtime error and no electrical warnings",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/examples.test.ts",
+      "name": "blink: LED toggles on and off",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/examples.test.ts",
+      "name": "button: LED follows the button",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/examples.test.ts",
+      "name": "dimmer: pot sets brightness",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/examples.test.ts",
+      "name": "servo: angle follows pot",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/examples.test.ts",
+      "name": "traffic: exactly one phase pattern cycles through red, yellow, green",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/examples.test.ts",
+      "name": "buzzer: plays the melody frequencies on the wired buzzer",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/examples.test.ts",
+      "name": "motor: speed ramps up with PWM duty",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/examples.test.ts",
+      "name": "esp32: threshold LED from ADC",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/examples.test.ts",
+      "name": "interrupt: handler runs on the button edge even while loop() sits in delay()",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/examples.test.ts",
+      "name": "rgb: colour fades red -> green -> blue through three wired PWM channels",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/examples.test.ts",
+      "name": "7-segment: shows the right segments for each digit; unwired COM shows nothing",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/examples.test.ts",
+      "name": "lcd: shows text only when RS/E/D4-D7 are wired to the sketch pins, RW grounded and powered",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/sim.test.ts",
+      "name": "wired LED blinks with sketch, current ≈ (5-1.9)/(220+25+5)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/sim.test.ts",
+      "name": "UNWIRED / miswired circuits do nothing (no fake lighting)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/sim.test.ts",
+      "name": "no resistor → overcurrent warning; small resistor warns, 220 does not",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/sim.test.ts",
+      "name": "button + pull-up: pressed reads LOW and lights LED; released reads HIGH",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/sim.test.ts",
+      "name": "potentiometer wiper → analogRead → Serial and PWM-dimmed LED",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/sim.test.ts",
+      "name": "servo follows Servo.write only when powered and wired",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/sim.test.ts",
+      "name": "motor via NPN transistor spins; direct from a GPIO pin is weak and flagged-free",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/sim.test.ts",
+      "name": "buzzer: tone() frequency reaches the wired buzzer; shorted 5V→GND is reported",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/sim.test.ts",
+      "name": "ESP32: GPIO2 LED and 12-bit ADC; unknown GPIO is an error, missing board is an error",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/sim.test.ts",
+      "name": "solver is pure and deterministic",
       "outcome": "passed"
     },
     {
