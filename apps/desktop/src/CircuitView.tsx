@@ -1,7 +1,7 @@
 // Circuit canvas + diagram.json editor over ONE canonical graph with ONE transactional history.
 // Canvas edits regenerate JSON; JSON edits apply only after validation, as a single undoable transaction.
 // Wiring: press a pin and DRAG to another pin (snaps, highlights). Click-then-click also works. Part artwork is LES's own, not Wokwi's.
-import { hasStep, nudged, liveAttr, type StepSpec } from './attrStep.ts';
+import { hasStep, nudged, liveAttr, nextE12, type StepSpec } from './attrStep.ts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { importWokwi, exportWokwi, type Circuit, type Diagnostic, type PinRef } from '../../../packages/circuit/index.ts';
 import { moveComponent, addWire, removeWire, addComponent, removeComponent, setAttr } from '../../../packages/circuit/edit.ts';
@@ -161,13 +161,13 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
     setView({ x: x - (x - view.x) * s, y: y - (y - view.y) * s, w, h: view.h * s });
   };
 
-  const stepOf = (sc: StepSpec) => hasStep(sc);
+  const stepOf = (sc: StepSpec, k?: string) => hasStep(sc) || (k === 'value' && selComp?.externalType === 'wokwi-resistor');
   /** Edits of a part's live quantity (pot position, temperature, moisture, vibration level) also update the running simulation: its runtime control value would otherwise shadow the attribute. */
   const commitAttr = (c0: { id: string; externalType: string }, k: string, value: string) => {
     tx(`Set ${c0.id}.${k}`, (st) => setAttr(st, c0.id, k, value));
     if (liveAttr(c0.externalType) === k && value.trim() !== '' && Number.isFinite(Number(value))) onValue?.(c0.id, Number(value));
   };
-  const nudge = (k: string, sc: StepSpec, dir: 1 | -1) => { const c0 = selPart ? comp(selPart) : undefined; if (!c0) return; const next = nudged(String(c0.attrs[k] ?? ''), sc, dir); commitAttr(c0, k, next); };
+  const nudge = (k: string, sc: StepSpec, dir: 1 | -1) => { const c0 = selPart ? comp(selPart) : undefined; if (!c0) return; const cur = String(c0.attrs[k] ?? sc.default ?? ''); const next = c0.externalType === 'wokwi-resistor' && k === 'value' ? nextE12(cur, dir) : nudged(cur, sc, dir); if (next !== null) commitAttr(c0, k, next); };
   const selComp = selPart ? comp(selPart) : undefined; const selDef = selComp ? REGISTRY[selComp.externalType] : undefined;
   const hoverVolts = (r: PinRef | null) => { const v = r && sim?.volts?.get(`${r.component}:${r.pin}`); return v === undefined || v === null ? '' : ` · ${v.toFixed(2)} V`; };
 
@@ -208,9 +208,9 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
             <strong>{selComp.id}</strong>
             {Object.entries(selDef.attrSchema).map(([k, s]) => s.options
               ? <label key={k}>{k}<select className="field" value={String(selComp.attrs[k] ?? s.default ?? '')} onChange={(e) => tx(`Set ${selComp.id}.${k}`, (st) => setAttr(st, selComp.id, k, e.target.value))}>{s.options.map((o) => <option key={o}>{o}</option>)}</select></label>
-              : <label key={k}>{k}{s.unit ? ` (${s.unit})` : ''}{stepOf(s) && <button type="button" className="pill step" aria-label={`Decrease ${k}`} title={`Decrease ${k}`} onClick={() => nudge(k, s, -1)}>−</button>}<input className="field" defaultValue={String(selComp.attrs[k] ?? s.default ?? '')} key={`${selComp.id}.${k}.${String(selComp.attrs[k])}`} size={7}
+              : <label key={k}>{k}{s.unit ? ` (${s.unit})` : ''}{stepOf(s, k) && <button type="button" className="pill step" aria-label={`Decrease ${k}`} title={`Decrease ${k}`} onClick={() => nudge(k, s, -1)}>−</button>}<input className="field" defaultValue={String(selComp.attrs[k] ?? s.default ?? '')} key={`${selComp.id}.${k}.${String(selComp.attrs[k])}`} size={7}
                   onBlur={(e) => { if (e.target.value !== String(selComp.attrs[k] ?? '')) commitAttr(selComp, k, e.target.value); }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); else if (e.key === 'ArrowUp') { e.preventDefault(); nudge(k, s, 1); } else if (e.key === 'ArrowDown') { e.preventDefault(); nudge(k, s, -1); } }} />{stepOf(s) && <button type="button" className="pill step" aria-label={`Increase ${k}`} title={`Increase ${k}`} onClick={() => nudge(k, s, 1)}>+</button>}</label>)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); else if (e.key === 'ArrowUp') { e.preventDefault(); nudge(k, s, 1); } else if (e.key === 'ArrowDown') { e.preventDefault(); nudge(k, s, -1); } }} />{stepOf(s, k) && <button type="button" className="pill step" aria-label={`Increase ${k}`} title={`Increase ${k}`} onClick={() => nudge(k, s, 1)}>+</button>}</label>)}
           </div>
         )}
         {err && <p className="note canvas-err" role="alert">{err}</p>}

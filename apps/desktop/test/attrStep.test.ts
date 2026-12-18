@@ -35,3 +35,10 @@ test('the simulator follows a runtime value over the attribute (why the bar must
   const sim = new Simulation(r.circuit, ex.sketch, { extra: ex.sketches }); sim.setValue('s1', 0); sim.advance(1_000_000); const dry = sim.solution().parts.m1.motor!.speed;
   sim.setValue('s1', 100); sim.advance(2_000_000); assert.ok(dry > 0.5 && sim.solution().parts.m1.motor!.speed === 0);
 });
+
+test('resistors step through the E12 series in both directions and stay bounded', async () => {
+  const { nextE12, parseOhms, formatOhms } = await import('../src/attrStep.ts');
+  assert.equal(nextE12('220', 1), '270'); assert.equal(nextE12('220', -1), '180'); assert.equal(nextE12('1k', 1), '1.2k'); assert.equal(nextE12('4.7k', 1), '5.6k');
+  assert.equal(nextE12('10k', -1), '8.2k'); assert.equal(nextE12('330', 1), '390'); assert.equal(nextE12('abc', 1), null); assert.equal(nextE12('1', -1), null);
+  assert.equal(parseOhms('4.7k'), 4700); assert.equal(parseOhms('1M'), 1e6); assert.equal(formatOhms(4700), '4.7k'); assert.equal(formatOhms(1e6), '1M');
+});
