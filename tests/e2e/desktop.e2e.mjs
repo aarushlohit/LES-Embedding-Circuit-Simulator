@@ -88,6 +88,7 @@ try {
   await check('start page: no dashboard before sign-in; Google is honest about being unavailable; a guest name opens the dashboard with a greeting', async () => {
     await until('welcome page', `return !!document.querySelector('main.welcome h1')`);
     assert.equal(await js(`return !!document.querySelector('.wokwi-home, .topbar')`), false, 'dashboard/topbar must not exist before continuing');
+    assert.match(await js(`return document.documentElement.dataset.theme`), /^(dark|light)$/, 'start page is themed');
     assert.ok(await click('Continue with Google'));
     const msg = await until('google note', `return document.querySelector('#welcome-note')?.textContent`, (t) => /not set up/.test(t));
     assert.match(msg, /guest/);
