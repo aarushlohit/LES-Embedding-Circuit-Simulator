@@ -1,14 +1,14 @@
 {
-  "evidenceKey": null,
-  "generatedAt": "2026-12-18T08:54:43.898Z",
-  "commit": "46110f7",
+  "evidenceKey": "444f2d33fc9d8f8ee8b857e034bb3f5cdd77668cd22a0518386ed1c25fe06af0",
+  "generatedAt": "2026-12-18T10:14:45.600Z",
+  "commit": "95cdc12",
   "dirty": true,
-  "durationS": 12325,
-  "files": 54,
+  "durationS": 926,
+  "files": 56,
   "node": {
     "exit": 0,
-    "total": 404,
-    "passed": 404,
+    "total": 416,
+    "passed": 416,
     "failed": 0,
     "skipped": 0,
     "todo": 0
@@ -145,6 +145,41 @@
     {
       "file": "apps/desktop/test/analysis.test.ts",
       "name": "panel config persists through storage and rejects malformed or throwing storage",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/attrStep.test.ts",
+      "name": "only bounded numeric attributes get +/- buttons",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/attrStep.test.ts",
+      "name": "steps are 1/2/5 x 10^n and values clamp to the bounds",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/attrStep.test.ts",
+      "name": "a blank value lands on the minimum with either button",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/attrStep.test.ts",
+      "name": "wiring: the properties bar renders the buttons and every part shows its name on hover",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/attrStep.test.ts",
+      "name": "live quantities: every slider/knob part maps its properties-bar attribute to the runtime control the simulator reads",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/attrStep.test.ts",
+      "name": "the simulator follows a runtime value over the attribute (why the bar must also update the live value)",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/attrStep.test.ts",
+      "name": "resistors step through the E12 series in both directions and stay bounded",
       "outcome": "passed"
     },
     {
@@ -370,6 +405,26 @@
     {
       "file": "apps/desktop/test/timefmt.test.ts",
       "name": "time ticks choose a unit from the spacing, so nanosecond runs are not all \"0\"",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/user.test.ts",
+      "name": "names are trimmed, collapsed, stripped of control and markup characters and capped",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/user.test.ts",
+      "name": "the greeting is exactly \"Welcome, <name>!\"",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/user.test.ts",
+      "name": "Google sign-in is reported as unavailable until a verified flow exists (never faked)",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/user.test.ts",
+      "name": "the sign-in page is lazy-loaded and the dashboard shell mounts only after a user exists",
       "outcome": "passed"
     },
     {
@@ -1180,6 +1235,11 @@
     {
       "file": "packages/sim/test/lab.test.ts",
       "name": "IV-13 Exp 5 static master: the very first frame reaches the slave, then the cycle continues in order",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "motor speed override: blank follows the circuit; a number forces the speed and is flagged manual; 0 stops it",
       "outcome": "passed"
     },
     {
@@ -2089,7 +2149,5 @@
     "2 online-provisioning test(s) not run (LES_TEST_NETWORK=1 lane)",
     "signed installer / updater evidence (see docs/validation/capability-matrix.md; not produced locally)"
   ],
-  "problems": [
-    "source changed during verification"
-  ]
+  "problems": []
 }
