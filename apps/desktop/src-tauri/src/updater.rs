@@ -185,3 +185,36 @@ mod tests {
     }
     async fn tokio_sleep() { tauri::async_runtime::spawn_blocking(|| std::thread::sleep(Duration::from_secs(30))).await.ok(); }
 }
+
+#[cfg(test)]
+mod tests_support {
+    use super::*; use std::io::{Read, Write}; use std::net::TcpListener;
+    pub fn run_case(pubkey: &str, sig: &str, version: &str, pkg: Vec<u8>) -> Result<(), String> {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap(); let port = l.local_addr().unwrap().port();
+        let target = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
+        let latest = serde_json::json!({ "version": version, "platforms": { target: { "signature": sig, "url": format!("http://127.0.0.1:{port}/pkg") } } }).to_string();
+        std::thread::spawn(move || { for c in l.incoming() { let Ok(mut c) = c else { continue }; let mut b = [0u8; 2048]; let n = c.read(&mut b).unwrap_or(0); let r = String::from_utf8_lossy(&b[..n]).to_string();
+            let body = if r.starts_with("GET /latest.json") { latest.clone().into_bytes() } else { pkg.clone() }; let _ = write!(c, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()); let _ = c.write_all(&body); } });
+        let mut ctx = tauri::test::mock_context(tauri::test::noop_assets());
+        ctx.config_mut().plugins.0.insert("updater".into(), serde_json::json!({ "endpoints": [format!("http://127.0.0.1:{port}/latest.json")], "pubkey": pubkey, "requireSignedVersion": true, "dangerousInsecureTransportProtocol": true }));
+        ctx.package_info_mut().version = "0.0.1".parse().unwrap();
+        let app = tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(ctx).unwrap(); let slot = UpdaterSlot::default();
+        let c = tauri::async_runtime::block_on(check_with(app.handle(), &slot)); if c.state != "available" { return Err(format!("{c:?}")); }
+        let u = slot.update.lock().unwrap().clone().unwrap(); tauri::async_runtime::block_on(download_with(&u, |_, _| {})).map(|_| ())
+    }
+}
+
+#[cfg(test)]
+mod real_artifact {
+    use super::tests_support::*;
+    /// Manual check (ignored by default): a package produced by the real `tauri build` + CLI signature, verified by this updater.
+    /// LES_REAL_ARTIFACT=<AppImage> LES_REAL_PUBKEY=<test.key.pub> LES_REAL_VERSION=<version> cargo test --release --lib real_cli_signed -- --ignored
+    #[test]
+    #[ignore]
+    fn real_cli_signed_artifact_verifies_and_a_flipped_byte_does_not() {
+        let (path, pk, ver) = (std::env::var("LES_REAL_ARTIFACT").unwrap(), std::env::var("LES_REAL_PUBKEY").unwrap(), std::env::var("LES_REAL_VERSION").unwrap());
+        let pkg = std::fs::read(&path).unwrap(); let sig = std::fs::read_to_string(format!("{path}.sig")).unwrap().trim().to_string(); let pk = std::fs::read_to_string(pk).unwrap().trim().to_string();
+        assert!(run_case(&pk, &sig, &ver, pkg.clone()).is_ok(), "genuine CLI-signed package must verify");
+        let mut bad = pkg; let n = bad.len() / 2; bad[n] ^= 1; assert!(run_case(&pk, &sig, &ver, bad).is_err(), "one flipped byte must be rejected");
+    }
+}

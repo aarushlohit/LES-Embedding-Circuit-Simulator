@@ -38,7 +38,7 @@ const haveTauri = spawnSync('cargo', ['tauri', '--version']).status === 0;
 test('the Tauri CLI binds the app version into the signature (needed by requireSignedVersion); throwaway key', { skip: haveTauri ? false : 'cargo tauri not installed' }, () => {
   const d = mkdtempSync(join(tmpdir(), 'les-sign-')); try {
     const k = join(d, 'k.key'); assert.equal(spawnSync('cargo', ['tauri', 'signer', 'generate', '--ci', '-w', k]).status, 0);
-    writeFileSync(join(d, 'p.tar.gz'), 'payload'); const r = spawnSync('cargo', ['tauri', 'signer', 'sign', '-f', k, '-p', '', '--app-version', '0.2.0', join(d, 'p.tar.gz')]); assert.equal(r.status, 0, String(r.stderr));
-    const sig = Buffer.from(readFileSync(join(d, 'p.tar.gz.sig'), 'utf8'), 'base64').toString(); assert.match(sig, /\tversion:0\.2\.0/);
+    writeFileSync(join(d, 'p.bin'), 'payload'); const r = spawnSync('cargo', ['tauri', 'signer', 'sign', '-f', k, '-p', '', '--app-version', '0.2.0', join(d, 'p.bin')]); assert.equal(r.status, 0, String(r.stderr));
+    const sig = Buffer.from(readFileSync(join(d, 'p.bin.sig'), 'utf8'), 'base64').toString(); assert.match(sig, /\tversion:0\.2\.0/);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
