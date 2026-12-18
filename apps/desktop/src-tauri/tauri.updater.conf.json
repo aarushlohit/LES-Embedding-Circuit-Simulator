@@ -1,0 +1,9 @@
+{
+  "bundle": { "createUpdaterArtifacts": true },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator/releases/latest/download/latest.json"],
+      "pubkey": "__SET_BY_RELEASE_WORKFLOW_FROM_TAURI_UPDATER_PUBKEY__"
+    }
+  }
+}

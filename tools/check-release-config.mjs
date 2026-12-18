@@ -3,7 +3,8 @@ import { readFileSync, existsSync } from 'node:fs';
 export function releaseMissing(env = process.env, root = new URL('..', import.meta.url).pathname) {
   const m = [];
   const conf = JSON.parse(readFileSync(`${root}apps/desktop/src-tauri/tauri.conf.json`, 'utf8'));
-  const pub = conf.plugins?.updater?.pubkey; if (!pub || /<|PLACEHOLDER|TODO/i.test(pub)) m.push('updater public key not set in tauri.conf.json (plugins.updater.pubkey)');
+  if (!env.TAURI_UPDATER_PUBKEY || /__SET|PLACEHOLDER|TODO|</i.test(env.TAURI_UPDATER_PUBKEY)) m.push('updater public key not provided (repository variable TAURI_UPDATER_PUBKEY)');
+  if (conf.plugins?.updater?.pubkey) m.push('tauri.conf.json must not embed an updater pubkey; it is injected from TAURI_UPDATER_PUBKEY at build time');
   for (const k of ['TAURI_SIGNING_PRIVATE_KEY', 'GPG_PRIVATE_KEY']) if (!env[k]) m.push(`secret ${k} not provided`);
   if (!existsSync(`${root}packaging/offline-bundle.pub`)) m.push('packaging/offline-bundle.pub missing');
   m.push(...['WINDOWS_CERTIFICATE', 'APPLE_CERTIFICATE'].filter((k) => !env[k]).map((k) => `${k} not provided (Windows/macOS signing unavailable)`));
