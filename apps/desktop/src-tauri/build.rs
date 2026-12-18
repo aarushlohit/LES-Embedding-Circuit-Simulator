@@ -25,6 +25,7 @@ fn main() {
         "project_manage",
         "project_export_lesproj",
         "project_import_lesproj",
+        "project_preview_lesproj",
     ])))
     .expect("failed to run tauri-build");
 }

@@ -68,6 +68,7 @@ pub fn run() {
             projects::project_manage,
             lesproj::project_export_lesproj,
             lesproj::project_import_lesproj,
+            lesproj::project_preview_lesproj,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lohit Embedded Studio");

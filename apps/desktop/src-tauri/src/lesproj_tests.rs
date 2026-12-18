@@ -230,3 +230,12 @@ fn rejected_import_writes_nothing_and_stale_import_temps_stay_invisible() {
     assert!(!root.join(".tmp-import-dead").exists());
     assert_eq!(crate::projects::list_in(&root).unwrap(), vec!["imported".to_string()]);
 }
+
+#[test]
+fn preview_reports_what_will_not_be_kept_and_writes_nothing() {
+    // same archive as the extras test: README.md and firmware/main.ino are validated but not stored
+    let bytes = pkg(&[("firmware/main.ino", b"void setup(){}\nvoid loop(){}\n"), ("README.md", b"# hi\n")]);
+    let p = preview(&bytes, &d()).unwrap();
+    assert_eq!(p.not_stored, vec!["README.md".to_string(), "firmware/main.ino".to_string()]);
+    assert!(preview(b"not a zip", &d()).is_err());
+}

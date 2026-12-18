@@ -351,6 +351,24 @@ pub async fn project_export_lesproj(app: tauri::AppHandle, name: String) -> Resu
     }).await.map_err(|e| e.to_string())?.map(|p| p.display().to_string())
 }
 
+/// Validate an archive WITHOUT writing anything, so the UI can tell the user what will not be kept before they commit to an import.
+#[tauri::command]
+pub async fn project_preview_lesproj(request: tauri::ipc::Request<'_>) -> Result<Preview, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("expected the archive as raw bytes".into()) };
+    if bytes.len() > MAX_ARCHIVE { return Err(format!("archive too large (limit {MAX_ARCHIVE} bytes)")); }
+    let bytes = bytes.clone();
+    tauri::async_runtime::spawn_blocking(move || preview(&bytes, &Limits::default())).await.map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Preview { pub name: String, pub not_stored: Vec<String>, pub required_capabilities: Vec<String> }
+
+pub fn preview(bytes: &[u8], l: &Limits) -> Result<Preview, String> {
+    let p = parse(bytes, l)?;
+    Ok(Preview { name: p.name, not_stored: p.not_stored, required_capabilities: p.required_capabilities })
+}
+
 /// Import a `.lesproj` whose bytes the user picked in the UI (raw IPC body, capped). Returns the created project.
 #[tauri::command]
 pub async fn project_import_lesproj(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> Result<Parsed, String> {

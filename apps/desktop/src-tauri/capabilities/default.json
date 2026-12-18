@@ -26,6 +26,7 @@
     "allow-project-save",
     "allow-project-manage",
     "allow-project-export-lesproj",
-    "allow-project-import-lesproj"
+    "allow-project-import-lesproj",
+    "allow-project-preview-lesproj"
   ]
 }

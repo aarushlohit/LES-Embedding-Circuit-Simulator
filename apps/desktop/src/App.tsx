@@ -19,6 +19,7 @@ import { EXAMPLES, exampleById } from './examples.ts';
 import { LAB_LIST } from './labs.ts';
 import { SketchEditor } from './SketchEditor.tsx';
 import { call, inTauri, type Capability } from './host.ts';
+import { DraftStore, type Draft } from './drafts.ts';
 import { History } from '../../../packages/circuit/history.ts';
 import { importWokwi, exportWokwi, type Circuit } from '../../../packages/circuit/index.ts';
 import { ESP32, UNO, SketchError } from '../../../packages/sim/arduino.ts';
@@ -74,26 +75,21 @@ export function App() {
   useEffect(() => { refreshDeps(); }, [refreshDeps]);
 
   const history = useRef(new History<Circuit>(initial, 500)).current; const [rev, setRev] = useState(0); const bump = () => setRev((x) => x + 1);
-  const [recovery, setRecovery] = useState(() => pref('draft', ''));
+  const drafts = useRef(new DraftStore(localStorage)).current;
+  const [recovery, setRecovery] = useState<Draft | null>(() => { try { return inTauri() ? drafts.list()[0] ?? null : null; } catch { return null; } });
   const [draftError, setDraftError] = useState('');
-  useEffect(() => {
-    // One local recovery snapshot. Never overwrite a pending recovery on launch.
-    if (!rev || recovery || !inTauri()) return;
-    try {
-      localStorage.setItem('les.draft', exportWokwi(history.state));
-      setDraftError('');
-    } catch { setDraftError('Circuit autosave unavailable. Save your work in Projects.'); }
-  }, [rev, recovery, history]);
   const resolveDraft = (restore: boolean) => {
-    if (restore) {
-      const parsed = importWokwi(recovery);
+    if (restore && recovery) {
+      const parsed = importWokwi(recovery.body.circuit);
       if (!parsed.ok) { setDraftError('Could not read the local draft. Current circuit kept.'); return; }
-      history.apply('Recover local circuit', () => parsed.circuit);
-      setProjectName(''); bump();
+      history.apply('Recover local draft', () => parsed.circuit);
+      setProjectName(recovery.project); if (recovery.body.sketch !== undefined) setSketch(recovery.body.sketch);
+      setAux((recovery.body.aux ?? []).map((f) => ({ name: f.name, content: f.content })) as never); if (recovery.body.extra) setExtra(recovery.body.extra);
+      bump();
     }
-    try { localStorage.removeItem('les.draft'); }
+    try { if (recovery) drafts.clear(recovery.project); }
     catch { setDraftError('Could not clear local draft.'); }
-    setRecovery('');
+    setRecovery(null);
   };
   const avr = useAvr(), motor = useMotor(), rc = useSpiceRc(), vhdl = useVhdl(), vibRms = useVibration(), vibAlarm = useVibration();
   const [sketch, setSketch] = useState(() => pref('sketch', EXAMPLES[0].sketch));
@@ -120,6 +116,14 @@ export function App() {
     return null;
   }, [sketch, extra, rev, execPref, extraMode, caps2.avr, caps2.wasm]); // eslint-disable-line react-hooks/exhaustive-deps
   const [aux, setAux] = useState<SrcFile[]>(() => { try { const v = JSON.parse(pref('aux', '[]')); return Array.isArray(v) ? v.filter((f): f is SrcFile => !!f && typeof f.name === 'string' && typeof f.content === 'string' && validFileName(f.name)) : []; } catch { return []; } });
+  useEffect(() => {
+    // Project-keyed recovery draft with a previous generation (IV-06). Never overwrite a pending recovery on launch.
+    if (!rev || recovery || !inTauri()) return;
+    try {
+      drafts.write(projectName, { circuit: exportWokwi(history.state), sketch, aux: aux.map((f) => ({ name: f.name, content: f.content })), extra, mode: execPref });
+      setDraftError('');
+    } catch { setDraftError('Autosave unavailable. Save your work in Projects.'); }
+  }, [rev, recovery, history, projectName, sketch, aux, extra, execPref, drafts]);
   useEffect(() => { try { localStorage.setItem('les.aux', JSON.stringify(aux)); } catch { /* autosave only */ } }, [aux]);
   const [activeFile, setActiveFile] = useState(MAIN_FILE); const [newFile, setNewFile] = useState('');
   const files = useMemo<SrcFile[]>(() => [{ name: MAIN_FILE, content: sketch }, ...aux], [sketch, aux]);
@@ -169,7 +173,7 @@ export function App() {
               <button className="pill" onClick={() => setDrawer('none')}>Close</button>
             </div>
             {drawer === 'projects' && <>
-              {recovery && <div className="row">
+              {recovery && <div className="row" title={`Draft of “${recovery.project || 'unsaved project'}” (${recovery.generation} generation)`}>
                 <span>Previous local circuit available. Autosave paused until you choose.</span>
                 <button className="pill" onClick={() => resolveDraft(true)}>Recover draft</button>
                 <button className="pill" onClick={() => resolveDraft(false)}>Discard draft</button>
