@@ -38,7 +38,7 @@ pub fn enabled<R: Runtime>(app: &AppHandle<R>) -> bool {
 
 pub async fn check_with<R: Runtime>(app: &AppHandle<R>, slot: &UpdaterSlot) -> Check {
     let current = app.package_info().version.to_string();
-    if !enabled(app) { return check_of("disabled", &current, Some("Updates are disabled in this build: it carries no update-signing key (development or unsigned build).".into())); }
+    if !enabled(app) { return check_of("disabled", &current, Some(DISABLED_MESSAGE.into())); }
     let updater = match app.updater_builder().timeout(Duration::from_secs(15)).build() { Ok(u) => u, Err(e) => return check_of("error", &current, Some(e.to_string())) };
     match updater.check().await {
         Ok(None) => { *slot.update.lock().unwrap() = None; check_of("up-to-date", &current, None) }
@@ -61,7 +61,10 @@ pub async fn download_with(update: &Update, mut progress: impl FnMut(u64, Option
 }
 
 #[tauri::command]
-pub async fn updater_status<R: Runtime>(app: AppHandle<R>) -> Check { check_of(if enabled(&app) { "up-to-date" } else { "disabled" }, &app.package_info().version.to_string(), None) }
+pub async fn updater_status<R: Runtime>(app: AppHandle<R>) -> Check { status_of(&app) }
+/// What the Settings panel shows before any check: the running version, and why updates are off when they are.
+pub fn status_of<R: Runtime>(app: &AppHandle<R>) -> Check { let cur = app.package_info().version.to_string(); if enabled(app) { check_of("up-to-date", &cur, None) } else { check_of("disabled", &cur, Some(DISABLED_MESSAGE.into())) } }
+const DISABLED_MESSAGE: &str = "Updates are disabled in this build: it carries no update-signing key (development or unsigned build).";
 #[tauri::command]
 pub async fn updater_check<R: Runtime>(app: AppHandle<R>, slot: State<'_, UpdaterSlot>) -> Result<Check, String> { Ok(check_with(&app, &slot).await) }
 
@@ -142,6 +145,11 @@ mod tests {
     fn disabled_without_a_key_and_never_touches_the_network() {
         let app = app_with("", "http://127.0.0.1:9/latest.json", "0.1.0"); let c = block(check_with(app.handle(), &UpdaterSlot::default()));
         assert_eq!(c.state, "disabled"); assert!(c.message.unwrap().contains("no update-signing key"));
+    }
+    #[test]
+    fn status_explains_why_updates_are_off_and_shows_the_version() {
+        let app = app_with("", "http://127.0.0.1:9/latest.json", "0.1.0"); let c = status_of(app.handle()); assert_eq!((c.state, c.current.as_str()), ("disabled", "0.1.0")); assert!(c.message.unwrap().contains("Updates are disabled in this build"));
+        let k = test_key(); let on = app_with(&k.pk_b64, "http://127.0.0.1:9/latest.json", "0.1.0"); assert_eq!(status_of(on.handle()).state, "up-to-date");
     }
     #[test]
     fn offline_is_reported_not_crashed() {
