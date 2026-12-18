@@ -11,6 +11,8 @@ import { DASH } from './svgExport.ts';
 import { AnalysisView } from './AnalysisView.tsx';
 
 export type Reference = { label: string; unit: string; f: (t: number) => number };
+// Okabe-Ito (colour-blind safe, readable on light and dark); dashes (DASH) stay as the non-colour cue.
+const PALETTE = ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#8E6BBF', '#B0B0B0'];
 export type Props = { run: TelemetryRun | null; ids: string[]; title: string; stepped?: boolean; reference?: Reference; height?: number; liveWindowS?: number };
 
 const css = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || '#888';
@@ -48,7 +50,7 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
     const series: uPlot.Series[] = [{ label: 'time (s)', value: (_u, v) => fmt(v, 6) }];
     ids.forEach((id, k) => {
       const m = run?.channels.get(id)?.meta;
-      series.push({ label: `${m?.label ?? id} (${m?.unit ?? '?'})`, scale: m?.unit ?? unitList[0], stroke: fg, width: 1.5, dash: DASH[k % DASH.length],
+      series.push({ label: `${m?.label ?? id} (${m?.unit ?? '?'})`, scale: m?.unit ?? unitList[0], stroke: PALETTE[k % PALETTE.length], width: 2.25, dash: DASH[k % DASH.length],
         points: { show: false }, paths: stepped ? uPlot.paths.stepped!({ align: 1 }) : undefined, value: (_u, v) => fmt(v) });
     });
     if (reference) series.push({ label: `${reference.label} (${reference.unit}) — analytic reference, not simulation data`, scale: reference.unit, stroke: fg3, width: 1, dash: [3, 4], points: { show: false } });
