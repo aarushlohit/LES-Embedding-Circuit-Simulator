@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:92b0130f-fa9d-469d-8b28-da909a8426c5",
+  "serialNumber": "urn:uuid:7f030d1a-b20c-440e-bb13-10c311d2acff",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-18T11:55:33.886Z",
+    "timestamp": "2026-12-18T13:51:29.056Z",
     "tools": {
       "components": [
         {
@@ -171,9 +171,60 @@
     },
     {
       "type": "library",
+      "name": "aws-lc-rs",
+      "version": "1.20.0",
+      "purl": "pkg:cargo/aws-lc-rs@1.20.0",
+      "licenses": [
+        {
+          "expression": "ISC AND (Apache-2.0 OR ISC)"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aws-lc-sys",
+      "version": "0.48.0",
+      "purl": "pkg:cargo/aws-lc-sys@0.48.0",
+      "licenses": [
+        {
+          "expression": "ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0)"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "base64",
       "version": "0.23.1",
       "purl": "pkg:cargo/base64@0.23.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "base64",
+      "version": "0.22.1",
+      "purl": "pkg:cargo/base64@0.22.1",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -1182,6 +1233,23 @@
     },
     {
       "type": "library",
+      "name": "errno",
+      "version": "0.3.15",
+      "purl": "pkg:cargo/errno@0.3.15",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "event-listener",
       "version": "5.4.2",
       "purl": "pkg:cargo/event-listener@5.4.2",
@@ -1273,6 +1341,23 @@
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "filetime",
+      "version": "0.2.30",
+      "purl": "pkg:cargo/filetime@0.2.30",
+      "licenses": [
+        {
+          "expression": "MIT/Apache-2.0"
         }
       ],
       "properties": [
@@ -1625,6 +1710,23 @@
     {
       "type": "library",
       "name": "getrandom",
+      "version": "0.4.4",
+      "purl": "pkg:cargo/getrandom@0.4.4",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "getrandom",
       "version": "0.3.4",
       "purl": "pkg:cargo/getrandom@0.3.4",
       "licenses": [
@@ -1831,6 +1933,23 @@
       "name": "hashbrown",
       "version": "0.17.2",
       "purl": "pkg:cargo/hashbrown@0.17.2",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "hashbrown",
+      "version": "0.12.3",
+      "purl": "pkg:cargo/hashbrown@0.12.3",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -2117,6 +2236,23 @@
     },
     {
       "type": "library",
+      "name": "indexmap",
+      "version": "1.9.3",
+      "purl": "pkg:cargo/indexmap@1.9.3",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "infer",
       "version": "0.22.0",
       "purl": "pkg:cargo/infer@0.22.0",
@@ -2342,6 +2478,23 @@
     },
     {
       "type": "library",
+      "name": "linux-raw-sys",
+      "version": "0.12.1",
+      "purl": "pkg:cargo/linux-raw-sys@0.12.1",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "litemap",
       "version": "0.8.3",
       "purl": "pkg:cargo/litemap@0.8.3",
@@ -2450,6 +2603,23 @@
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "minisign-verify",
+      "version": "0.3.2",
+      "purl": "pkg:cargo/minisign-verify@0.3.2",
+      "licenses": [
+        {
+          "expression": "MIT"
         }
       ],
       "properties": [
@@ -2852,6 +3022,23 @@
     },
     {
       "type": "library",
+      "name": "ppv-lite86",
+      "version": "0.2.21",
+      "purl": "pkg:cargo/ppv-lite86@0.2.21",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "precomputed-hash",
       "version": "0.1.1",
       "purl": "pkg:cargo/precomputed-hash@0.1.1",
@@ -2938,6 +3125,27 @@
     {
       "type": "library",
       "name": "r-efi",
+      "version": "7.2.0",
+      "purl": "pkg:cargo/r-efi@7.2.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0 OR LGPL-2.1-or-later"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        },
+        {
+          "name": "les:licenseTextSource",
+          "value": "license text source: docs/legal/license-texts/cargo__r-efi.txt"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "r-efi",
       "version": "5.3.0",
       "purl": "pkg:cargo/r-efi@5.3.0",
       "licenses": [
@@ -2953,6 +3161,57 @@
         {
           "name": "les:licenseTextSource",
           "value": "license text source: docs/legal/license-texts/cargo__r-efi.txt"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rand",
+      "version": "0.8.8",
+      "purl": "pkg:cargo/rand@0.8.8",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rand_chacha",
+      "version": "0.3.1",
+      "purl": "pkg:cargo/rand_chacha@0.3.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rand_core",
+      "version": "0.10.1",
+      "purl": "pkg:cargo/rand_core@0.10.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
         }
       ]
     },
@@ -3043,12 +3302,131 @@
     },
     {
       "type": "library",
+      "name": "reqwest",
+      "version": "0.13.5",
+      "purl": "pkg:cargo/reqwest@0.13.5",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "ring",
+      "version": "0.17.14",
+      "purl": "pkg:cargo/ring@0.17.14",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 AND ISC"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "rustc-hash",
       "version": "2.1.4",
       "purl": "pkg:cargo/rustc-hash@2.1.4",
       "licenses": [
         {
           "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rustix",
+      "version": "1.1.6",
+      "purl": "pkg:cargo/rustix@1.1.6",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rustls",
+      "version": "0.23.49",
+      "purl": "pkg:cargo/rustls@0.23.49",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR ISC OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rustls-pki-types",
+      "version": "1.16.0",
+      "purl": "pkg:cargo/rustls-pki-types@1.16.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rustls-webpki",
+      "version": "0.103.17",
+      "purl": "pkg:cargo/rustls-webpki@0.103.17",
+      "licenses": [
+        {
+          "expression": "ISC"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "ryu",
+      "version": "1.0.23",
+      "purl": "pkg:cargo/ryu@1.0.23",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR BSL-1.0"
         }
       ],
       "properties": [
@@ -3274,6 +3652,23 @@
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "serde_urlencoded",
+      "version": "0.7.1",
+      "purl": "pkg:cargo/serde_urlencoded@0.7.1",
+      "licenses": [
+        {
+          "expression": "MIT/Apache-2.0"
         }
       ],
       "properties": [
@@ -3659,6 +4054,23 @@
     },
     {
       "type": "library",
+      "name": "sync_wrapper",
+      "version": "1.0.3",
+      "purl": "pkg:cargo/sync_wrapper@1.0.3",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "synstructure",
       "version": "0.14.0",
       "purl": "pkg:cargo/synstructure@0.14.0",
@@ -3682,6 +4094,23 @@
       "licenses": [
         {
           "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tar",
+      "version": "0.4.47",
+      "purl": "pkg:cargo/tar@0.4.47",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
         }
       ],
       "properties": [
@@ -3744,6 +4173,23 @@
     },
     {
       "type": "library",
+      "name": "tauri-plugin-updater",
+      "version": "2.14.1",
+      "purl": "pkg:cargo/tauri-plugin-updater@2.14.1",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "tauri-runtime",
       "version": "2.13.1",
       "purl": "pkg:cargo/tauri-runtime@2.13.1",
@@ -3784,6 +4230,23 @@
       "licenses": [
         {
           "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tempfile",
+      "version": "3.27.0",
+      "purl": "pkg:cargo/tempfile@3.27.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
         }
       ],
       "properties": [
@@ -4101,6 +4564,23 @@
     },
     {
       "type": "library",
+      "name": "untrusted",
+      "version": "0.9.0",
+      "purl": "pkg:cargo/untrusted@0.9.0",
+      "licenses": [
+        {
+          "expression": "ISC"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "url",
       "version": "2.5.9",
       "purl": "pkg:cargo/url@2.5.9",
@@ -4356,6 +4836,23 @@
     },
     {
       "type": "library",
+      "name": "xattr",
+      "version": "1.7.0",
+      "purl": "pkg:cargo/xattr@1.7.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "yoke",
       "version": "0.8.4",
       "purl": "pkg:cargo/yoke@0.8.4",
@@ -4379,6 +4876,40 @@
       "licenses": [
         {
           "expression": "Unicode-3.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "zerocopy",
+      "version": "0.8.66",
+      "purl": "pkg:cargo/zerocopy@0.8.66",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause OR Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "zerocopy-derive",
+      "version": "0.8.66",
+      "purl": "pkg:cargo/zerocopy-derive@0.8.66",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause OR Apache-2.0 OR MIT"
         }
       ],
       "properties": [
