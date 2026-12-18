@@ -169,9 +169,31 @@ pub fn python() -> Option<PathBuf> {
 
 /// Built fixtures: LES_ARM_FW_DIR (dev override) or the repository's engines/arm/fw/build (from engines/arm/build.mjs).
 pub fn fw_dir() -> PathBuf {
-    std::env::var_os("LES_ARM_FW_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../engines/arm/fw/build"))
+    fw_dir_from(std::env::var_os("LES_ARM_FW_DIR").map(PathBuf::from), std::env::current_exe().ok().as_deref())
+}
+
+/// Resolution order: explicit override, then the fixtures installed with the app (`arm-fw` next to the executable or in the package's lib
+/// folder), then the source tree (development only). A packaged app therefore never reads the repository.
+pub fn fw_dir_from(override_dir: Option<PathBuf>, exe: Option<&Path>) -> PathBuf {
+    if let Some(d) = override_dir {
+        return d;
+    }
+    if let Some(dir) = exe.and_then(|e| e.parent()) {
+        for c in [dir.join("arm-fw"), dir.join("../lib/Lohit Embedded Studio/arm-fw"), dir.join("../Resources/arm-fw")] {
+            if c.join("exp09.elf").is_file() {
+                return c;
+            }
+        }
+    }
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../engines/arm/fw/build")
+}
+
+/// Argument vector that runs `script` with isolated Python (-I) and, when the app installed Unicorn itself, its private package folder on sys.path.
+pub fn python_args(script: &str) -> Vec<String> {
+    match crate::deps::managed_unicorn() {
+        Some(site) => vec!["-I".into(), "-c".into(), format!("import sys,runpy; sys.path.insert(0, {:?}); runpy.run_path({:?}, run_name='__main__')", site.display().to_string(), script)],
+        None => vec!["-I".into(), script.into()],
+    }
 }
 
 /// Run one allow-listed fixture with an explicit interpreter and fixture directory (blocking).
@@ -202,7 +224,7 @@ pub fn run_with(py: Option<&Path>, fw: &Path, id: &str) -> Result<ArmOut, String
     std::fs::write(dir.path().join("unicorn_run.py"), HARNESS).map_err(|e| e.to_string())?;
     std::fs::write(dir.path().join("spec.json"), spec.to_string()).map_err(|e| e.to_string())?;
     let spec_path = dir.path().join("spec.json");
-    let (ok, out) = run_bounded_input(py, &["-I", "unicorn_run.py"], dir.path(), Duration::from_secs(20), Some(&spec_path))?;
+    let (ok, out) = { let av = python_args("unicorn_run.py"); let ar: Vec<&str> = av.iter().map(String::as_str).collect(); run_bounded_input(py, &ar, dir.path(), Duration::from_secs(20), Some(&spec_path))? };
     if !ok {
         return Err(format!("Unicorn harness failed: {}", &out[out.len().saturating_sub(400)..]));
     }
@@ -220,7 +242,7 @@ pub fn availability() -> (bool, String) {
                 return (false, format!("ARM fixture {} not built (run: node engines/arm/build.mjs)", f.elf));
             }
             let probe = TempDir::new("armprobe").map_err(|e| e.to_string()).and_then(|d| {
-                run_bounded_input(&py, &["-I", "-c", "import unicorn; print(unicorn.__version__)"], d.path(), Duration::from_secs(10), None)
+                { let code = "import unicorn; print(unicorn.__version__)"; let av = match crate::deps::managed_unicorn() { Some(s) => vec!["-I".to_string(), "-c".into(), format!("import sys; sys.path.insert(0, {:?}); {code}", s.display().to_string())], None => vec!["-I".to_string(), "-c".into(), code.into()] }; let ar: Vec<&str> = av.iter().map(String::as_str).collect(); run_bounded_input(&py, &ar, d.path(), Duration::from_secs(10), None) }
             });
             match probe {
                 Ok((true, v)) => (true, format!("Unicorn {} (ARM926EJ-S core, not ARM7TDMI) via {}", v.trim(), py.display())),
@@ -333,6 +355,18 @@ pub async fn arm_exceptions() -> Result<ArmOut, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn packaged_fixtures_win_over_the_source_tree_and_an_override_wins_over_both() {
+        let r = std::env::temp_dir().join(format!("les-fw-{}", std::process::id()));
+        let app = r.join("bin"); let fw = app.join("arm-fw"); std::fs::create_dir_all(&fw).unwrap();
+        std::fs::write(fw.join("exp09.elf"), b"x").unwrap();
+        let exe = app.join("lohit-studio");
+        assert_eq!(super::fw_dir_from(None, Some(&exe)), fw, "installed fixtures are used when present");
+        assert_eq!(super::fw_dir_from(Some("/override".into()), Some(&exe)), PathBuf::from("/override"));
+        let other = r.join("elsewhere").join("lohit-studio");
+        assert!(super::fw_dir_from(None, Some(&other)).ends_with("engines/arm/fw/build"), "no installed copy: development source tree");
+        let _ = std::fs::remove_dir_all(r);
+    }
     use super::*;
 
     /// Recorded from qemu-system-arm 10.0.13 `info registers` on exp09.elf (2026-12-16).

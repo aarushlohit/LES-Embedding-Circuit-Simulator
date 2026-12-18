@@ -50,6 +50,11 @@ pub fn managed_wasi_root() -> Option<PathBuf> {
     let p = tc_dir().join("wasi-sdk");
     p.join("bin/wasm-ld").is_file().then_some(p)
 }
+/// Private package folder of the Unicorn emulator installed by the dependency manager (pure unpacked wheel; no pip, no network at run time).
+pub fn managed_unicorn() -> Option<PathBuf> {
+    let p = tc_dir().join("unicorn");
+    p.join("unicorn/__init__.py").is_file().then_some(p)
+}
 pub fn managed_wasm_opt() -> Option<PathBuf> {
     let p = tc_dir().join("binaryen/bin/wasm-opt");
     p.is_file().then_some(p)
@@ -86,6 +91,7 @@ fn modes_for(id: &str) -> Vec<String> {
         "arduino-cli" => vec!["avr", "wasm"],
         "avr-core" => vec!["avr"],
         "arduino-libs" => vec!["avr", "wasm"],
+        "unicorn" => vec!["arm"],
         _ => vec!["wasm"],
     }
     .into_iter()
@@ -122,6 +128,7 @@ fn installed(id: &str, c: &serde_json::Value) -> bool {
         Some("arduino-libs") => c["libs"].as_array().map(|ls| ls.iter().filter_map(|l| l.as_str()).all(|l| lib_installed(l))).unwrap_or(false),
         _ => match id {
             "arduino-cli" => crate::avr_compile::cli().is_some(),
+            "unicorn" => managed_unicorn().is_some() || crate::arm_run::availability().0,
             "wasi-sdk" => crate::wasm_compile::root().is_some() && crate::wasm_compile::clang().is_some(),
             "binaryen" => managed_wasm_opt().is_some() || crate::wasm_compile::root().map(|r| r.join("usr/bin/wasm-opt").is_file()).unwrap_or(false),
             _ => false,
@@ -386,6 +393,33 @@ pub fn offline_bundle_dir() -> Option<PathBuf> {
     std::env::var_os("LES_OFFLINE_BUNDLE").map(PathBuf::from).filter(|p| p.is_dir())
 }
 
+/// Unpack a pure wheel (zip) into a staging folder, refusing absolute or `..` paths and oversized contents, then activate it atomically.
+pub fn unpack_wheel(wheel: &Path, into: &Path) -> Result<(), String> {
+    const MAX_TOTAL: u64 = 256 << 20;
+    let stage = into.with_extension("staging");
+    let _ = std::fs::remove_dir_all(&stage);
+    std::fs::create_dir_all(&stage).map_err(|e| e.to_string())?;
+    let r = (|| -> Result<(), String> {
+        let mut z = zip::ZipArchive::new(std::fs::File::open(wheel).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        let mut total = 0u64;
+        for i in 0..z.len() {
+            let mut f = z.by_index(i).map_err(|e| e.to_string())?;
+            let Some(rel) = f.enclosed_name() else { return Err(format!("unsafe path in wheel: {:?}", f.name())) };
+            total += f.size();
+            if total > MAX_TOTAL { return Err("wheel contents are too large".into()); }
+            let dest = stage.join(&rel);
+            if f.is_dir() { std::fs::create_dir_all(&dest).map_err(|e| e.to_string())?; continue; }
+            if let Some(p) = dest.parent() { std::fs::create_dir_all(p).map_err(|e| e.to_string())?; }
+            let mut out = std::fs::File::create(&dest).map_err(|e| e.to_string())?;
+            std::io::copy(&mut f.by_ref().take(MAX_TOTAL), &mut out).map_err(|e| e.to_string())?;
+        }
+        if !stage.join("unicorn/__init__.py").is_file() { return Err("the wheel did not contain unicorn/__init__.py".into()); }
+        Ok(())
+    })();
+    if let Err(e) = r { let _ = std::fs::remove_dir_all(&stage); return Err(e); }
+    activate(&stage, into)
+}
+
 /// Install one component (and, first, anything it needs). Idempotent. Returns a one-line result.
 pub fn install(id: &str) -> Result<String, String> {
     let l = lock()?;
@@ -433,7 +467,11 @@ pub fn install(id: &str) -> Result<String, String> {
                 return Err(format!("{id} has no build for {}", platform()));
             }
             let archive = fetch(art)?;
-            unpack(&archive, art, &tc_dir().join(id))?;
+            if c["installer"].as_str() == Some("wheel") {
+                unpack_wheel(&archive, &tc_dir().join(id))?;
+            } else {
+                unpack(&archive, art, &tc_dir().join(id))?;
+            }
             Ok(format!("installed {} {}", c["name"].as_str().unwrap_or(id), c["version"].as_str().unwrap_or("")))
         }
     }
@@ -569,6 +607,30 @@ mod tests {
         let (bin, args) = (Path::new("/bin/sh"), ["-c", "head -c 5000000 /dev/zero | tr '\\0' 'a'"]);
         let (ok, out) = run_step(bin, &args, &std::env::temp_dir(), Duration::from_secs(20)).unwrap();
         assert!(ok && out.len() <= 2 * STEP_OUTPUT_MAX, "{}", out.len());
+    }
+
+    #[test]
+    fn wheel_with_a_path_escape_is_refused_and_leaves_nothing_behind() {
+        use std::io::Write;
+        let r = tmp("whl"); let w = r.join("evil.whl");
+        { let mut z = zip::ZipWriter::new(std::fs::File::create(&w).unwrap()); let o = zip::write::SimpleFileOptions::default();
+          z.start_file("unicorn/__init__.py", o).unwrap(); z.write_all(b"x").unwrap(); z.start_file("../escape.txt", o).unwrap(); z.write_all(b"x").unwrap(); z.finish().unwrap(); }
+        assert!(unpack_wheel(&w, &r.join("unicorn")).unwrap_err().contains("unsafe path"));
+        assert!(!r.join("unicorn").exists() && !r.join("unicorn.staging").exists() && !r.join("escape.txt").exists());
+    }
+    #[test]
+    fn good_wheel_unpacks_atomically() {
+        use std::io::Write;
+        let r = tmp("whl2"); let w = r.join("ok.whl");
+        { let mut z = zip::ZipWriter::new(std::fs::File::create(&w).unwrap()); let o = zip::write::SimpleFileOptions::default();
+          z.start_file("unicorn/__init__.py", o).unwrap(); z.write_all(b"__version__='x'").unwrap(); z.finish().unwrap(); }
+        unpack_wheel(&w, &r.join("unicorn")).unwrap();
+        assert!(r.join("unicorn/unicorn/__init__.py").is_file());
+    }
+    #[test]
+    fn lock_has_the_unicorn_wheel_pinned_with_the_publisher_hash() {
+        let l = lock().unwrap(); let c = comp(&l, "unicorn").unwrap();
+        assert_eq!(c["artifacts"]["linux-x86_64"]["sha256"], "9d6e6dea140560de4ebd8446661f7ef84a357d428c14a3ef09dacd306ec8c239");
     }
 
     #[test]

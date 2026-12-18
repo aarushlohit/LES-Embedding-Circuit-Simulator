@@ -42,7 +42,8 @@
       "../../../docs/legal/generated/desktop-linux.cdx.json": "legal/sbom.cdx.json",
       "../../../docs/legal/license-texts": "legal/license-texts",
       "../../../packaging/CREDIT.txt": "legal/CREDIT.txt",
-      "../../../packaging/offline-bundle.pub": "legal/offline-bundle.pub"
+      "../../../packaging/offline-bundle.pub": "legal/offline-bundle.pub",
+      "../../../engines/arm/fw/build": "arm-fw"
     }
   }
 }

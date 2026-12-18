@@ -3,53 +3,144 @@
   "note": "Pinned dependencies for the in-app dependency manager (apps/desktop/src-tauri/src/deps.rs). Every download is verified against sha256 BEFORE it is unpacked. arduino-cli's hash equals the upstream 1.6.0-checksums.txt; wasi-sdk and binaryen publish no digest, so their hashes are the SHA-256 of the exact release asset recorded by LES maintainers on 2026-12-17 (trust-on-first-pin). The AVR core and the Arduino libraries are installed by arduino-cli itself, which verifies every archive against the signed Arduino package/library index.",
   "components": [
     {
-      "id": "arduino-cli", "name": "Arduino CLI", "version": "1.6.0", "required": true, "needs": [],
+      "id": "arduino-cli",
+      "name": "Arduino CLI",
+      "version": "1.6.0",
+      "required": true,
+      "needs": [],
       "purpose": "Installs the Arduino AVR core and libraries and drives the AVR compiler.",
       "license": "GPL-3.0-or-later (arduino-cli); fetched from the official release, never modified",
       "artifacts": {
         "linux-x86_64": {
           "url": "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Linux_64bit.tar.gz",
-          "file": "arduino-cli_1.6.0_Linux_64bit.tar.gz", "sha256": "321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250", "size": 20111675,
-          "strip": 0, "include": ["arduino-cli", "LICENSE.txt"], "primary": "arduino-cli", "installedBytes": 62000000
+          "file": "arduino-cli_1.6.0_Linux_64bit.tar.gz",
+          "sha256": "321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250",
+          "size": 20111675,
+          "strip": 0,
+          "include": [
+            "arduino-cli",
+            "LICENSE.txt"
+          ],
+          "primary": "arduino-cli",
+          "installedBytes": 62000000
         }
       }
     },
     {
-      "id": "avr-core", "name": "Arduino AVR core + AVR GCC", "version": "arduino:avr@1.8.8", "required": true, "needs": ["arduino-cli"],
+      "id": "avr-core",
+      "name": "Arduino AVR core + AVR GCC",
+      "version": "arduino:avr@1.8.8",
+      "required": true,
+      "needs": [
+        "arduino-cli"
+      ],
       "purpose": "The real avr-gcc toolchain (bundled in the Arduino AVR core) that compiles Arduino UNO sketches.",
       "license": "GPL-3.0 (avr-gcc, avr-libc), LGPL-2.1 (Arduino core); installed from the official Arduino package index",
-      "installer": "arduino-core", "core": "arduino:avr@1.8.8", "approxDownload": 60000000, "installedBytes": 330000000
+      "installer": "arduino-core",
+      "core": "arduino:avr@1.8.8",
+      "approxDownload": 60000000,
+      "installedBytes": 330000000
     },
     {
-      "id": "arduino-libs", "name": "Approved Arduino libraries", "version": "pinned set of 8", "required": false, "needs": ["arduino-cli"],
+      "id": "arduino-libs",
+      "name": "Approved Arduino libraries",
+      "version": "pinned set of 8",
+      "required": false,
+      "needs": [
+        "arduino-cli"
+      ],
       "purpose": "Servo, LiquidCrystal, DHT, ArduinoJson, Adafruit BMP280/SHT31 (and their dependencies). Only these are ever installed.",
       "license": "LGPL-2.1 / MIT / BSD, per library; installed from the official Arduino library index",
-      "installer": "arduino-libs", "approxDownload": 2500000, "installedBytes": 12000000,
-      "libs": ["Servo@1.3.0", "LiquidCrystal@1.0.7", "DHT sensor library@1.4.7", "Adafruit Unified Sensor@1.2.0", "Adafruit BusIO@1.17.4", "ArduinoJson@7.4.3", "Adafruit BMP280 Library@3.0.0", "Adafruit SHT31 Library@2.2.2"]
+      "installer": "arduino-libs",
+      "approxDownload": 2500000,
+      "installedBytes": 12000000,
+      "libs": [
+        "Servo@1.3.0",
+        "LiquidCrystal@1.0.7",
+        "DHT sensor library@1.4.7",
+        "Adafruit Unified Sensor@1.2.0",
+        "Adafruit BusIO@1.17.4",
+        "ArduinoJson@7.4.3",
+        "Adafruit BMP280 Library@3.0.0",
+        "Adafruit SHT31 Library@2.2.2"
+      ]
     },
     {
-      "id": "wasi-sdk", "name": "WASI SDK (clang + libc++ for WebAssembly)", "version": "25.0", "required": true, "needs": [],
+      "id": "wasi-sdk",
+      "name": "WASI SDK (clang + libc++ for WebAssembly)",
+      "version": "25.0",
+      "required": true,
+      "needs": [],
       "purpose": "Compiles ESP32 sketches to WebAssembly (clang 19, wasm-ld, wasi-libc, libc++).",
       "license": "Apache-2.0 WITH LLVM-exception (LLVM), MIT/Apache-2.0 (wasi-libc); fetched from the official release, never modified",
       "artifacts": {
         "linux-x86_64": {
           "url": "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sdk-25.0-x86_64-linux.tar.gz",
-          "file": "wasi-sdk-25.0-x86_64-linux.tar.gz", "sha256": "52640dde13599bf127a95499e61d6d640256119456d1af8897ab6725bcf3d89c", "size": 114450290,
+          "file": "wasi-sdk-25.0-x86_64-linux.tar.gz",
+          "sha256": "52640dde13599bf127a95499e61d6d640256119456d1af8897ab6725bcf3d89c",
+          "size": 114450290,
           "strip": 1,
-          "include": ["bin/clang", "bin/clang++", "bin/clang-19", "bin/wasm-ld", "bin/lld", "lib/libclang-cpp.so", "lib/libclang-cpp.so.19.1-wasi-sdk", "lib/libLLVM.so", "lib/libLLVM-19-wasi-sdk.so", "lib/libLLVM.so.19.1-wasi-sdk", "lib/clang/19/", "share/wasi-sysroot/include/wasm32-wasi/", "share/wasi-sysroot/lib/wasm32-wasi/"],
-          "primary": "bin/clang++", "installedBytes": 330000000
+          "include": [
+            "bin/clang",
+            "bin/clang++",
+            "bin/clang-19",
+            "bin/wasm-ld",
+            "bin/lld",
+            "lib/libclang-cpp.so",
+            "lib/libclang-cpp.so.19.1-wasi-sdk",
+            "lib/libLLVM.so",
+            "lib/libLLVM-19-wasi-sdk.so",
+            "lib/libLLVM.so.19.1-wasi-sdk",
+            "lib/clang/19/",
+            "share/wasi-sysroot/include/wasm32-wasi/",
+            "share/wasi-sysroot/lib/wasm32-wasi/"
+          ],
+          "primary": "bin/clang++",
+          "installedBytes": 330000000
         }
       }
     },
     {
-      "id": "binaryen", "name": "Binaryen (wasm-opt)", "version": "123", "required": true, "needs": [],
+      "id": "binaryen",
+      "name": "Binaryen (wasm-opt)",
+      "version": "123",
+      "required": true,
+      "needs": [],
       "purpose": "Prepares the WebAssembly program so delay() and friends can pause it (asyncify).",
       "license": "Apache-2.0; fetched from the official release, never modified",
       "artifacts": {
         "linux-x86_64": {
           "url": "https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-x86_64-linux.tar.gz",
-          "file": "binaryen-version_123-x86_64-linux.tar.gz", "sha256": "e959f2170af4c20c552e9de3a0253704d6a9d2766e8fdb88e4d6ac4bae9388fe", "size": 100461598,
-          "strip": 1, "include": ["bin/wasm-opt"], "primary": "bin/wasm-opt", "installedBytes": 62000000
+          "file": "binaryen-version_123-x86_64-linux.tar.gz",
+          "sha256": "e959f2170af4c20c552e9de3a0253704d6a9d2766e8fdb88e4d6ac4bae9388fe",
+          "size": 100461598,
+          "strip": 1,
+          "include": [
+            "bin/wasm-opt"
+          ],
+          "primary": "bin/wasm-opt",
+          "installedBytes": 62000000
+        }
+      }
+    },
+    {
+      "id": "unicorn",
+      "name": "Unicorn CPU emulator (Python wheel)",
+      "version": "2.1.4",
+      "required": false,
+      "needs": [],
+      "purpose": "Runs the ARM experiments (Exp 7, 8, 11) on the bundled fixtures.",
+      "license": "GPL-2.0 (Unicorn/QEMU core); unmodified wheel from PyPI, never altered",
+      "installer": "wheel",
+      "artifacts": {
+        "linux-x86_64": {
+          "url": "https://files.pythonhosted.org/packages/e7/df/ded5e3684c2d7600b30cc8a7530277b8cb36644a1a9d34cade7ebb45604c/unicorn-2.1.4-cp37-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "file": "unicorn-2.1.4-cp37-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "9d6e6dea140560de4ebd8446661f7ef84a357d428c14a3ef09dacd306ec8c239",
+          "size": 16436886,
+          "strip": 0,
+          "primary": "",
+          "installedBytes": 40000000
         }
       }
     }
