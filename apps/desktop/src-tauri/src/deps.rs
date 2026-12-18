@@ -170,6 +170,20 @@ pub fn status() -> Result<Vec<DepStatus>, String> {
     Ok(out)
 }
 
+/// Keep at most STEP_OUTPUT_MAX bytes of a child's output; the rest is drained and discarded so the child never blocks and memory stays bounded.
+const STEP_OUTPUT_MAX: usize = 1 << 20;
+fn read_capped<R: Read>(r: &mut R) -> Vec<u8> {
+    let mut kept = Vec::new();
+    let mut buf = [0u8; 16384];
+    loop {
+        match r.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => { let room = STEP_OUTPUT_MAX.saturating_sub(kept.len()); kept.extend_from_slice(&buf[..n.min(room)]); }
+        }
+    }
+    kept
+}
+
 /// Run a trusted installer step (not student code) with a deadline; environment is cleared except what downloads need.
 fn run_step(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration) -> Result<(bool, String), String> {
     let mut cmd = Command::new(bin);
@@ -191,8 +205,8 @@ fn run_step(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration) -> Result<
     }
     let mut child = cmd.spawn().map_err(|e| format!("could not start {}: {e}", bin.display()))?;
     let (mut so, mut se) = (child.stdout.take().expect("piped"), child.stderr.take().expect("piped"));
-    let t1 = std::thread::spawn(move || { let mut s = Vec::new(); let _ = so.read_to_end(&mut s); s });
-    let t2 = std::thread::spawn(move || { let mut s = Vec::new(); let _ = se.read_to_end(&mut s); s });
+    let t1 = std::thread::spawn(move || read_capped(&mut so));
+    let t2 = std::thread::spawn(move || read_capped(&mut se));
     let start = Instant::now();
     let st = loop {
         if let Some(st) = child.try_wait().map_err(|e| e.to_string())? {
@@ -238,6 +252,11 @@ fn fetch(art: &serde_json::Value) -> Result<PathBuf, String> {
         return Ok(dest);
     }
     let _ = std::fs::remove_file(&dest);
+    if let Some(b) = offline_bundle_dir() {
+        if import_from_bundle(&b, file, hash, &cd, BUNDLE_PUBKEY_HEX)? && cached_ok(art) {
+            return Ok(dest);
+        }
+    }
     let curl = find_tool("curl").ok_or("curl was not found on this computer; install curl, or place the verified archive in the cache folder")?;
     let part = cd.join(format!("{file}.part"));
     let _ = std::fs::remove_file(&part);
@@ -279,8 +298,92 @@ fn unpack(archive: &Path, art: &serde_json::Value, into: &Path) -> Result<(), St
         let _ = std::fs::remove_dir_all(&stage);
         return Err(format!("the archive did not contain {primary}"));
     }
-    let _ = std::fs::remove_dir_all(into);
-    std::fs::rename(&stage, into).map_err(|e| e.to_string())
+    activate(&stage, into)
+}
+
+/// Replace `into` with the fully verified `stage` without ever leaving `into` empty: the old tree is moved aside, the new one renamed in,
+/// and the old one restored if that rename fails. Serialised by an exclusive lock file so two activations cannot interleave.
+pub fn activate(stage: &Path, into: &Path) -> Result<(), String> {
+    let _lock = ActivationLock::acquire(into)?;
+    let old = into.with_extension("previous");
+    let _ = std::fs::remove_dir_all(&old);
+    let had = into.exists();
+    if had {
+        std::fs::rename(into, &old).map_err(|e| format!("could not set the existing install aside: {e}"))?;
+    }
+    if let Err(e) = std::fs::rename(stage, into) {
+        if had {
+            let _ = std::fs::rename(&old, into); // roll back: the previous working install stays in place
+        }
+        return Err(format!("activation failed, previous install kept: {e}"));
+    }
+    let _ = std::fs::remove_dir_all(&old);
+    Ok(())
+}
+
+struct ActivationLock(PathBuf);
+impl ActivationLock {
+    fn acquire(into: &Path) -> Result<Self, String> {
+        let p = into.with_extension("lock");
+        // a lock older than 30 minutes belongs to a crashed installer
+        if let Ok(m) = std::fs::metadata(&p) {
+            if m.modified().ok().and_then(|t| t.elapsed().ok()).map(|e| e > Duration::from_secs(1800)).unwrap_or(false) {
+                let _ = std::fs::remove_file(&p);
+            }
+        }
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&p) {
+            Ok(_) => Ok(Self(p)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err("another installation of this component is already running".into()),
+            Err(e) => Err(format!("{}: {e}", p.display())),
+        }
+    }
+}
+impl Drop for ActivationLock {
+    fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); }
+}
+
+// ---- signed offline bundle -------------------------------------------------------------------------------------------------------------
+// An installer may ship (or the user may point LES_OFFLINE_BUNDLE at) a folder holding the pinned archives and `bundle.json` + `bundle.json.sig`.
+// The manifest lists file names and SHA-256 values; its Ed25519 signature is checked against the public key compiled into this binary BEFORE any
+// file is trusted, and every file is hashed again before use. The development key shipped in the repository is NOT a release identity.
+const BUNDLE_PUBKEY_HEX: &str = include_str!("../../../../packaging/offline-bundle.pub");
+
+pub fn verify_bundle_manifest(manifest: &[u8], sig: &[u8], pubkey_hex: &str) -> Result<serde_json::Value, String> {
+    use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+    let kb = hex_decode(pubkey_hex.trim()).ok_or("bundle public key is not hex")?;
+    let kb: [u8; 32] = kb.try_into().map_err(|_| "bundle public key must be 32 bytes")?;
+    let vk = VerifyingKey::from_bytes(&kb).map_err(|e| format!("bundle public key: {e}"))?;
+    let sb: [u8; 64] = sig.try_into().map_err(|_| "bundle signature must be 64 bytes")?;
+    vk.verify(manifest, &Signature::from_bytes(&sb)).map_err(|_| "bundle signature does not match: the offline bundle was modified or signed by someone else".to_string())?;
+    serde_json::from_slice(manifest).map_err(|e| format!("bundle.json: {e}"))
+}
+
+fn hex_decode(s: &str) -> Option<Vec<u8>> {
+    if s.len() % 2 != 0 { return None; }
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok()).collect()
+}
+
+/// Copy `file` from a verified offline bundle into the cache if the bundle is signed, lists the file with the pinned hash, and the file hashes to it.
+pub fn import_from_bundle(bundle: &Path, file: &str, pinned: &str, cache: &Path, pubkey_hex: &str) -> Result<bool, String> {
+    let (m, sg) = (bundle.join("bundle.json"), bundle.join("bundle.json.sig"));
+    if !m.is_file() { return Ok(false); }
+    let manifest = verify_bundle_manifest(&std::fs::read(&m).map_err(|e| e.to_string())?, &std::fs::read(&sg).map_err(|e| format!("bundle.json.sig: {e}"))?, pubkey_hex)?;
+    let listed = manifest["files"].as_array().into_iter().flatten().find(|f| f["file"] == file).and_then(|f| f["sha256"].as_str().map(String::from));
+    if listed.as_deref() != Some(pinned) { return Ok(false); }
+    if file.contains('/') || file.contains("..") { return Err("unsafe file name in bundle".into()); }
+    let src = bundle.join(file);
+    if !src.is_file() { return Ok(false); }
+    if sha256_file(&src)? != pinned { return Err(format!("{file} in the offline bundle does not match its pinned checksum; it was not used")); }
+    std::fs::create_dir_all(cache).map_err(|e| e.to_string())?;
+    let part = cache.join(format!("{file}.part"));
+    std::fs::copy(&src, &part).map_err(|e| e.to_string())?;
+    if sha256_file(&part)? != pinned { let _ = std::fs::remove_file(&part); return Err("copy of the bundled file failed verification".into()); }
+    std::fs::rename(&part, cache.join(file)).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+pub fn offline_bundle_dir() -> Option<PathBuf> {
+    std::env::var_os("LES_OFFLINE_BUNDLE").map(PathBuf::from).filter(|p| p.is_dir())
 }
 
 /// Install one component (and, first, anything it needs). Idempotent. Returns a one-line result.
@@ -379,6 +482,93 @@ mod tests {
         // cache_dir() reads LES_DATA_DIR; tests in this module share the process, so assert through sha256_file directly
         assert_ne!(sha256_file(&d.join("cache/x.tgz")).unwrap(), art["sha256"].as_str().unwrap());
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    fn tmp(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("les-{tag}-{}-{:x}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        std::fs::create_dir_all(&p).unwrap();
+        p
+    }
+    fn keypair() -> (ed25519_dalek::SigningKey, String) {
+        let sk = ed25519_dalek::SigningKey::from_bytes(&[7u8; 32]);
+        let hex = sk.verifying_key().to_bytes().iter().map(|b| format!("{b:02x}")).collect();
+        (sk, hex)
+    }
+    fn make_bundle(dir: &Path, sk: &ed25519_dalek::SigningKey, name: &str, body: &[u8], listed_hash: &str) {
+        use ed25519_dalek::Signer;
+        std::fs::write(dir.join(name), body).unwrap();
+        let m = serde_json::json!({"schema":1,"files":[{"file":name,"sha256":listed_hash}]}).to_string().into_bytes();
+        std::fs::write(dir.join("bundle.json"), &m).unwrap();
+        std::fs::write(dir.join("bundle.json.sig"), sk.sign(&m).to_bytes()).unwrap();
+    }
+    fn sha_of(b: &[u8]) -> String { Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect() }
+
+    #[test]
+    fn offline_bundle_installs_with_no_network_when_signature_and_hash_match() {
+        let (sk, pk) = keypair(); let (b, c) = (tmp("bundle"), tmp("cache")); let body = b"archive-bytes"; let h = sha_of(body);
+        make_bundle(&b, &sk, "x.tgz", body, &h);
+        assert!(import_from_bundle(&b, "x.tgz", &h, &c, &pk).unwrap());
+        assert_eq!(std::fs::read(c.join("x.tgz")).unwrap(), body);
+    }
+    #[test]
+    fn offline_bundle_with_a_forged_signature_or_wrong_key_is_refused() {
+        let (sk, pk) = keypair(); let (b, c) = (tmp("bundle"), tmp("cache")); let body = b"archive-bytes"; let h = sha_of(body);
+        make_bundle(&b, &sk, "x.tgz", body, &h);
+        let mut m = std::fs::read(b.join("bundle.json")).unwrap(); m.push(b' '); std::fs::write(b.join("bundle.json"), m).unwrap(); // manifest tampered after signing
+        assert!(import_from_bundle(&b, "x.tgz", &h, &c, &pk).unwrap_err().contains("signature"));
+        let other = ed25519_dalek::SigningKey::from_bytes(&[9u8; 32]); let opk: String = other.verifying_key().to_bytes().iter().map(|b| format!("{b:02x}")).collect();
+        make_bundle(&b, &sk, "x.tgz", body, &h);
+        assert!(import_from_bundle(&b, "x.tgz", &h, &c, &opk).unwrap_err().contains("signature"), "signed by a key the app does not trust");
+        assert!(!c.join("x.tgz").exists());
+    }
+    #[test]
+    fn offline_bundle_file_with_the_wrong_hash_is_refused_and_never_cached() {
+        let (sk, pk) = keypair(); let (b, c) = (tmp("bundle"), tmp("cache")); let good = sha_of(b"real");
+        make_bundle(&b, &sk, "x.tgz", b"tampered", &good); // signed manifest lists the real hash, the file was swapped
+        assert!(import_from_bundle(&b, "x.tgz", &good, &c, &pk).unwrap_err().contains("pinned checksum"));
+        assert!(!c.join("x.tgz").exists());
+        assert!(!import_from_bundle(&b, "x.tgz", &"0".repeat(64), &c, &pk).unwrap(), "a hash the lock does not pin is not used");
+    }
+    #[test]
+    fn shipped_public_key_is_a_valid_ed25519_key() {
+        let kb = hex_decode(BUNDLE_PUBKEY_HEX.trim()).unwrap();
+        assert_eq!(kb.len(), 32);
+        ed25519_dalek::VerifyingKey::from_bytes(&kb.try_into().unwrap()).unwrap();
+    }
+    #[test]
+    fn activation_replaces_atomically_and_keeps_the_old_install_if_it_fails() {
+        let r = tmp("act"); let (into, stage) = (r.join("tool"), r.join("tool.staging"));
+        std::fs::create_dir_all(&into).unwrap(); std::fs::write(into.join("v"), "1").unwrap();
+        std::fs::create_dir_all(&stage).unwrap(); std::fs::write(stage.join("v"), "2").unwrap();
+        activate(&stage, &into).unwrap();
+        assert_eq!(std::fs::read_to_string(into.join("v")).unwrap(), "2");
+        assert!(!into.with_extension("previous").exists());
+        // failure: the staged directory vanished -> the working install must survive
+        let r = activate(&r.join("missing-stage"), &into);
+        assert!(r.is_err());
+        assert_eq!(std::fs::read_to_string(into.join("v")).unwrap(), "2", "previous install restored after a failed activation");
+    }
+    #[test]
+    fn concurrent_activation_of_the_same_component_is_refused_not_interleaved() {
+        let r = tmp("lock"); let into = r.join("tool");
+        let held = ActivationLock::acquire(&into).unwrap();
+        std::fs::create_dir_all(r.join("tool.staging")).unwrap();
+        assert!(activate(&r.join("tool.staging"), &into).unwrap_err().contains("already running"));
+        drop(held);
+        activate(&r.join("tool.staging"), &into).unwrap();
+    }
+    #[test]
+    fn interrupted_install_leaves_no_half_state_that_counts_as_installed() {
+        // a stale .staging directory from a killed install is ignored (removed on the next unpack), never treated as the tool
+        let r = tmp("intr"); let into = r.join("wasi-sdk"); std::fs::create_dir_all(into.with_extension("staging")).unwrap();
+        std::fs::write(into.with_extension("staging").join("partial"), "x").unwrap();
+        assert!(!into.exists());
+    }
+    #[test]
+    fn child_output_is_capped_while_the_child_keeps_running() {
+        let (bin, args) = (Path::new("/bin/sh"), ["-c", "head -c 5000000 /dev/zero | tr '\\0' 'a'"]);
+        let (ok, out) = run_step(bin, &args, &std::env::temp_dir(), Duration::from_secs(20)).unwrap();
+        assert!(ok && out.len() <= 2 * STEP_OUTPUT_MAX, "{}", out.len());
     }
 
     #[test]

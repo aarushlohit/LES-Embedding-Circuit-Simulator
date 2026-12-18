@@ -10,6 +10,8 @@ pub struct Approved {
     pub header: &'static str,
     /// Library name in the Arduino library index.
     pub name: &'static str,
+    /// Exact version installed (must equal the entry in tools/deps.lock.json); automatic installs are never "latest".
+    pub version: &'static str,
     /// Folder name arduino-cli installs it under (underscores for spaces).
     pub dir: &'static str,
     /// Usable by the AVR path (libraries that use the AVR/Arduino core directly).
@@ -19,12 +21,12 @@ pub struct Approved {
 }
 
 pub const APPROVED: &[Approved] = &[
-    Approved { header: "Servo.h", name: "Servo", dir: "Servo", avr: true, wasm: false },
-    Approved { header: "LiquidCrystal.h", name: "LiquidCrystal", dir: "LiquidCrystal", avr: true, wasm: false },
-    Approved { header: "DHT.h", name: "DHT sensor library", dir: "DHT_sensor_library", avr: true, wasm: false },
-    Approved { header: "ArduinoJson.h", name: "ArduinoJson", dir: "ArduinoJson", avr: true, wasm: true },
-    Approved { header: "Adafruit_BMP280.h", name: "Adafruit BMP280 Library", dir: "Adafruit_BMP280_Library", avr: true, wasm: false },
-    Approved { header: "Adafruit_SHT31.h", name: "Adafruit SHT31 Library", dir: "Adafruit_SHT31_Library", avr: true, wasm: false },
+    Approved { header: "Servo.h", name: "Servo", version: "1.3.0", dir: "Servo", avr: true, wasm: false },
+    Approved { header: "LiquidCrystal.h", name: "LiquidCrystal", version: "1.0.7", dir: "LiquidCrystal", avr: true, wasm: false },
+    Approved { header: "DHT.h", name: "DHT sensor library", version: "1.4.7", dir: "DHT_sensor_library", avr: true, wasm: false },
+    Approved { header: "ArduinoJson.h", name: "ArduinoJson", version: "7.4.3", dir: "ArduinoJson", avr: true, wasm: true },
+    Approved { header: "Adafruit_BMP280.h", name: "Adafruit BMP280 Library", version: "3.0.0", dir: "Adafruit_BMP280_Library", avr: true, wasm: false },
+    Approved { header: "Adafruit_SHT31.h", name: "Adafruit SHT31 Library", version: "2.2.2", dir: "Adafruit_SHT31_Library", avr: true, wasm: false },
 ];
 
 /// Headers named by `#include <x.h>` / `#include "x.h"` lines.
@@ -50,7 +52,7 @@ pub fn lib_dir(a: &Approved) -> Option<PathBuf> {
 /// `arduino-cli lib install <name>` (dependencies included). Returns the library name on success.
 pub fn provision(cli: &Path, a: &Approved) -> Result<String, String> {
     let d = TempDir::new("libinst").map_err(|e| e.to_string())?;
-    let (ok, out) = run_bounded(cli, &["lib", "install", a.name], d.path(), Duration::from_secs(240))?;
+    let (ok, out) = run_bounded(cli, &["lib", "install", &format!("{}@{}", a.name, a.version)], d.path(), Duration::from_secs(240))?;
     if ok && lib_dir(a).is_some() {
         Ok(a.name.to_string())
     } else {
@@ -67,6 +69,14 @@ pub fn missing<'a>(sources: &[&str], wasm: bool) -> Vec<&'a Approved> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn automatic_installs_are_pinned_to_the_versions_in_the_lock() {
+        let lock: serde_json::Value = serde_json::from_str(include_str!("../../../../tools/deps.lock.json")).unwrap();
+        let libs: Vec<&str> = lock["components"].as_array().unwrap().iter().find(|c| c["id"] == "arduino-libs").unwrap()["libs"].as_array().unwrap().iter().map(|x| x.as_str().unwrap()).collect();
+        for a in APPROVED {
+            assert!(libs.contains(&format!("{}@{}", a.name, a.version).as_str()), "{} {} is not pinned in deps.lock.json", a.name, a.version);
+        }
+    }
     #[test]
     fn finds_included_headers_in_all_styles() {
         let h = included_headers("#include <Servo.h>\n  # include \"led.h\"\n#include <avr/pgmspace.h>\n// #include <no.h>\nint x;\n");
