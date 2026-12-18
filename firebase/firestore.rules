@@ -1,0 +1,35 @@
+rules_version = '2';
+// Lohit Embedded Studio — Firestore rules (Created by AarushLohit). DEFAULT DENY. Tested against the local emulator only (firebase/test).
+// Never stored here: source code, circuits, project names, file paths, raw scientific samples, tokens (blueprint §17).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function admin() { return signedIn() && request.auth.token.admin == true; }   // custom claim, assigned server-side only
+
+    // Announcements: public read of PUBLISHED, unexpired, non-executable messages; only admins write.
+    match /announcements/{id} {
+      allow read: if resource.data.published == true && resource.data.expiresAt > request.time;
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['title', 'body', 'category', 'os', 'minVersion', 'published', 'publishAt', 'expiresAt'])
+        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.body is string && request.resource.data.body.size() <= 2000
+        && request.resource.data.category in ['info', 'release', 'maintenance', 'security']
+        && request.resource.data.expiresAt is timestamp;
+      allow delete: if admin();
+    }
+
+    // Opt-in application telemetry: create-only, one's own installation, strict allowlist of fields, no reads back.
+    match /telemetry/{eventId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['installationId', 'event', 'os', 'arch', 'appVersion', 'experimentId', 'durationMs', 'count', 'errorCategory', 'ts'])
+        && request.resource.data.keys().hasAll(['installationId', 'event', 'appVersion', 'ts'])
+        && request.resource.data.installationId == request.auth.uid
+        && request.resource.data.event is string && request.resource.data.event.size() <= 64
+        && request.resource.data.ts == request.time;
+      allow read, update, delete: if false;
+    }
+
+    // Everything else, including user-owned scientific or project data, is denied.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
