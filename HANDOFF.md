@@ -45,3 +45,17 @@ No generative AI in AutoFix; never rewrite student firmware; never present mock 
 
 ## Commands
 `source tools/les-dev-env.sh` · `npm test` · `cargo test --release --manifest-path apps/desktop/src-tauri/Cargo.toml` · `npm run test:e2e` (GDK_BACKEND=x11, fresh `LES_E2E_OUT`) · `cd apps/desktop && npm run build && cargo tauri build --debug --no-bundle`
+
+## Status as of 2026-12-18 (final-tree results)
+- **Local gate (`npm run test:release -- --full`)**: PASSED, exit 0 — Node 435/435, motor 14, E2E 45/45 across 12 locale runs. "Not a release approval."
+- **GitHub installers** (`build-installers.yml`, manual, artifacts only, no release published): Linux deb+AppImage, Windows NSIS (MSI impossible with version `0.1.0-alpha`), macOS dmg+app (arm64 `macos-15`, x64 `macos-15-intel`) all built. All **unsigned**.
+- **Updater**: Settings → Updates; progress polled via `updater_progress` (no event permissions; ACL test stays exact). Disabled in builds with no pubkey. Restart-after-install untested.
+- **Google sign-in**: host-side PKCE flow, tested only against mocks. Needs `LES_GOOGLE_CLIENT_SECRET` and a live click. Rotate the pasted client secret.
+- **Firebase**: project `lohit-embedded-studio-staging`, default-deny Firestore rules deployed. Delete duplicate project `lohit-embedded-studio-st-b2db4` in the console.
+
+## Open items
+- Windows/macOS: compile sandbox (bubblewrap) is Linux-only, so AVR/WASM compile fails closed there; GHDL and avr-gcc are not bundled. WebView2 uses Tauri's default bootstrapper. Interpreter simulation works.
+- No GPG key / `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` secrets: signed release workflow never run. Windows/macOS code signing needs paid certs.
+- `packaging/offline-bundle.pub` is still the dev key.
+- Author names: older commits use other author names; history not rewritten (19 `LES-dev` commits undecided). Backup branch `backup/before-author-rewrite`.
+- `docs/validation/capability-matrix.md` and `external-blockers.md` not yet updated with the above.
