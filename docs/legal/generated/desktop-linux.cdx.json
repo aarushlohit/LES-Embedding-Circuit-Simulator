@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:51a0745e-95f4-42e0-9484-f82471755c22",
+  "serialNumber": "urn:uuid:b4872b44-c75b-4404-94e1-930091d3206a",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-17T09:32:05.875Z",
+    "timestamp": "2026-12-18T05:07:34.166Z",
     "tools": {
       "components": [
         {
@@ -177,6 +177,23 @@
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "base64ct",
+      "version": "1.6.0",
+      "purl": "pkg:cargo/base64ct@1.6.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
         }
       ],
       "properties": [
@@ -494,6 +511,23 @@
     },
     {
       "type": "library",
+      "name": "const-oid",
+      "version": "0.9.6",
+      "purl": "pkg:cargo/const-oid@0.9.6",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "cookie",
       "version": "0.18.4",
       "purl": "pkg:cargo/cookie@0.18.4",
@@ -681,6 +715,40 @@
     },
     {
       "type": "library",
+      "name": "curve25519-dalek",
+      "version": "4.1.3",
+      "purl": "pkg:cargo/curve25519-dalek@4.1.3",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "curve25519-dalek-derive",
+      "version": "0.1.1",
+      "purl": "pkg:cargo/curve25519-dalek-derive@0.1.1",
+      "licenses": [
+        {
+          "expression": "MIT/Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "darling",
       "version": "0.24.1",
       "purl": "pkg:cargo/darling@0.24.1",
@@ -738,6 +806,23 @@
       "licenses": [
         {
           "expression": "Apache-2.0/MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "der",
+      "version": "0.7.9",
+      "purl": "pkg:cargo/der@0.7.9",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
         }
       ],
       "properties": [
@@ -1029,6 +1114,40 @@
     },
     {
       "type": "library",
+      "name": "ed25519",
+      "version": "2.2.3",
+      "purl": "pkg:cargo/ed25519@2.2.3",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "ed25519-dalek",
+      "version": "2.1.1",
+      "purl": "pkg:cargo/ed25519-dalek@2.1.1",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "equivalent",
       "version": "1.0.3",
       "purl": "pkg:cargo/equivalent@1.0.3",
@@ -1120,6 +1239,23 @@
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "fiat-crypto",
+      "version": "0.2.9",
+      "purl": "pkg:cargo/fiat-crypto@0.2.9",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0 OR BSD-1-Clause"
         }
       ],
       "properties": [
@@ -1491,6 +1627,23 @@
       "name": "getrandom",
       "version": "0.3.4",
       "purl": "pkg:cargo/getrandom@0.3.4",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "getrandom",
+      "version": "0.2.17",
+      "purl": "pkg:cargo/getrandom@0.2.17",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -2614,6 +2767,23 @@
     },
     {
       "type": "library",
+      "name": "pkcs8",
+      "version": "0.10.2",
+      "purl": "pkg:cargo/pkcs8@0.10.2",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "plist",
       "version": "1.10.5",
       "purl": "pkg:cargo/plist@1.10.5",
@@ -2783,6 +2953,23 @@
         {
           "name": "les:licenseTextSource",
           "value": "license text source: docs/legal/license-texts/cargo__r-efi.txt"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rand_core",
+      "version": "0.6.4",
+      "purl": "pkg:cargo/rand_core@0.6.4",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
         }
       ]
     },
@@ -3234,6 +3421,23 @@
     },
     {
       "type": "library",
+      "name": "signature",
+      "version": "2.2.0",
+      "purl": "pkg:cargo/signature@2.2.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "simd-adler32",
       "version": "0.3.10",
       "purl": "pkg:cargo/simd-adler32@0.3.10",
@@ -3336,6 +3540,23 @@
     },
     {
       "type": "library",
+      "name": "spki",
+      "version": "0.7.3",
+      "purl": "pkg:cargo/spki@0.7.3",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "stable_deref_trait",
       "version": "1.2.1",
       "purl": "pkg:cargo/stable_deref_trait@1.2.1",
@@ -3376,6 +3597,23 @@
       "licenses": [
         {
           "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "subtle",
+      "version": "2.6.1",
+      "purl": "pkg:cargo/subtle@2.6.1",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
         }
       ],
       "properties": [
@@ -4175,6 +4413,23 @@
       "licenses": [
         {
           "expression": "Unicode-3.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "les:policy",
+          "value": "permissive (notice required)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "zeroize",
+      "version": "1.9.0",
+      "purl": "pkg:cargo/zeroize@1.9.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
         }
       ],
       "properties": [

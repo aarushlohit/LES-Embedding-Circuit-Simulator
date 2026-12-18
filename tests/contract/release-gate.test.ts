@@ -46,3 +46,11 @@ test('IV-02 no Rust test returns early with a plain success on a missing prerequ
   assert.ok(rs.some((f) => /LES-UNRUN/.test(readFileSync(f, 'utf8'))));
   assert.ok(statSync(join(ROOT, 'tools/test-files.mjs')).isFile());
 });
+
+test('IV-10 the Tauri bundle ships the generated notices, SBOM, license texts and the exact credit', () => {
+  const conf = JSON.parse(readFileSync(join(ROOT, 'apps/desktop/src-tauri/tauri.conf.json'), 'utf8'));
+  const res = Object.entries(conf.bundle.resources as Record<string, string>);
+  for (const want of ['legal/THIRD_PARTY_NOTICES.txt', 'legal/sbom.cdx.json', 'legal/license-texts', 'legal/CREDIT.txt']) assert.ok(res.some(([, d]) => d === want), `bundle resource ${want} missing`);
+  for (const [src] of res) assert.ok(existsSync(join(ROOT, 'apps/desktop/src-tauri', src)), `${src} does not exist`);
+  assert.match(readFileSync(join(ROOT, 'packaging/CREDIT.txt'), 'utf8'), /Created by AarushLohit/);
+});

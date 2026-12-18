@@ -10,7 +10,15 @@
     "beforeBuildCommand": "npm run build"
   },
   "app": {
-    "windows": [{ "title": "Lohit Embedded Studio — Created by AarushLohit", "width": 1440, "height": 900, "minWidth": 1024, "minHeight": 680 }],
+    "windows": [
+      {
+        "title": "Lohit Embedded Studio — Created by AarushLohit",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 680
+      }
+    ],
     "security": {
       "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
       "freezePrototype": true
@@ -18,10 +26,23 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage"],
+    "targets": [
+      "deb",
+      "appimage"
+    ],
     "copyright": "Copyright © AarushLohit. Created by AarushLohit.",
     "category": "Education",
     "shortDescription": "Offline embedded systems simulation lab",
-    "icon": ["icons/icon.png", "icons/icon.ico"]
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../../../docs/legal/generated/THIRD_PARTY_NOTICES.txt": "legal/THIRD_PARTY_NOTICES.txt",
+      "../../../docs/legal/generated/desktop-linux.cdx.json": "legal/sbom.cdx.json",
+      "../../../docs/legal/license-texts": "legal/license-texts",
+      "../../../packaging/CREDIT.txt": "legal/CREDIT.txt",
+      "../../../packaging/offline-bundle.pub": "legal/offline-bundle.pub"
+    }
   }
 }
