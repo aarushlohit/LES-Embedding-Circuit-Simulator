@@ -57,6 +57,11 @@ const pref = (k: string, d: string) => { try { return localStorage.getItem(`les.
 
 const Welcome = lazy(() => import('./Welcome.tsx'));
 /** First screen: a lazily loaded sign-in page. The dashboard (and every engine hook) mounts only after the user continues. */
+/** One graph per unit: channels with different units on shared axes squash each other flat and hide lines. */
+function partGroups(run: { channels: Map<string, { meta: { unit?: string } }> } | null, ids: string[]): [string, string[]][] {
+  const m = new Map<string, string[]>(); for (const id of ids) { const u = run?.channels.get(id)?.meta.unit ?? ''; m.set(u, [...(m.get(u) ?? []), id]); } return [...m.entries()];
+}
+
 export function App() {
   const [user, setUser] = useState<User | null>(null);
   if (!user) return (
@@ -358,7 +363,7 @@ function Shell({ user }: { user: User }) {
                 </div>
               </div>
               {sim.plotChannels.length > 0 && <GraphPanel title="Serial Plotter (numbers printed on Serial, per line)" run={sim.plotRun} ids={sim.plotChannels.slice(0, 8)} liveWindowS={20} height={170} />}
-              {sim.partChannels.length > 0 && <GraphPanel title="Part measurements (simulated; “(manual)” channels are user overrides, not measurements)" run={sim.partRun} ids={sim.partChannels.slice(0, 8)} liveWindowS={20} height={190} />}
+              {sim.partChannels.length > 0 && partGroups(sim.partRun, sim.partChannels.slice(0, 16)).map(([unit, ids]) => <GraphPanel key={`part-${unit}`} title={`Part measurements — ${unit || 'value'} (simulated; “(manual)” channels are user overrides, not measurements)`} run={sim.partRun} ids={ids} liveWindowS={20} height={170} />)}
               <GraphPanel title="GPIO voltages (simulated)" run={sim.run} ids={sim.channels.slice(0, 8)} stepped liveWindowS={10} height={190} />
             </>}
             {exp === 'blink' && <>
