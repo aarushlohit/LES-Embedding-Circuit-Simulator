@@ -44,7 +44,9 @@
       "../../../packaging/CREDIT.txt": "legal/CREDIT.txt",
       "../../../packaging/offline-bundle.pub": "legal/offline-bundle.pub",
       "../../../engines/arm/fw/build": "arm-fw"
-    }
+    },
+    "publisher": "AarushLohit",
+    "homepage": "https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator"
   },
   "plugins": {
     "updater": {

@@ -22,5 +22,13 @@
     "test:release": "node tools/test-release.mjs",
     "test:firebase": "cd firebase && firebase emulators:exec --only firestore --project demo-les 'node --test test/rules.test.mjs'",
     "release:check": "node tools/check-release-config.mjs"
+  },
+  "homepage": "https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator/issues"
   }
 }

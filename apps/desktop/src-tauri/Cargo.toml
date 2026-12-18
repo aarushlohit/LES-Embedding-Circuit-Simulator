@@ -3,6 +3,8 @@ name = "lohit-studio"
 version = "0.1.0-alpha"
 description = "Lohit Embedded Studio - Created by AarushLohit"
 authors = ["AarushLohit"]
+repository = "https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator"
+homepage = "https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator"
 edition = "2021"
 publish = false
 

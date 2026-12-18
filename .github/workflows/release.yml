@@ -11,6 +11,7 @@ jobs:
       - name: refuse to build without the owner's signing configuration
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: node tools/check-release-config.mjs --require
@@ -32,17 +33,32 @@ jobs:
           TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: |
           export PATH=/usr/bin:$PATH; umask 022
-          node -e "const f='apps/desktop/src-tauri/tauri.updater.conf.json';const fs=require('fs');fs.writeFileSync('/tmp/updater.conf.json',fs.readFileSync(f,'utf8').replace('__SET_BY_RELEASE_WORKFLOW_FROM_TAURI_UPDATER_PUBKEY__',process.env.TAURI_UPDATER_PUBKEY))"
+          node -e "const fs=require('fs');const f='apps/desktop/src-tauri/tauri.updater.conf.json';fs.writeFileSync('/tmp/updater.conf.json',fs.readFileSync(f,'utf8').replace('__SET_BY_RELEASE_WORKFLOW_FROM_TAURI_UPDATER_PUBKEY__',process.env.TAURI_UPDATER_PUBKEY))"
           npm --prefix apps/desktop run build && cd apps/desktop && npx tauri build --bundles deb,appimage --config /tmp/updater.conf.json
-      - name: updater manifest (artifacts only; this workflow never creates a GitHub release)
+      - name: stage, write latest.json
         run: |
-          V=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version"); B=apps/desktop/src-tauri/target/release/bundle/appimage
-          node tools/make-latest-json.mjs "$V" latest.json "linux-x86_64=$(ls $B/*.AppImage.tar.gz | head -1)"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: les-release-candidate
-          path: |
-            latest.json
-            apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage*
-            apps/desktop/src-tauri/target/release/bundle/deb/*.deb
+          B=apps/desktop/src-tauri/target/release/bundle; mkdir -p dist-release
+          cp $B/deb/*.deb $B/appimage/*.AppImage $B/appimage/*.AppImage.tar.gz $B/appimage/*.AppImage.tar.gz.sig dist-release/
+          V=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          node tools/make-latest-json.mjs "$V" dist-release/latest.json "linux-x86_64=$(ls dist-release/*.AppImage.tar.gz | head -1)"
+      - name: bind the signed version into the updater signature (requireSignedVersion)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          V=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          for f in dist-release/*.AppImage.tar.gz; do npx --prefix apps/desktop tauri signer sign --app-version "$V" "$f"; done
+          node -e "for (const f of require('fs').readdirSync('dist-release').filter(x=>x.endsWith('.tar.gz.sig'))) { const t=Buffer.from(require('fs').readFileSync('dist-release/'+f,'utf8'),'base64').toString(); if(!t.includes('version:'+process.argv[1])) { console.error('signature for '+f+' does not carry the version'); process.exit(1) } }" "$V"
+          V2=$V; node tools/make-latest-json.mjs "$V2" dist-release/latest.json "linux-x86_64=$(ls dist-release/*.AppImage.tar.gz | head -1)"
+      - name: GPG detached signatures + SHA256SUMS
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          bash tools/sign-artifacts.sh dist-release
+      - name: artifacts only (this workflow never creates a GitHub release)
+        uses: actions/upload-artifact@v4
+        with: { name: les-release-candidate, path: dist-release/ }
   # windows / macos jobs are intentionally absent until the owner supplies WINDOWS_CERTIFICATE / APPLE_* secrets and a clean-VM test plan.
+  # The offline toolchain bundle is signed separately by the operator: LES_SIGNING_KEY=<release ed25519 pem> node tools/make-offline-bundle.mjs <archives> <out>

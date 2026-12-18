@@ -17,8 +17,8 @@ test('no credential-looking material is committed and the example OAuth config h
 import { latestJson, REPO } from '../../tools/make-latest-json.mjs';
 test('updater: endpoint is the GitHub Releases latest.json of this repository and the pubkey is never embedded', () => {
   const o = JSON.parse(readFileSync('apps/desktop/src-tauri/tauri.updater.conf.json', 'utf8'));
-  assert.deepEqual(o.plugins.updater.endpoints, [`${REPO}/releases/latest/download/latest.json`]); assert.equal(o.bundle.createUpdaterArtifacts, true); assert.match(o.plugins.updater.pubkey, /^__SET_BY_RELEASE_WORKFLOW/);
-  assert.equal(JSON.parse(readFileSync('apps/desktop/src-tauri/tauri.conf.json', 'utf8')).plugins?.updater, undefined);
+  assert.equal(o.bundle.createUpdaterArtifacts, true); assert.match(o.plugins.updater.pubkey, /^__SET_BY_RELEASE_WORKFLOW/);
+  const host = JSON.parse(readFileSync('apps/desktop/src-tauri/tauri.conf.json', 'utf8')).plugins.updater; assert.deepEqual(host.endpoints, [`${REPO}/releases/latest/download/latest.json`]); assert.equal(host.pubkey, ''); assert.equal(host.requireSignedVersion, true);
 });
 test('latest.json: versioned URLs, refuses unsigned or unsafe entries (inputs below are test strings, not real signatures)', () => {
   const j = latestJson({ version: '0.1.0-alpha', assets: [{ platform: 'linux-x86_64', file: 'Lohit_Embedded_Studio.AppImage.tar.gz', signature: 'TEST-SIGNATURE-STRING' }], pubDate: '2026-12-18T00:00:00Z' });
@@ -29,4 +29,16 @@ test('latest.json: versioned URLs, refuses unsigned or unsafe entries (inputs be
 });
 test('release workflow never publishes: no release action, no tag trigger, no gh release', () => {
   const w = readFileSync('.github/workflows/release.yml', 'utf8'); assert.doesNotMatch(w, /action-gh-release|gh release|create-release|\bpush:|tags:/); assert.match(w, /upload-artifact/);
+});
+
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const haveTauri = spawnSync('cargo', ['tauri', '--version']).status === 0;
+test('the Tauri CLI binds the app version into the signature (needed by requireSignedVersion); throwaway key', { skip: haveTauri ? false : 'cargo tauri not installed' }, () => {
+  const d = mkdtempSync(join(tmpdir(), 'les-sign-')); try {
+    const k = join(d, 'k.key'); assert.equal(spawnSync('cargo', ['tauri', 'signer', 'generate', '--ci', '-w', k]).status, 0);
+    writeFileSync(join(d, 'p.tar.gz'), 'payload'); const r = spawnSync('cargo', ['tauri', 'signer', 'sign', '-f', k, '-p', '', '--app-version', '0.2.0', join(d, 'p.tar.gz')]); assert.equal(r.status, 0, String(r.stderr));
+    const sig = Buffer.from(readFileSync(join(d, 'p.tar.gz.sig'), 'utf8'), 'base64').toString(); assert.match(sig, /\tversion:0\.2\.0/);
+  } finally { rmSync(d, { recursive: true, force: true }); }
 });
