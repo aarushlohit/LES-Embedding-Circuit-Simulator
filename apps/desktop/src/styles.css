@@ -220,3 +220,7 @@ svg text { user-select: none; -webkit-user-select: none; }
 @keyframes les-rot { to { transform: rotate(360deg); } }
 [data-reduce-motion='true'] .spinner { animation: none; }
 .greeting { margin: 0 0 6px; font-weight: 600; }
+
+.readout-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 4px 10px; font-size: 12px; border-top: 1px solid var(--line); }
+.readout .badge { padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--fg-3); }
+.readout.manual .badge { font-weight: 700; color: var(--fg); border-style: dashed; }

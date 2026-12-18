@@ -355,6 +355,7 @@ function Shell({ user }: { user: User }) {
                 </div>
               </div>
               {sim.plotChannels.length > 0 && <GraphPanel title="Serial Plotter (numbers printed on Serial, per line)" run={sim.plotRun} ids={sim.plotChannels.slice(0, 8)} liveWindowS={20} height={170} />}
+              {sim.partChannels.length > 0 && <GraphPanel title="Part measurements (simulated; “(manual)” channels are user overrides, not measurements)" run={sim.partRun} ids={sim.partChannels.slice(0, 8)} liveWindowS={20} height={190} />}
               <GraphPanel title="GPIO voltages (simulated)" run={sim.run} ids={sim.channels.slice(0, 8)} stepped liveWindowS={10} height={190} />
             </>}
             {exp === 'blink' && <>

@@ -1,6 +1,7 @@
 // Circuit canvas + diagram.json editor over ONE canonical graph with ONE transactional history.
 // Canvas edits regenerate JSON; JSON edits apply only after validation, as a single undoable transaction.
 // Wiring: press a pin and DRAG to another pin (snaps, highlights). Click-then-click also works. Part artwork is LES's own, not Wokwi's.
+import { readouts, KIND_LABEL } from './partInfo.ts';
 import { hasStep, nudged, liveAttr, nextE12, type StepSpec } from './attrStep.ts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { importWokwi, exportWokwi, type Circuit, type Diagnostic, type PinRef } from '../../../packages/circuit/index.ts';
@@ -213,6 +214,11 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
                   onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); else if (e.key === 'ArrowUp') { e.preventDefault(); nudge(k, s, 1); } else if (e.key === 'ArrowDown') { e.preventDefault(); nudge(k, s, -1); } }} />{stepOf(s, k) && <button type="button" className="pill step" aria-label={`Increase ${k}`} title={`Increase ${k}`} onClick={() => nudge(k, s, 1)}>+</button>}</label>)}
           </div>
         )}
+        {selComp && sim && (() => { const rows = readouts(selComp, sim.parts[selComp.id]); return rows.length > 0 && (
+          <div className="readout-bar" role="region" aria-label={`Live readout of ${selComp.id}`}>
+            <strong>{selComp.id}</strong>{!sim.running && <span className="note">(not running — last values)</span>}
+            {rows.map((r) => <span key={r.label} className={`readout ${r.kind}`}>{r.label}: <b>{r.value}</b> <small className="badge">{KIND_LABEL[r.kind]}</small></span>)}
+          </div>); })()}
         {err && <p className="note canvas-err" role="alert">{err}</p>}
         <svg ref={svg} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} role="application" aria-label="Circuit drawing. Press a pin and drag to another pin to connect them; click a wire and press Delete to remove it; drag parts to move; scroll to zoom; drag empty space to pan."
           onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onWheel={onWheel}>
@@ -229,7 +235,7 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
                 {hoverPart === k.id && <text x={0} y={-24} className="part-hover" pointerEvents="none">{`${REGISTRY[k.externalType]?.label ?? k.externalType} · ${k.id}`}</text>}
                 <g onPointerDown={(e) => { setSel(null); setSelPart(k.id); const [px, py] = toSvg(e); begin(e, { t: 'part', id: k.id, dx: px - (OX + l), dy: py - (OY + t) }); setDrag({ id: k.id, x: l, y: t }); }} style={{ cursor: 'grab' }}>
                   <PartArt type={k.externalType} id={k.id} attrs={k.attrs as Record<string, string | number>} st={parts[k.id]} active={isSel} label={k.externalType === 'wokwi-arduino-uno' ? 'Arduino UNO' : k.externalType === 'wokwi-esp32-devkit-v1' ? 'ESP32' : ''}
-                    h={{ press: (down) => onPress?.(k.id, down), knob: (e) => begin(e, { t: 'knob', id: k.id }), slider: (e) => { const [x] = toSvg(e); begin(e, { t: 'slider', id: k.id, type: k.externalType, x0: sliderX0 }); const [lo, hi] = SLIDER.ranges[k.externalType]; onValue?.(k.id, Math.round(lo + Math.max(0, Math.min(1, (x - sliderX0) / SLIDER.w)) * (hi - lo))); } }} />
+                    h={{ press: (down) => { if (String(k.attrs.mode ?? 'momentary') === 'latch') { if (down) onPress?.(k.id, !sim?.parts[k.id]?.pressed); } else onPress?.(k.id, down); }, knob: (e) => begin(e, { t: 'knob', id: k.id }), slider: (e) => { const [x] = toSvg(e); begin(e, { t: 'slider', id: k.id, type: k.externalType, x0: sliderX0 }); const [lo, hi] = SLIDER.ranges[k.externalType]; onValue?.(k.id, Math.round(lo + Math.max(0, Math.min(1, (x - sliderX0) / SLIDER.w)) * (hi - lo))); } }} />
                   <text x={0} y={-8} className="part-label">{label}</text>
                 </g>
               </g>);

@@ -380,6 +380,10 @@ try {
     await wd('DELETE', `/session/${sid}/actions`).catch(() => {});
     const after = await until('wire added by drag', `return document.querySelectorAll('svg[role=application] path.wire').length`, (n) => n === before + 1, 5000);
     assert.ok(await click('▶ Start'));
+    // hover label + live readout with a source badge for the selected part
+    assert.equal(await js(`return !!document.querySelector('[aria-label^="led1 —"] title')`), true, 'part has a name label');
+    await js(`const g=document.querySelector('[aria-label^="led1 —"] path, [aria-label^="led1 —"] rect, [aria-label^="led1 —"] ellipse'); const r=g.getBoundingClientRect(); const o={bubbles:true,clientX:r.x+r.width/2,clientY:r.y+r.height/2,button:0,pointerId:1}; g.dispatchEvent(new PointerEvent('pointerdown',o)); g.dispatchEvent(new PointerEvent('pointerup',o));`);
+    await until('readout bar with source badges', `return document.querySelector('.readout-bar')?.textContent`, (t) => /Brightness/.test(t ?? '') && /simulated/.test(t ?? ''), 5000);
     await until('LED glows from solved current', `return [...document.querySelectorAll('[aria-label^="led1"] circle')].some(c=>(c.getAttribute('fill')||'').startsWith('url(#glow'))`, Boolean, 5000);
     await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='Simulator').click()`);
     const serial = await until('serial output', `return document.querySelector('.serial-mon')?.textContent`, (t) => /LED on/.test(t ?? ''), 5000);

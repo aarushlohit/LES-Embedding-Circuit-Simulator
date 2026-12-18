@@ -5,7 +5,8 @@ import type { History } from '../../../packages/circuit/history.ts';
 import type { Circuit } from '../../../packages/circuit/index.ts';
 import type { MqttEvent } from '../../../packages/sim/sim.ts';
 import type { Frame, FromWorker, ControlsMsg } from './simWorker.ts';
-import type { Controls } from '../../../packages/sim/world.ts';
+import type { Controls, PartState } from '../../../packages/sim/world.ts';
+import { partSamples } from './partInfo.ts';
 import type { Sample } from '../../../packages/protocol/index.ts';
 import { SketchError } from '../../../packages/sim/arduino.ts';
 import { call } from './host.ts';
@@ -43,11 +44,12 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   const [serial, setSerial] = useState(''); const [timeS, setTimeS] = useState(0);
   const [run, setRun] = useState<TelemetryRun | null>(null); const [channels, setChannels] = useState<string[]>([]);
   const [speed, setSpeed] = useState(1);
+  const [partRun, setPartRun] = useState<TelemetryRun | null>(null); const [partChannels, setPartChannels] = useState<string[]>([]); const partRef = useRef<TelemetryRun | null>(null); const partSeq = useRef<Record<string, number>>({});
   const [plotRun, setPlotRun] = useState<TelemetryRun | null>(null); const [plotChannels, setPlotChannels] = useState<string[]>([]); const plotRef = useRef<TelemetryRun | null>(null); const plotSeq = useRef<Record<string, number>>({});
   const [usedNet, setUsedNet] = useState(false); const [usedFlash, setUsedFlash] = useState(false);
   const [building, setBuilding] = useState(false); const [engine, setEngine] = useState<Engine | null>(null); const [notes, setNotes] = useState<string[]>([]);
   const seq = useRef<Record<string, number>>({}); const runId = useRef(0); const runRef = useRef<TelemetryRun | null>(null); const statusRef = useRef<SimStatus>('idle'); statusRef.current = status; const lastFrameAt = useRef(0); const mqttAll = useRef<MqttEvent[]>([]);
-  const guard = useRef(new BuildGuard()).current;
+  const guard = useRef(new BuildGuard()).current; const circuitRef = useRef<Circuit | null>(null); circuitRef.current = history.state;
   const send = useCallback((m: unknown) => worker.current?.postMessage(m), []);
   const ctl = useCallback((): ControlsMsg => ({ pressed: [...controls.pressed], values: { ...controls.values }, net: controls.net }), [controls]);
 
@@ -66,6 +68,12 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
       for (const k of f.drives) mk(`gpio.${k.split(':')[1]}`, tEnd, volts.get(k) ?? 0);
       out.sort((a, b) => Number(BigInt(a.timeNs) - BigInt(b.timeNs)));
       rn.ingest(out, (id) => id.replace('gpio.', 'GPIO ')); setChannels([...rn.channels.keys()]);
+    }
+    const qr = partRef.current;
+    if (qr && circuitRef.current) { // per-part measurements (LED, motor, servo, sensors...): manual overrides use their own "(manual)" channels
+      const out: Sample[] = []; const names: Record<string, [string, string]> = {};
+      for (const c of circuitRef.current.components) for (const x of partSamples(c, (f.parts as Record<string, PartState>)[c.id])) { names[x.channel] = [x.label, x.unit]; out.push({ runId: qr.runId, channelId: x.channel, seq: (partSeq.current[x.channel] = (partSeq.current[x.channel] ?? -1) + 1), timeNs: String(Math.round(f.timeUs * 1000)), clock: 'simulation', value: x.value, unit: x.unit, source: 'behavioral', quality: 'valid' }); }
+      if (out.length) { qr.ingest(out, (id) => names[id]?.[0] ?? id); setPartChannels([...qr.channels.keys()]); }
     }
     const pr = plotRef.current;
     if (pr && f.plot.length) { // Serial Plotter: numbers from Serial lines, on the virtual clock
@@ -94,7 +102,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
           else if (m.t === 'stopped') { for (const [k, v] of Object.entries(m.flash)) flash[k] = v; }
         };
         w.onerror = (e) => { killWorker(); setView(null); setError({ message: `simulation worker failed: ${e.message}`, line: 0 }); setStatus('error'); };
-        setEngine(eng); runId.current += 1; const r = new TelemetryRun(`sketch${runId.current}`, 'behavioral'); runRef.current = r; setRun(r); setChannels([]); seq.current = {}; const pr = new TelemetryRun(`serial${runId.current}`, 'behavioral'); plotRef.current = pr; setPlotRun(pr); setPlotChannels([]); plotSeq.current = {}; setUsedNet(false); lastFrameAt.current = performance.now(); setSerial(''); setTimeS(0);
+        setEngine(eng); runId.current += 1; const r = new TelemetryRun(`sketch${runId.current}`, 'behavioral'); runRef.current = r; setRun(r); setChannels([]); seq.current = {}; const qr0 = new TelemetryRun(`parts${runId.current}`, 'behavioral'); partRef.current = qr0; partSeq.current = {}; setPartRun(qr0); setPartChannels([]); const pr = new TelemetryRun(`serial${runId.current}`, 'behavioral'); plotRef.current = pr; setPlotRun(pr); setPlotChannels([]); plotSeq.current = {}; setUsedNet(false); lastFrameAt.current = performance.now(); setSerial(''); setTimeS(0);
         setStatus('running');
         w.postMessage({ t: 'start', circuit: history.state, sketch, extra, flash, hex: Object.keys(hex).length ? hex : undefined, wasm: Object.keys(wasm).length ? wasm : undefined, controls: ctl(), speed });
       } catch (e) { killWorker(); setView(null); fail(e); }
@@ -155,5 +163,5 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   const setNet = useCallback((n: Partial<{ wifi: boolean; broker: boolean }>) => { controls.net = { ...(controls.net ?? { wifi: true, broker: true }), ...n }; setNetState(controls.net); send({ t: 'controls', controls: ctl() }); }, [controls, send, ctl]);
   const mqttInject = useCallback((topic: string, payload: string) => { send({ t: 'mqttInject', topic, payload }); }, [send]);
   const eraseFlash = useCallback(() => { for (const k of Object.keys(flash)) delete flash[k]; setUsedFlash(false); send({ t: 'eraseFlash' }); }, [flash, send]);
-  return { usedNet, usedFlash, plotRun, plotChannels, building, engine, notes, mqtt, net, setNet, serialIn, mqttInject, eraseFlash, status, error, view, serial, timeS, run, channels, controls, speed, setSpeed, start, pause, stop, press, setValue, clearSerial: () => { send({ t: 'clearSerial' }); setSerial(''); } };
+  return { partRun, partChannels, usedNet, usedFlash, plotRun, plotChannels, building, engine, notes, mqtt, net, setNet, serialIn, mqttInject, eraseFlash, status, error, view, serial, timeS, run, channels, controls, speed, setSpeed, start, pause, stop, press, setValue, clearSerial: () => { send({ t: 'clearSerial' }); setSerial(''); } };
 }
