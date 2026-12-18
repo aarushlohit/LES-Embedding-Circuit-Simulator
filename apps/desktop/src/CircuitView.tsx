@@ -224,7 +224,7 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
             const label = `${k.id}${k.externalType === 'wokwi-resistor' ? ` ${String(k.attrs.value ?? '')} Ω` : ''}${!known ? ' (unsupported)' : ''}`;
             const sliderX0 = OX + l + 8;
             return (
-              <g key={k.id} aria-label={`${REGISTRY[k.externalType]?.label ?? k.externalType} ${k.id}`} transform={`translate(${OX + l} ${OY + t})`} onPointerEnter={() => setHoverPart(k.id)} onPointerLeave={() => setHoverPart((h) => (h === k.id ? null : h))}>
+              <g key={k.id} aria-label={`${k.id} — ${REGISTRY[k.externalType]?.label ?? k.externalType}`} transform={`translate(${OX + l} ${OY + t})`} onPointerEnter={() => setHoverPart(k.id)} onPointerLeave={() => setHoverPart((h) => (h === k.id ? null : h))}>
                 <title>{`${REGISTRY[k.externalType]?.label ?? k.externalType} — ${k.id}`}</title>
                 {hoverPart === k.id && <text x={0} y={-24} className="part-hover" pointerEvents="none">{`${REGISTRY[k.externalType]?.label ?? k.externalType} · ${k.id}`}</text>}
                 <g onPointerDown={(e) => { setSel(null); setSelPart(k.id); const [px, py] = toSvg(e); begin(e, { t: 'part', id: k.id, dx: px - (OX + l), dy: py - (OY + t) }); setDrag({ id: k.id, x: l, y: t }); }} style={{ cursor: 'grab' }}>

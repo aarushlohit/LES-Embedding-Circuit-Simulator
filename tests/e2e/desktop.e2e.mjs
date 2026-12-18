@@ -85,6 +85,18 @@ try {
   await check('app shell mounts with attribution', async () => { await js(`window.__lesE2eErrors=[]; const push=(k,v)=>window.__lesE2eErrors.length<50&&window.__lesE2eErrors.push(k+': '+String(v).slice(0,300));
     const ce=console.error; console.error=(...a)=>{ push('console.error', a.map(String).join(' ')); ce(...a); };
     addEventListener('error',(e)=>push('error',e.message)); addEventListener('unhandledrejection',(e)=>push('rejection',e.reason));`); return until('attribution', 'return document.querySelector(".statusbar .credit")?.textContent', (t) => t === 'Created by AarushLohit'); });
+  await check('start page: no dashboard before sign-in; Google is honest about being unavailable; a guest name opens the dashboard with a greeting', async () => {
+    await until('welcome page', `return !!document.querySelector('main.welcome h1')`);
+    assert.equal(await js(`return !!document.querySelector('.wokwi-home, .topbar')`), false, 'dashboard/topbar must not exist before continuing');
+    assert.ok(await click('Continue with Google'));
+    const msg = await until('google note', `return document.querySelector('#welcome-note')?.textContent`, (t) => /not set up/.test(t));
+    assert.match(msg, /guest/);
+    assert.ok(await click('Continue as guest (offline)')); // empty name: refused
+    await until('name required', `return document.querySelector('#welcome-note')?.textContent`, (t) => /Type your name/.test(t));
+    await js(`const i=document.querySelector('main.welcome input'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(i,'Asha'); i.dispatchEvent(new Event('input',{bubbles:true}))`);
+    assert.ok(await click('Continue as guest (offline)'));
+    await until('greeting', `return document.querySelector('.greeting')?.textContent`, (t) => t === 'Welcome, Asha!');
+  });
   await check('locale: navigator.language is a valid tag for Intl (T01)', async () => {
     const l = await js('let e=null; try { new Intl.NumberFormat(navigator.language); new Intl.NumberFormat(navigator.languages) } catch(x) { e=String(x) } return { lang: navigator.language, langs: navigator.languages, e }');
     assert.equal(l.e, null); return { navigatorLanguage: l.lang, LC_ALL: process.env.LC_ALL ?? '', LANG: process.env.LANG ?? '' };
@@ -340,9 +352,11 @@ try {
     await nav('Projects');
     await until('blank action', `return [...document.querySelectorAll('button')].some(b=>b.textContent==='New blank circuit')`);
     assert.ok(await click('New blank circuit'));
-    await until('blank autosave', `const k=Object.keys(localStorage).find(k=>k.startsWith('les.draft.v2.')&&k.endsWith('.cur')); return k ? JSON.parse(JSON.parse(JSON.parse(localStorage.getItem(k)).body).circuit)?.parts.length : undefined`, n => n === 0, 3000);
+    await until('blank autosave', `const rs=Object.keys(localStorage).filter(k=>k.startsWith('les.draft.v2.')&&k.endsWith('.cur')).map(k=>JSON.parse(localStorage.getItem(k))).sort((a,b)=>b.savedAt-a.savedAt); return rs[0] ? JSON.parse(JSON.parse(rs[0].body).circuit)?.parts.length : undefined`, n => n === 0, 3000);
     await wd('POST', `/session/${sid}/refresh`, {});
     await until('reloaded', `return document.querySelector('.statusbar .credit')?.textContent`, t => t === 'Created by AarushLohit');
+    await until('saved name prefilled', `return document.querySelector('main.welcome input')?.value`, v => v === 'Asha'); // the guest name is remembered locally
+    assert.ok(await click('Continue as guest (offline)'));
     await nav('Projects');
     await until('recovery action', `return [...document.querySelectorAll('button')].some(b=>b.textContent==='Recover draft')`);
     assert.ok(await click('Recover draft'));
@@ -514,6 +528,7 @@ try {
     await wd('DELETE', `/session/${sid}`).catch(() => {});
     sid = (await wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: APP } } } })).sessionId;
     await until('app back', 'return /Desktop host connected/.test(document.querySelector(".statusbar")?.textContent ?? "")', Boolean, 30000);
+    await until('start page after relaunch', `return !!document.querySelector('main.welcome input')`); assert.ok(await click('Continue as guest (offline)')); // the saved name is prefilled
     await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Simulator')?.click()`); await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`);
     const tabs = await until('tabs recovered', `return [...document.querySelectorAll('[role=tab]')].map(b=>b.textContent)`, (t) => t.includes('k.h'), 10000);
     const mode = await js(`const sel=[...document.querySelectorAll('select')].find(x=>[...x.options].some(o=>/Interpreter/.test(o.textContent))); return sel?.value`);

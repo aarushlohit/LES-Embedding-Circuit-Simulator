@@ -1,5 +1,5 @@
 // Lohit Embedded Studio — desktop shell. Created by AarushLohit.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Graph as GraphPanel } from './Graph.tsx';
 import type { Reference } from './GraphPanel.tsx';
 import { localeFix } from './locale-guard.ts';
@@ -19,6 +19,7 @@ import { EXAMPLES, exampleById } from './examples.ts';
 import { LAB_LIST } from './labs.ts';
 import { SketchEditor } from './SketchEditor.tsx';
 import { call, inTauri, type Capability } from './host.ts';
+import { greeting, type User } from './user.ts';
 import { DraftStore, type Draft } from './drafts.ts';
 import { History } from '../../../packages/circuit/history.ts';
 import { importWokwi, exportWokwi, type Circuit } from '../../../packages/circuit/index.ts';
@@ -53,7 +54,21 @@ function SerialLog({ text, label, empty }: { text: string; label: string; empty:
 }
 const pref = (k: string, d: string) => { try { return localStorage.getItem(`les.${k}`) ?? d; } catch { return d; } };
 
+const Welcome = lazy(() => import('./Welcome.tsx'));
+/** First screen: a lazily loaded sign-in page. The dashboard (and every engine hook) mounts only after the user continues. */
 export function App() {
+  const [user, setUser] = useState<User | null>(null);
+  if (!user) return (
+    <div className="app">
+      <Suspense fallback={<main className="welcome" role="status" aria-live="polite"><div className="spinner" aria-hidden="true" /><p>Loading…</p></main>}>
+        <Welcome product={PRODUCT} onDone={setUser} />
+      </Suspense>
+      <footer className="statusbar glass" role="contentinfo"><span className="credit">{PRODUCT.credit}</span><span>{PRODUCT.name} {PRODUCT.version}</span><span className="spacer" /><span>{inTauri() ? 'Desktop host connected' : 'Browser preview — host features unavailable'}</span></footer>
+    </div>);
+  return <Shell user={user} />;
+}
+
+function Shell({ user }: { user: User }) {
   const [projectName, setProjectName] = useState('experiment-01');
   const [view, setView] = useState<'home' | 'workspace'>('home');
   const [drawer, setDrawer] = useState<Drawer>('none');
@@ -191,6 +206,7 @@ export function App() {
       {view === 'home' && (
         <main className="wokwi-home">
           <div className="wokwi-hero">
+            <h2 className="greeting">{greeting(user)}</h2>
             <h1>{PRODUCT.name}</h1>
             <p>{PRODUCT.tagline} · <strong>{PRODUCT.credit}</strong></p>
             <div style={{ marginTop: 14, display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
