@@ -8,6 +8,7 @@ fn main() {
         "updater_check",
         "updater_download",
         "updater_cancel",
+        "updater_progress",
         "updater_install_restart",
         "capabilities",
         "spice_rc",

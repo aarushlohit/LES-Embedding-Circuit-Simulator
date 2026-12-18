@@ -20,5 +20,5 @@ test('offline and error results are failures with the message; disabled and up-t
 test('byte formatting; wiring: install needs a confirmation dialog and the host demands confirmed=true', async () => {
   assert.equal(fmtBytes(2048), '2 KiB'); assert.equal(fmtBytes(5 * 1048576), '5.0 MiB');
   const { readFileSync } = await import('node:fs'); const ui = readFileSync(new URL('../src/Settings.tsx', import.meta.url), 'utf8');
-  assert.match(ui, /window\.confirm\(`Install version/); assert.match(ui, /window\.confirm\(`Download/); assert.match(ui, /confirmed: true/);
+  assert.match(ui, /window\.confirm\(`Install version/); assert.match(ui, /window\.confirm\(`Download/); assert.match(ui, /confirmed: true/); assert.doesNotMatch(ui, /tauri-apps\/api\/event/);
 });

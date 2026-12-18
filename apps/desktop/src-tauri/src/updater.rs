@@ -6,7 +6,7 @@
 use serde::Serialize;
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Runtime, State};
+use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 pub const ENDPOINT: &str = "https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator/releases/latest/download/latest.json";
@@ -16,7 +16,13 @@ pub struct UpdaterSlot {
     update: Mutex<Option<Update>>,
     bytes: Mutex<Option<Vec<u8>>>,
     task: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
+    progress: Mutex<Progress>,
 }
+
+/// Polled by the Settings panel (no event permissions needed): idle | downloading | ready | failed.
+#[derive(Serialize, Clone, Debug)]
+pub struct Progress { pub state: &'static str, pub downloaded: u64, pub total: Option<u64>, pub error: Option<String> }
+impl Default for Progress { fn default() -> Self { Self { state: "idle", downloaded: 0, total: None, error: None } } }
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -74,18 +80,21 @@ pub async fn updater_download<R: Runtime>(app: AppHandle<R>, slot: State<'_, Upd
     if !confirmed { return Err("download needs the user's confirmation".into()); }
     let update = slot.update.lock().unwrap().clone().ok_or("no update is available; check first")?;
     if slot.task.lock().unwrap().as_ref().is_some_and(|t| !t.inner().is_finished()) { return Err("a download is already running".into()); }
+    *slot.progress.lock().unwrap() = Progress { state: "downloading", ..Progress::default() };
     let a = app.clone();
     let handle = tauri::async_runtime::spawn(async move {
-        let a2 = a.clone();
-        match download_with(&update, move |d, t| { let _ = a2.emit("les-update-progress", serde_json::json!({ "downloaded": d, "total": t })); }).await {
-            Ok(b) => { use tauri::Manager; *a.state::<UpdaterSlot>().bytes.lock().unwrap() = Some(b); let _ = a.emit("les-update-ready", ()); }
-            Err(m) => { let _ = a.emit("les-update-failed", m); }
+        use tauri::Manager; let a2 = a.clone();
+        match download_with(&update, move |d, t| { let st = a2.state::<UpdaterSlot>(); let mut p = st.progress.lock().unwrap(); p.downloaded = d; p.total = t; }).await {
+            Ok(b) => { let st = a.state::<UpdaterSlot>(); *st.bytes.lock().unwrap() = Some(b); st.progress.lock().unwrap().state = "ready"; }
+            Err(m) => { let st = a.state::<UpdaterSlot>(); *st.progress.lock().unwrap() = Progress { state: "failed", error: Some(m), ..Progress::default() }; }
         }
     });
     *slot.task.lock().unwrap() = Some(handle); Ok(())
 }
 #[tauri::command]
-pub fn updater_cancel(slot: State<'_, UpdaterSlot>) -> bool { if let Some(t) = slot.task.lock().unwrap().take() { t.abort(); *slot.bytes.lock().unwrap() = None; true } else { false } }
+pub fn updater_cancel(slot: State<'_, UpdaterSlot>) -> bool { if let Some(t) = slot.task.lock().unwrap().take() { t.abort(); *slot.bytes.lock().unwrap() = None; *slot.progress.lock().unwrap() = Progress::default(); true } else { false } }
+#[tauri::command]
+pub fn updater_progress(slot: State<'_, UpdaterSlot>) -> Progress { slot.progress.lock().unwrap().clone() }
 
 /// Installs the verified package (verified again inside install) after confirmation, then restarts.
 #[tauri::command]

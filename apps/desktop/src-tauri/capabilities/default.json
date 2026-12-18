@@ -10,6 +10,7 @@
     "allow-updater-check",
     "allow-updater-download",
     "allow-updater-cancel",
+    "allow-updater-progress",
     "allow-updater-install-restart",
     "allow-capabilities",
     "allow-spice-rc",

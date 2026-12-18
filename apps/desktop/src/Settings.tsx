@@ -1,22 +1,18 @@
 // Settings: signed updates. Nothing is downloaded or installed without an explicit click and a confirmation. Created by AarushLohit.
 import { useEffect, useReducer, useRef } from 'react';
-import { listen } from '@tauri-apps/api/event';
 import { call, inTauri } from './host.ts';
 import { fmtBytes, initial, percent, reduce, type Check } from './updaterState.ts';
 
 export function Settings() {
   const [s, dispatch] = useReducer(reduce, initial);
   const live = useRef(true);
+  useEffect(() => { live.current = true; if (inTauri()) void call<Check>('updater_status').then((c) => live.current && dispatch({ t: 'checked', c })).catch(() => {}); return () => { live.current = false; }; }, []);
+  // while a download runs, poll the host (no event permissions are granted to the window)
   useEffect(() => {
-    live.current = true; if (!inTauri()) return; const un: Array<() => void> = [];
-    void Promise.all([
-      listen<{ downloaded: number; total: number | null }>('les-update-progress', (e) => live.current && dispatch({ t: 'progress', ...e.payload })),
-      listen('les-update-ready', () => live.current && dispatch({ t: 'ready' })),
-      listen<string>('les-update-failed', (e) => live.current && dispatch({ t: 'failed', message: e.payload })),
-    ]).then((u) => { if (live.current) un.push(...u); else u.forEach((f) => f()); });
-    void call<Check>('updater_status').then((c) => live.current && dispatch({ t: 'checked', c })).catch(() => {});
-    return () => { live.current = false; un.forEach((f) => f()); };
-  }, []);
+    if (s.phase !== 'downloading') return; const id = setInterval(() => { void call<{ state: string; downloaded: number; total: number | null; error?: string | null }>('updater_progress').then((p) => {
+      if (!live.current) return; if (p.state === 'ready') dispatch({ t: 'ready' }); else if (p.state === 'failed') dispatch({ t: 'failed', message: p.error ?? 'download failed' }); else dispatch({ t: 'progress', downloaded: p.downloaded, total: p.total }); }).catch(() => {}); }, 400);
+    return () => clearInterval(id);
+  }, [s.phase]);
   const check = async () => { dispatch({ t: 'checking' }); try { dispatch({ t: 'checked', c: await call<Check>('updater_check') }); } catch (e) { dispatch({ t: 'failed', message: String(e) }); } };
   const download = async () => {
     const v = s.check?.version; if (!window.confirm(`Download Lohit Embedded Studio ${v}? It is verified against the publisher's signature before it can be installed; nothing is installed until you confirm again.`)) return;

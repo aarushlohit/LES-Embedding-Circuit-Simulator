@@ -55,6 +55,7 @@ pub fn run() {
             updater::updater_check,
             updater::updater_download,
             updater::updater_cancel,
+            updater::updater_progress,
             updater::updater_install_restart,
             tools::capabilities,
             tools::spice_rc,
