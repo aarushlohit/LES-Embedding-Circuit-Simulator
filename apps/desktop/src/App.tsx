@@ -19,6 +19,7 @@ import { EXAMPLES, exampleById } from './examples.ts';
 import { LAB_LIST } from './labs.ts';
 import { SketchEditor } from './SketchEditor.tsx';
 import { call, inTauri, type Capability } from './host.ts';
+import { Settings } from './Settings.tsx';
 import { greeting, type User } from './user.ts';
 import { DraftStore, type Draft } from './drafts.ts';
 import { History } from '../../../packages/circuit/history.ts';
@@ -32,7 +33,7 @@ const LED_FIXTURE = { version: 1, author: 'AarushLohit', parts: [
   connections: [['uno:13', 'r1:1', 'green', []], ['r1:2', 'led1:A', 'green', []], ['led1:C', 'uno:GND.1', 'black', []]] };
 const initial = (() => { const r = importWokwi(JSON.stringify(LED_FIXTURE)); if (!r.ok) throw new Error('fixture invalid'); return r.circuit; })();
 
-type Drawer = 'none' | 'projects' | 'help' | 'about' | 'compilers';
+type Drawer = 'none' | 'projects' | 'help' | 'about' | 'compilers' | 'settings';
 type Exp = 'sandbox' | 'blink' | 'motor' | 'rc' | 'traffic' | 'counter' | 'vibrms' | 'vibalarm' | 'arm';
 /** Plain-language experiment list (one at a time keeps the screen simple). */
 const EXPERIMENTS: { id: Exp; name: string; sub: string }[] = [
@@ -174,6 +175,7 @@ function Shell({ user }: { user: User }) {
           <button className={`pill ${drawer === 'projects' ? 'primary' : ''}`} onClick={() => toggleDrawer('projects')}>Projects</button>
           <button className={`pill ${drawer === 'help' ? 'primary' : ''}`} onClick={() => toggleDrawer('help')}>Help</button>
           <button className={`pill ${drawer === 'compilers' ? 'primary' : ''}`} onClick={() => toggleDrawer('compilers')}>Compilers{deps.some((d) => d.required && !d.installed) ? ' ●' : ''}</button>
+          <button className={`pill ${drawer === 'settings' ? 'primary' : ''}`} onClick={() => toggleDrawer('settings')}>Settings</button>
           <button className={`pill ${drawer === 'about' ? 'primary' : ''}`} onClick={() => toggleDrawer('about')}>About</button>
         </div>
         <span className="spacer" />
@@ -184,7 +186,7 @@ function Shell({ user }: { user: User }) {
         <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setDrawer('none')}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <strong>{{ projects: 'Projects', help: 'Help', about: 'About', compilers: 'Compilers' }[drawer]}</strong>
+              <strong>{{ projects: 'Projects', help: 'Help', about: 'About', compilers: 'Compilers', settings: 'Settings' }[drawer]}</strong>
               <button className="pill" onClick={() => setDrawer('none')}>Close</button>
             </div>
             {drawer === 'projects' && <>
@@ -198,6 +200,7 @@ function Shell({ user }: { user: User }) {
             </>}
             {drawer === 'help' && <Help />}
             {drawer === 'compilers' && <Compilers deps={deps} refresh={refreshDeps} />}
+            {drawer === 'settings' && <Settings />}
             {drawer === 'about' && <About caps={caps} rt={rt} setRt={setRt} rm={rm} setRm={setRm} />}
           </div>
         </div>
