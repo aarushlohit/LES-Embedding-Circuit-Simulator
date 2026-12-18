@@ -175,7 +175,7 @@ export function App() {
                 <button className="pill" onClick={() => resolveDraft(false)}>Discard draft</button>
               </div>}
               {draftError && <p role="alert">{draftError}</p>}
-              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} onOpened={() => { setFitKey((k) => k + 1); resolveDraft(false); setPane('sim'); setView('workspace'); setDrawer('none'); }} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); }} />
+              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} onOpened={() => { sim.stop(); setFitKey((k) => k + 1); resolveDraft(false); setPane('sim'); setView('workspace'); setDrawer('none'); }} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); }} />
             </>}
             {drawer === 'help' && <Help />}
             {drawer === 'compilers' && <Compilers deps={deps} refresh={refreshDeps} />}
@@ -388,7 +388,7 @@ export function App() {
                 {sim.status === 'running'
                   ? <button className="pill start" onClick={sim.pause} aria-label="Pause simulation">Pause</button>
                   : <button className="pill start" onClick={() => { if (sim.status === 'error') sim.stop(); sim.start(); }} aria-label="Start simulation" disabled={((!!sketchErr || !chosen.available) || sim.building) && sim.status !== 'paused'} title={!chosen.available ? (chosen.note ?? 'This execution mode is not available') : sketchErr ? sketchErr.message : `Compile and run (${MODE_SHORT[mode]})`}>{sim.building ? 'Compiling…' : `▶ ${sim.status === 'paused' ? 'Resume' : 'Start'}`}</button>}
-                <button className="pill" onClick={sim.stop} disabled={sim.status === 'idle'} aria-label="Stop simulation">Stop</button>
+                <button className="pill" onClick={sim.stop} disabled={sim.status === 'idle' && !sim.building} aria-label="Stop simulation">Stop</button>
                 <span className={`badge sim-state ${sim.status}`} role="status">{sim.status === 'running' ? `● ${sim.timeS.toFixed(1)} s` : sim.status === 'paused' ? 'paused' : sim.status === 'error' ? 'error' : 'stopped'}</span>
                 <select className="field" style={{ width: 'auto', padding: '3px 6px', fontSize: 12 }} aria-label="Simulation speed" value={sim.speed} onChange={(e) => sim.setSpeed(Number(e.target.value))}>
                   {[0.25, 0.5, 1, 2, 5, 10].map((v) => <option key={v} value={v}>{v}×</option>)}

@@ -75,8 +75,8 @@ mod tests {
     /// Real network install + compile on both paths. Needs LES_TEST_NETWORK=1, arduino-cli, the AVR core and the WebAssembly toolchain; otherwise reported as NOT RUN.
     #[test]
     fn provisions_an_approved_library_once_and_compiles_with_it() {
-        if std::env::var("LES_TEST_NETWORK").as_deref() != Ok("1") { eprintln!("NOT RUN: set LES_TEST_NETWORK=1 to test the one-time library download"); return }
-        let (Some(cli), Some(r), Some(c)) = (crate::avr_compile::cli(), crate::wasm_compile::root(), crate::wasm_compile::clang()) else { eprintln!("NOT RUN: toolchains missing"); return };
+        if std::env::var("LES_TEST_NETWORK").as_deref() != Ok("1") { eprintln!("LES-UNRUN-NETWORK: set LES_TEST_NETWORK=1 to test the one-time library download"); return }
+        let (Some(cli), Some(r), Some(c)) = (crate::avr_compile::cli(), crate::wasm_compile::root(), crate::wasm_compile::clang()) else { eprintln!("LES-UNRUN: toolchains missing"); return };
         let src = "#include <ArduinoJson.h>\nvoid setup(){ Serial.begin(9600); JsonDocument d; d[\"n\"] = 42; String o; serializeJson(d, o); Serial.println(o); }\nvoid loop(){}\n";
         let f = |c: &str| vec![crate::wasm_compile::SourceFile { name: "sketch.ino".into(), content: c.into() }];
         let avr = crate::avr_compile::compile_with(Some(&cli), &f(src)).unwrap();

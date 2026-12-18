@@ -4,7 +4,7 @@
 //! resource-limited runner as the other engines (T08). Toolchain: LES_WASM_ROOT (default ~/.local/share/les-dev/wasm/root) + clang++ on PATH.
 //! Created by AarushLohit.
 
-use crate::tools::{run_bounded, JobSlot, TempDir};
+use crate::tools::{run_confined, tool_ro, Confine, JobSlot, TempDir};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -194,7 +194,8 @@ pub fn compile_with(root: Option<&Path>, clang: Option<&Path>, files: &[SourceFi
     args.extend(srcs);
     args.extend([format!("-L{}", s(lib.clone())), "-lc++".into(), "-lc++abi".into(), "-lc".into(), s(builtins), "-o".into(), s(out_raw.clone())]);
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    let (ok, out) = run_bounded(clang, &arg_refs, dir.path(), Duration::from_secs(120))?;
+    let confine = Confine { ro: tool_ro(clang, &[root.to_path_buf()]), rw: dir.path() };
+    let (ok, out) = run_confined(clang, &arg_refs, dir.path(), Duration::from_secs(120), None, &confine)?;
     let toolchain = "clang (wasm32-wasi, libc++) + LES Arduino-ESP32 compatibility layer".to_string();
     let diagnostics = parse_clang(&out);
     if !ok || !out_raw.is_file() {
@@ -206,11 +207,14 @@ pub fn compile_with(root: Option<&Path>, clang: Option<&Path>, files: &[SourceFi
     let imports = SUSPENDING.iter().map(|n| format!("les.{n}")).collect::<Vec<_>>().join(",");
     let libdir = s(root.join("usr/lib/x86_64-linux-gnu"));
     let wasm_opt = if wasi { crate::deps::managed_wasm_opt().ok_or("TOOLCHAIN_MISSING:wasm — binaryen (wasm-opt) is not installed yet")? } else { root.join("usr/bin/wasm-opt") };
-    let (ok2, out2) = run_bounded(
+    let confine2 = Confine { ro: tool_ro(&wasm_opt, &[root.to_path_buf()]), rw: dir.path() };
+    let (ok2, out2) = run_confined(
         Path::new("/usr/bin/env"),
         &[&format!("LD_LIBRARY_PATH={libdir}"), &s(wasm_opt), "-O1", "--asyncify", &format!("--pass-arg=asyncify-imports@{imports}"), &s(out_raw), "-o", &s(out_final.clone())],
         dir.path(),
         Duration::from_secs(120),
+        None,
+        &confine2,
     )?;
     if !ok2 || !out_final.is_file() {
         return Ok(WasmBuild { ok: false, wasm_b64: String::new(), diagnostics, raw: format!("wasm-opt failed: {}", out2.chars().take(600).collect::<String>()), toolchain, provisioned });
@@ -290,7 +294,7 @@ mod tests {
     /// Real compile through the sandboxed runner; reports itself as not run (never as passed) without the toolchain.
     #[test]
     fn real_compile_good_and_bad() {
-        let (Some(r), Some(c)) = (root(), clang()) else { eprintln!("NOT RUN: WebAssembly toolchain missing"); return };
+        let (Some(r), Some(c)) = (root(), clang()) else { eprintln!("LES-UNRUN: WebAssembly toolchain missing"); return };
         let good = compile_with(Some(&r), Some(&c), &[f("sketch.cpp", "#include <Arduino.h>\nstruct P{int a;}; void setup(){ pinMode(2,OUTPUT); P p{1}; digitalWrite(2,p.a);} void loop(){ delay(10);} \n")]).unwrap();
         assert!(good.ok && !good.wasm_b64.is_empty(), "{:?} {}", good.diagnostics, good.raw);
         assert!(good.wasm_b64.starts_with("AGFzb"), "a wasm module starts with \\0asm"); // base64 of \0asm

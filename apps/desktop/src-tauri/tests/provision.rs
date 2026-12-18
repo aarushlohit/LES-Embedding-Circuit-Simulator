@@ -6,7 +6,7 @@ fn f(n: &str, c: &str) -> Vec<wasm_compile::SourceFile> { vec![wasm_compile::Sou
 
 #[test]
 fn clean_install_compiles_both_boards_then_reinstalls_offline_from_cache() {
-    if std::env::var("LES_TEST_NETWORK").as_deref() != Ok("1") { eprintln!("NOT RUN: set LES_TEST_NETWORK=1"); return }
+    if std::env::var("LES_TEST_NETWORK").as_deref() != Ok("1") { eprintln!("LES-UNRUN-NETWORK: set LES_TEST_NETWORK=1"); return }
     let d = std::env::temp_dir().join(format!("les-prov-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     unsafe {

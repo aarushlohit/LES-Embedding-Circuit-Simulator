@@ -350,8 +350,8 @@ mod tests {
     /// Real run: needs qemu-system-arm and the built exp09.elf. Reports itself as not run (never as passed) when absent.
     #[test]
     fn exp9_runs_on_real_qemu_when_installed() {
-        let Some(q) = qemu() else { eprintln!("NOT RUN: qemu-system-arm not found"); return };
-        if !fw_dir().join("exp09.elf").is_file() { eprintln!("NOT RUN: exp09.elf not built"); return }
+        let Some(q) = qemu() else { eprintln!("LES-UNRUN: qemu-system-arm not found"); return };
+        if !fw_dir().join("exp09.elf").is_file() { eprintln!("LES-UNRUN: exp09.elf not built"); return }
         let o = run_exp9_with(Some(&q), &fw_dir()).unwrap();
         assert!(o.reached_end, "{:?}", o.fault);
         assert_eq!((o.regs[0], o.regs[2] & 0x1f, o.regs[3] & 0x1f, o.regs[4], o.regs[6], o.regs[9]), (0x5b, 0x13, 0x10, 0x7000, 0x42, 0x6000));

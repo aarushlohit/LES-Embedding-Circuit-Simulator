@@ -9,6 +9,7 @@ import type { Controls } from '../../../packages/sim/world.ts';
 import type { Sample } from '../../../packages/protocol/index.ts';
 import { SketchError } from '../../../packages/sim/arduino.ts';
 import { call } from './host.ts';
+import { BuildGuard, StaleBuild, guarded } from './buildGuard.ts';
 import { buildSketchCpp } from '../../../packages/sim/inopre.ts';
 import type { ExecMode, ProjectFile } from './projectSrc.ts';
 import { TelemetryRun } from './telemetry.ts';
@@ -46,6 +47,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   const [usedNet, setUsedNet] = useState(false); const [usedFlash, setUsedFlash] = useState(false);
   const [building, setBuilding] = useState(false); const [engine, setEngine] = useState<Engine | null>(null); const [notes, setNotes] = useState<string[]>([]);
   const seq = useRef(0); const runId = useRef(0); const runRef = useRef<TelemetryRun | null>(null); const statusRef = useRef<SimStatus>('idle'); statusRef.current = status; const lastFrameAt = useRef(0); const mqttAll = useRef<MqttEvent[]>([]);
+  const guard = useRef(new BuildGuard()).current;
   const send = useCallback((m: unknown) => worker.current?.postMessage(m), []);
   const ctl = useCallback((): ControlsMsg => ({ pressed: [...controls.pressed], values: { ...controls.values }, net: controls.net }), [controls]);
 
@@ -104,33 +106,35 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
     const primaryEngine: Engine = mode === 'avr' ? 'avr-gcc' : mode === 'wasm' ? 'wasm' : 'interpreter';
     if (modes[primaryId] === 'interp' && (files.some((f) => !/\.ino$/i.test(f.name)) || files.filter((f) => /\.ino$/i.test(f.name)).length > 1)) { fail(new SketchError('The interpreter runs a single .ino file only. Use the compiled execution mode for projects with .cpp/.h files or several .ino tabs.', 0)); return; }
     if (!jobs.length) { launch(primaryEngine); return; }
-    setBuilding(true);
+    setBuilding(true); const token = guard.begin();
     (async () => {
       const hex: Record<string, string> = {}; const wasm: Record<string, WebAssembly.Module> = {}; const warn: string[] = [];
       for (const id of jobs) {
         const tag = id === primaryId ? '' : `[${id}] `;
         if (modes[id] === 'avr') {
-          const b = await call<AvrBuild>('avr_compile', { files: bfiles(id) });
+          const b = await guarded(guard, token, call<AvrBuild>('avr_compile', { files: bfiles(id) }));
           if (!b.ok) { const errs = b.diagnostics.filter((d) => d.severity === 'error'); setBuilding(false); compileError(errs[0] && tag ? { ...errs[0], message: `${tag}${errs[0].message}`, file: undefined } : errs[0], errs.slice(1), b.raw); return; }
           if (b.provisioned?.length) warn.push(...b.provisioned.map((n) => `${tag}installed approved library “${n}” (one-time download from the Arduino library index; offline afterwards)`));
           hex[id] = b.hex; warn.push(...b.diagnostics.map((d) => `${tag}${d.file ?? 'sketch.ino'}:${d.line}: warning: ${d.message}`));
         } else {
           const fl = bfiles(id); const inos = fl.filter((f) => /\.ino$/i.test(f.name)); const wfiles = [{ name: 'sketch.ino.cpp', content: buildSketchCpp(inos) }, ...fl.filter((f) => !/\.ino$/i.test(f.name))];
-          const b = await call<WasmBuild>('wasm_compile', { files: wfiles });
+          const b = await guarded(guard, token, call<WasmBuild>('wasm_compile', { files: wfiles }));
           if (!b.ok) { const errs = b.diagnostics.filter((d) => d.severity === 'error'); setBuilding(false); compileError(errs[0] && tag ? { ...errs[0], message: `${tag}${errs[0].message}`, file: undefined } : errs[0], errs.slice(1), b.raw); return; }
           if (b.provisioned?.length) warn.push(...b.provisioned.map((n) => `${tag}installed approved library “${n}” (one-time download from the Arduino library index; offline afterwards)`));
-          wasm[id] = await WebAssembly.compile(b64bytes(b.wasmB64)); warn.push(...b.diagnostics.map((d) => `${tag}${d.file}:${d.line}: warning: ${d.message}`));
+          wasm[id] = await guarded(guard, token, WebAssembly.compile(b64bytes(b.wasmB64))); warn.push(...b.diagnostics.map((d) => `${tag}${d.file}:${d.line}: warning: ${d.message}`));
         }
       }
+      if (!guard.isCurrent(token)) return;
       setBuilding(false); setNotes(warn.slice(0, 6)); launch(primaryEngine, hex, wasm);
-    })().catch((e) => { setBuilding(false); fail(e); });
+    })().catch((e) => { if (e instanceof StaleBuild || !guard.isCurrent(token)) return; setBuilding(false); fail(e); });
   }, [history, sketch, files, extra, flash, controls, fail, mode, modes, primaryId, speed, send, killWorker, onFrame, ctl]); // eslint-disable-line react-hooks/exhaustive-deps
   const pause = useCallback(() => { send({ t: 'pause' }); setStatus('paused'); }, [send]);
   const stop = useCallback(() => {
+    guard.cancel(); // a build still in flight is now stale: its result will be discarded
     const w = worker.current; if (w) { w.postMessage({ t: 'stop' }); setTimeout(() => { if (worker.current === w) killWorker(); }, 400); } // the worker returns the flash image; a hung one is terminated
     setEngine(null); setBuilding(false); setStatus('idle'); setView(null); setError(null); setSerial(''); setTimeS(0);
-  }, [killWorker]);
-  useEffect(() => () => killWorker(), [killWorker]);
+  }, [killWorker, guard]);
+  useEffect(() => () => { guard.cancel(); killWorker(); }, [killWorker, guard]);
   useEffect(() => { send({ t: 'speed', v: speed }); }, [speed, send]);
 
   // live rewiring while running: the netlist is re-solved against the current pin drives

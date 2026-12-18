@@ -2,7 +2,7 @@
 //! Intel HEX is run by the AVR emulator in the UI. Nothing is executed natively: the firmware only ever runs inside avr8js.
 //! Needs `arduino-cli` and the `arduino:avr` core on this computer (LES_ARDUINO_CLI, or PATH); not bundled yet. Created by AarushLohit.
 
-use crate::tools::{run_bounded, JobSlot, TempDir};
+use crate::tools::{run_bounded, run_confined, tool_ro, Confine, JobSlot, TempDir};
 use crate::wasm_compile::SourceFile;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -116,8 +116,9 @@ pub fn compile_with(cli: Option<&Path>, files: &[SourceFile]) -> Result<AvrBuild
         std::fs::write(sk.join(&name), &f.content).map_err(|e| e.to_string())?;
     }
     let build = dir.path().join("build");
-    let cache = std::env::temp_dir().join("les-avr-build-cache");
-    let _ = std::fs::create_dir_all(&cache);
+    // build cache lives inside the job directory: nothing is shared between jobs or left outside the sandbox's one writable path
+    let cache = dir.path().join("cache");
+    std::fs::create_dir(&cache).map_err(|e| e.to_string())?;
     let mut provisioned: Vec<String> = Vec::new();
     let mut note = String::new();
     for a in crate::libs::missing(&files.iter().map(|f| f.content.as_str()).collect::<Vec<_>>(), false) {
@@ -126,11 +127,14 @@ pub fn compile_with(cli: Option<&Path>, files: &[SourceFile]) -> Result<AvrBuild
             Err(e) => note = e,
         }
     }
-    let (ok, out) = run_bounded(
+    let confine = Confine { ro: tool_ro(cli, &[]), rw: dir.path() };
+    let (ok, out) = run_confined(
         cli,
         &["compile", "--fqbn", "arduino:avr:uno", "--warnings", "default", "--build-path", build.to_str().ok_or("bad path")?, "--build-cache-path", cache.to_str().ok_or("bad path")?, sk.to_str().ok_or("bad path")?],
         dir.path(),
         Duration::from_secs(120),
+        None,
+        &confine,
     )?;
     let hex_path = build.join("sketch.ino.hex");
     let toolchain = "avr-gcc via arduino-cli (arduino:avr:uno)".to_string();
@@ -210,8 +214,8 @@ mod tests {
     /// Real compile: needs arduino-cli + arduino:avr; reports itself as not run (never as passed) otherwise.
     #[test]
     fn real_compile_ok_and_real_error_lines() {
-        let Some(c) = cli() else { eprintln!("NOT RUN: arduino-cli not found"); return };
-        if !availability().0 { eprintln!("NOT RUN: arduino:avr core missing"); return }
+        let Some(c) = cli() else { eprintln!("LES-UNRUN: arduino-cli not found"); return };
+        if !availability().0 { eprintln!("LES-UNRUN: arduino:avr core missing"); return }
         let sf = |n: &str, c: &str| SourceFile { name: n.into(), content: c.into() };
         let good = compile_with(Some(&c), &[sf("sketch.ino", "#include \"led.h\"\nvoid setup(){ pinMode(13,OUTPUT);} void loop(){ digitalWrite(13, twice(1)); }"), sf("led.h", "int twice(int x);\n"), sf("led.cpp", "#include \"led.h\"\nint twice(int x){ return x*2; }\n")]).unwrap();
         assert!(good.ok && good.hex.starts_with(":"), "{:?} {}", good.diagnostics, good.raw);

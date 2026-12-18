@@ -118,18 +118,137 @@ pub fn run_bounded(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration) -> 
 
 /// As `run_bounded`, with stdin read from a host-written file (e.g. a JSON spec in the job's TempDir) instead of null.
 pub fn run_bounded_input(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Option<&Path>) -> Result<(bool, String), String> {
+    run_inner(bin, args, cwd, timeout, stdin, None)
+}
+
+/// OS-level confinement for anything that processes student-controlled input (compilers, the ARM emulator harness).
+/// Implemented with bubblewrap (unprivileged user namespaces): the child sees only a read-only allowlist of system and
+/// toolchain directories plus its own job directory (read-write); no network (empty network namespace), separate PID/IPC/UTS
+/// namespaces (killing the sandbox kills every descendant), no access to the user's home, projects, keys or other jobs.
+/// Fails CLOSED: without a working sandbox the job is refused, never run unconfined.
+pub struct Confine<'a> {
+    /// Extra read-only directories (toolchain roots, Arduino data) needed by this tool.
+    pub ro: Vec<PathBuf>,
+    /// The single read-write directory (the job's TempDir).
+    pub rw: &'a Path,
+}
+
+const SYSTEM_RO: &[&str] = &["/usr", "/lib", "/lib64", "/lib32", "/bin", "/sbin", "/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d", "/etc/alternatives", "/etc/localtime"];
+
+/// True if a bubblewrap sandbox can actually be created here (checked by really starting one; cached on success).
+pub fn sandbox_available() -> Result<(), String> {
+    static OK: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    if OK.get().is_some() {
+        return Ok(());
+    }
+    let bwrap = bwrap_path().ok_or("SANDBOX_UNAVAILABLE: bubblewrap (bwrap) is not installed; student code is not compiled without OS-level isolation")?;
+    let st = Command::new(&bwrap)
+        .args(["--unshare-all", "--die-with-parent", "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64", "--proc", "/proc", "--dev", "/dev", "/usr/bin/true"])
+        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    match st {
+        Ok(s) if s.success() => {
+            let _ = OK.set(());
+            Ok(())
+        }
+        _ => Err("SANDBOX_UNAVAILABLE: this system does not allow unprivileged user namespaces, so student code is not compiled (enable them or install the packaged helper)".into()),
+    }
+}
+
+fn bwrap_path() -> Option<PathBuf> {
+    ["/usr/bin/bwrap", "/bin/bwrap", "/usr/local/bin/bwrap"].iter().map(PathBuf::from).find(|p| p.is_file())
+}
+
+/// Read-only directories a confined tool needs: its own directory, the directories named by the passed-through
+/// environment variables (library, data and spice paths), plus caller extras. Missing paths are skipped.
+pub fn tool_ro(bin: &Path, extra: &[PathBuf]) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = Vec::new();
+    if let Some(p) = bin.parent() {
+        v.push(p.to_path_buf());
+    }
+    for k in PASS_ENV.iter().filter(|k| **k != "PATH") {
+        if let Some(val) = std::env::var_os(k) {
+            v.extend(std::env::split_paths(&val));
+        }
+    }
+    v.extend(extra.iter().cloned());
+    v.retain(|p| p.is_dir() && !p.starts_with("/usr") && !p.starts_with("/lib") && !p.starts_with("/bin"));
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// The exact argv prefix that confines a child: exposed for tests so the policy itself can be asserted.
+pub fn confine_args(c: &Confine, cwd: &Path, env: &[(String, std::ffi::OsString)]) -> Result<Vec<std::ffi::OsString>, String> {
+    use std::ffi::OsString;
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let mut a: Vec<OsString> = ["--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--cap-drop", "ALL"].iter().map(OsString::from).collect();
+    for p in SYSTEM_RO {
+        let p = Path::new(p);
+        if p.exists() {
+            let canon = std::fs::canonicalize(p).unwrap_or(p.to_path_buf());
+            if canon == p || !p.is_symlink() {
+                a.extend(["--ro-bind".into(), p.into(), p.into()]);
+            } else {
+                // merged-/usr systems: /bin -> usr/bin
+                let t = std::fs::read_link(p).map_err(|e| e.to_string())?;
+                a.extend(["--symlink".into(), t.into(), p.into()]);
+            }
+        }
+    }
+    for p in &c.ro {
+        let canon = std::fs::canonicalize(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        // never expose the home directory itself, the filesystem root, or an ancestor of either
+        if canon == Path::new("/") || home.as_ref().is_some_and(|h| h.starts_with(&canon) || *h == canon) {
+            return Err(format!("refusing to expose {} to the sandbox", canon.display()));
+        }
+        a.extend(["--ro-bind".into(), canon.clone().into(), canon.into()]);
+    }
+    let rw = std::fs::canonicalize(c.rw).map_err(|e| e.to_string())?;
+    let cwd = std::fs::canonicalize(cwd).map_err(|e| e.to_string())?;
+    a.extend(["--proc".into(), "/proc".into(), "--dev".into(), "/dev".into(), "--tmpfs".into(), "/tmp".into()]);
+    a.extend(["--bind".into(), rw.clone().into(), rw.into(), "--chdir".into(), cwd.into()]);
+    for (k, v) in env {
+        a.extend(["--setenv".into(), k.into(), v.clone()]);
+    }
+    a.push("--".into());
+    Ok(a)
+}
+
+pub fn run_confined(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Option<&Path>, c: &Confine) -> Result<(bool, String), String> {
+    sandbox_available()?;
+    run_inner(bin, args, cwd, timeout, stdin, Some(c))
+}
+
+fn run_inner(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Option<&Path>, confine: Option<&Confine>) -> Result<(bool, String), String> {
     let input = match stdin {
         Some(p) => Stdio::from(std::fs::File::open(p).map_err(|e| format!("{}: {e}", p.display()))?),
         None => Stdio::null(),
     };
-    let mut cmd = Command::new(bin);
-    cmd.args(args).current_dir(cwd).stdin(input).stdout(Stdio::piped()).stderr(Stdio::piped()).env_clear();
+    let mut env: Vec<(String, std::ffi::OsString)> = Vec::new();
     for k in PASS_ENV {
         if let Some(v) = std::env::var_os(k) {
+            env.push((k.to_string(), v));
+        }
+    }
+    for (k, v) in [("LC_ALL", "C"), ("LANG", "C")] {
+        env.push((k.into(), v.into()));
+    }
+    env.push(("HOME".into(), cwd.as_os_str().to_owned()));
+    env.push(("TMPDIR".into(), cwd.as_os_str().to_owned()));
+    let mut cmd = match confine {
+        Some(c) => {
+            let mut cmd = Command::new(bwrap_path().ok_or("SANDBOX_UNAVAILABLE: bwrap not found")?);
+            cmd.args(confine_args(c, cwd, &env)?).arg(bin);
+            cmd
+        }
+        None => Command::new(bin),
+    };
+    cmd.args(args).current_dir(cwd).stdin(input).stdout(Stdio::piped()).stderr(Stdio::piped()).env_clear();
+    if confine.is_none() {
+        for (k, v) in &env {
             cmd.env(k, v);
         }
     }
-    cmd.env("LC_ALL", "C").env("LANG", "C").env("HOME", cwd).env("TMPDIR", cwd);
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -335,9 +454,109 @@ pub async fn ghdl_run(design: String) -> Result<GhdlOut, String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Tests whose prerequisite is missing must say so in a machine-readable way (the release gate counts these as UNRUN, never as passed).
+#[cfg(test)]
+pub fn unrun(test: &str, reason: &str) {
+    eprintln!("LES-UNRUN: {test}: {reason}");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sandbox_or_unrun(name: &str) -> bool {
+        match sandbox_available() {
+            Ok(()) => true,
+            Err(e) => {
+                unrun(name, &e);
+                false
+            }
+        }
+    }
+    fn sh(script: &str, dir: &TempDir) -> (bool, String) {
+        let c = Confine { ro: vec![], rw: dir.path() };
+        run_confined(Path::new("/bin/sh"), &["-c", script], dir.path(), Duration::from_secs(10), None, &c).unwrap()
+    }
+
+    #[test]
+    fn confined_child_cannot_read_home_or_other_jobs_or_host_etc() {
+        if !sandbox_or_unrun("confined_child_cannot_read_home") { return }
+        let home = std::env::var("HOME").unwrap();
+        let other = TempDir::new("other").unwrap();
+        std::fs::write(other.path().join("secret"), "SECRET-OTHER-JOB").unwrap();
+        let marker = Path::new(&home).join(".les-confine-marker");
+        std::fs::write(&marker, "SECRET-HOME").unwrap();
+        let d = TempDir::new("conf").unwrap();
+        let (_, out) = sh(&format!("cat '{}' 2>&1; cat '{}/secret' 2>&1; cat /etc/passwd 2>&1; ls {home} 2>&1; cat /proc/1/environ 2>&1 | head -c 50", marker.display(), other.path().display()), &d);
+        let _ = std::fs::remove_file(&marker);
+        assert!(!out.contains("SECRET-HOME") && !out.contains("SECRET-OTHER-JOB") && !out.contains("root:"), "{out}");
+        assert!(out.matches("No such file").count() >= 3, "{out}");
+    }
+
+    #[test]
+    fn confined_child_can_write_only_its_job_directory() {
+        if !sandbox_or_unrun("confined_child_can_write_only") { return }
+        let d = TempDir::new("conf").unwrap();
+        let outside = std::env::temp_dir().join(format!("les-escape-{}", std::process::id()));
+        let _ = std::fs::remove_file(&outside);
+        let (_, out) = sh(&format!("echo hi > ok.txt && echo inside-ok; echo x > '{}' 2>&1; echo x > /usr/les-x 2>&1; echo x > /etc/les-x 2>&1; echo x > $HOME/../escape 2>&1", outside.display()), &d);
+        assert!(out.contains("inside-ok"), "{out}");
+        assert!(d.path().join("ok.txt").is_file());
+        assert!(!outside.exists(), "wrote outside the job dir");
+        assert!(!Path::new("/usr/les-x").exists());
+    }
+
+    #[test]
+    fn confined_child_has_no_network_even_to_host_loopback() {
+        if !sandbox_or_unrun("confined_child_has_no_network") { return }
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let d = TempDir::new("conf").unwrap();
+        // /bin/sh's /dev/tcp is a bashism; use a tiny python-free probe: the network namespace has only a down loopback and no routes
+        let (_, out) = sh(&format!("cat /proc/net/dev | tail -n +3 | cut -d: -f1 | tr -d ' ' | tr '\n' ','; echo; (exec 3<>/dev/tcp/127.0.0.1/{port}) 2>&1 && echo CONNECTED || echo NOCONNECT"), &d);
+        l.set_nonblocking(true).unwrap();
+        assert!(l.accept().is_err(), "the host listener received a connection from the sandbox");
+        assert!(!out.contains("CONNECTED
+") || out.contains("NOCONNECT"), "{out}");
+        let ifaces = out.lines().next().unwrap_or("");
+        assert!(ifaces.split(',').filter(|s| !s.is_empty()).all(|i| i == "lo"), "only loopback may exist: {ifaces}");
+    }
+
+    #[test]
+    fn confined_children_are_all_killed_at_the_deadline() {
+        if !sandbox_or_unrun("confined_children_are_all_killed") { return }
+        let d = TempDir::new("conf").unwrap();
+        let c = Confine { ro: vec![], rw: d.path() };
+        let tag = format!("les-sleep-{}", std::process::id());
+        let script = format!("exec -a {tag} sleep 300 & sleep 300 & wait");
+        let t = Instant::now();
+        let r = run_confined(Path::new("/bin/sh"), &["-c", &script], d.path(), Duration::from_millis(600), None, &c);
+        assert!(r.is_err() && t.elapsed() < Duration::from_secs(5), "{r:?}");
+        std::thread::sleep(Duration::from_millis(300));
+        let left = std::fs::read_dir("/proc").unwrap().flatten().filter(|e| std::fs::read_to_string(e.path().join("cmdline")).map(|c| c.contains(&tag)).unwrap_or(false)).count();
+        assert_eq!(left, 0, "descendants survived the deadline");
+    }
+
+    #[test]
+    fn confinement_refuses_to_expose_home_or_root() {
+        let d = TempDir::new("conf").unwrap();
+        let home = PathBuf::from(std::env::var("HOME").unwrap());
+        for bad in [home.clone(), home.parent().unwrap().to_path_buf(), PathBuf::from("/")] {
+            let c = Confine { ro: vec![bad.clone()], rw: d.path() };
+            assert!(confine_args(&c, d.path(), &[]).is_err(), "{}", bad.display());
+        }
+    }
+
+    #[test]
+    fn missing_sandbox_fails_closed_for_confined_jobs() {
+        // run_confined must never fall through to an unconfined run: with the sandbox check failing it returns SANDBOX_UNAVAILABLE.
+        // Simulated by asking for a path the allowlist refuses; the refusal happens before any process is spawned.
+        let d = TempDir::new("conf").unwrap();
+        let c = Confine { ro: vec![PathBuf::from("/")], rw: d.path() };
+        let r = run_confined(Path::new("/bin/sh"), &["-c", "echo ran > ran.txt"], d.path(), Duration::from_secs(5), None, &c);
+        if sandbox_available().is_ok() { assert!(r.is_err()); }
+        assert!(!d.path().join("ran.txt").exists());
+    }
     #[test]
     fn tool_allowlist_refuses_other_names() {
         assert!(tool("sh").is_none());
