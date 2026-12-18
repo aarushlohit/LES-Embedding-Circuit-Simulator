@@ -28,5 +28,5 @@ jobs:
           NO_STRIP: '1'
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: umask 022 && npm --prefix apps/desktop run build && cd apps/desktop && npx tauri build --bundles deb,appimage
+        run: export PATH=/usr/bin:$PATH && umask 022 && npm --prefix apps/desktop run build && cd apps/desktop && npx tauri build --bundles deb,appimage
   # windows / macos jobs are intentionally absent until the owner supplies WINDOWS_CERTIFICATE / APPLE_* secrets and a clean-VM test plan.

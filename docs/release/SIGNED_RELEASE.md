@@ -14,4 +14,4 @@ Lohit Embedded Studio — Created by AarushLohit. **No signing identity exists i
 - Private keys, `.pfx`, `.p12`, `*.key.pem`, `oauth.config.json` are git-ignored; never commit or log them.
 - Never push a tag to publish; `release.yml` is `workflow_dispatch` only and refuses to run when secrets are missing.
 - Release evidence required by the capability matrix: signature verification output per artifact, updater downgrade/tamper rejection tests, clean-VM install on each OS. None exist yet.
-- Linux AppImage build recipe (diagnosed, see `docs/validation/external-blockers.md`): `umask 022; APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=1 cargo tauri build --bundles appimage`.
+- Linux AppImage build recipe (diagnosed, see `docs/validation/external-blockers.md`): `PATH=<dir containing only GNU cp>:$PATH; umask 022; APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=1 cargo tauri build --bundles appimage` (system GNU cp must precede any uutils cp on PATH).
