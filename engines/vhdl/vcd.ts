@@ -27,7 +27,7 @@ export function parseVcd(text: string): Vcd {
   const re = /\S+/g; let m: RegExpExecArray | null; let pos = 0;
   const next = (): string | null => { m = re.exec(text); if (!m) return null; pos = m.index; return m[0]; };
   const until = (cmd: string): string[] => { const out: string[] = []; for (;;) { const t = next(); if (t == null) fail(`unterminated ${cmd} (missing $end)`, pos); if (t === '$end') return out; out.push(t!); if (out.length > 64) fail(`${cmd} too long`, pos); } };
-  let timescaleFs = 0n, t = -1n, defsDone = false; const scope: string[] = []; const vars: VcdVar[] = []; const changes: Change[] = [];
+  let timescaleFs = 0n, t = -1n, defsDone = false; let dump: string | null = null; /* the open $dump* block, if any */ const scope: string[] = []; const vars: VcdVar[] = []; const changes: Change[] = [];
   const declared = new Map<string, number>(); // id -> width (aliases share an id; widths must agree)
   const names = new Set<string>();
   const change = (id: string, bits: string) => {
@@ -63,12 +63,17 @@ export function parseVcd(text: string): Vcd {
       vars.push({ id, type, name: mr![1], ...(range ? { range } : {}), width, scope: scope.join('.') });
     } else if (w === '$enddefinitions') { until(w); if (scope.length) fail('$enddefinitions inside an open $scope', pos); if (!timescaleFs) fail('missing $timescale'); defsDone = true; }
     else if (SKIP_BLOCKS.has(w)) until(w);
-    else if (DUMP_BLOCKS.has(w)) { if (!defsDone) fail(`${w} before $enddefinitions`, pos); }
-    else if (w === '$end') { if (!defsDone) fail('stray $end', pos); }
+    else if (DUMP_BLOCKS.has(w)) {
+      if (!defsDone) fail(`${w} before $enddefinitions`, pos);
+      if (dump) fail(`${w} inside an unterminated ${dump} block`, pos);
+      dump = w; if (t < 0n) t = 0n; // IEEE 1364 §18: a dump block before any #time describes the state at time zero
+    }
+    else if (w === '$end') { if (!dump) fail(defsDone ? 'stray $end outside a command' : 'stray $end', pos); dump = null; }
     else if (w[0] === '$') fail(`unsupported command ${w}`, pos);
     else if (w[0] === '#') {
       if (!timescaleFs) fail('#time before $timescale', pos);
       if (!defsDone) fail('#time before $enddefinitions', pos);
+      if (dump) fail(`#time inside the ${dump} block (missing $end)`, pos);
       if (!/^#\d{1,19}$/.test(w)) fail(`bad time "${w}"`, pos);
       const n = BigInt(w.slice(1)) * timescaleFs; if (n < t) fail(`time went backwards at ${w}`, pos); t = n;
     } else if (w[0] === 'b' || w[0] === 'B') { const id = next(); if (id == null) fail('vector change without identifier', pos); change(id!, w.slice(1)); }
@@ -77,6 +82,7 @@ export function parseVcd(text: string): Vcd {
     else fail(`unrecognised token "${w.slice(0, 20)}"`, pos);
   }
   if (!defsDone) fail('missing $enddefinitions');
+  if (dump) fail(`unterminated ${dump} block (missing $end)`);
   return { timescaleFs, vars, changes };
 }
 

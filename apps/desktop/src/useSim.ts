@@ -43,10 +43,10 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   const [serial, setSerial] = useState(''); const [timeS, setTimeS] = useState(0);
   const [run, setRun] = useState<TelemetryRun | null>(null); const [channels, setChannels] = useState<string[]>([]);
   const [speed, setSpeed] = useState(1);
-  const [plotRun, setPlotRun] = useState<TelemetryRun | null>(null); const [plotChannels, setPlotChannels] = useState<string[]>([]); const plotRef = useRef<TelemetryRun | null>(null); const plotSeq = useRef(0);
+  const [plotRun, setPlotRun] = useState<TelemetryRun | null>(null); const [plotChannels, setPlotChannels] = useState<string[]>([]); const plotRef = useRef<TelemetryRun | null>(null); const plotSeq = useRef<Record<string, number>>({});
   const [usedNet, setUsedNet] = useState(false); const [usedFlash, setUsedFlash] = useState(false);
   const [building, setBuilding] = useState(false); const [engine, setEngine] = useState<Engine | null>(null); const [notes, setNotes] = useState<string[]>([]);
-  const seq = useRef(0); const runId = useRef(0); const runRef = useRef<TelemetryRun | null>(null); const statusRef = useRef<SimStatus>('idle'); statusRef.current = status; const lastFrameAt = useRef(0); const mqttAll = useRef<MqttEvent[]>([]);
+  const seq = useRef<Record<string, number>>({}); const runId = useRef(0); const runRef = useRef<TelemetryRun | null>(null); const statusRef = useRef<SimStatus>('idle'); statusRef.current = status; const lastFrameAt = useRef(0); const mqttAll = useRef<MqttEvent[]>([]);
   const guard = useRef(new BuildGuard()).current;
   const send = useCallback((m: unknown) => worker.current?.postMessage(m), []);
   const ctl = useCallback((): ControlsMsg => ({ pressed: [...controls.pressed], values: { ...controls.values }, net: controls.net }), [controls]);
@@ -61,7 +61,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
     const rn = runRef.current;
     if (rn) { // telemetry: exact pin edges, then one frame sample per driven pin (kept monotonic per channel)
       const tEnd = Math.max(f.timeUs, ...f.trace.map((x) => x.tUs)); const out: Sample[] = [];
-      const mk = (ch: string, tUs: number, v: number) => out.push({ runId: rn.runId, channelId: ch, seq: ++seq.current, timeNs: String(Math.round(tUs * 1000)), clock: 'simulation', value: v, unit: 'V', source: 'behavioral', quality: 'valid' });
+      const mk = (ch: string, tUs: number, v: number) => out.push({ runId: rn.runId, channelId: ch, seq: (seq.current[ch] = (seq.current[ch] ?? -1) + 1), timeNs: String(Math.round(tUs * 1000)), clock: 'simulation', value: v, unit: 'V', source: 'behavioral', quality: 'valid' });
       for (const ev of f.trace) mk(`gpio.${ev.channel.split(':')[1]}`, ev.tUs, ev.volts);
       for (const k of f.drives) mk(`gpio.${k.split(':')[1]}`, tEnd, volts.get(k) ?? 0);
       out.sort((a, b) => Number(BigInt(a.timeNs) - BigInt(b.timeNs)));
@@ -70,7 +70,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
     const pr = plotRef.current;
     if (pr && f.plot.length) { // Serial Plotter: numbers from Serial lines, on the virtual clock
       const out: Sample[] = []; const names: string[] = [];
-      for (const pt of f.plot) pt.values.forEach((v, i) => { const lab = pt.labels[i] ?? `series ${i + 1}`; const id = `plot.${i}`; names[i] = lab; out.push({ runId: pr.runId, channelId: id, seq: ++plotSeq.current, timeNs: String(Math.round(pt.tUs * 1000)), clock: 'simulation', value: v, unit: 'value', source: 'behavioral', quality: 'valid' }); });
+      for (const pt of f.plot) pt.values.forEach((v, i) => { const lab = pt.labels[i] ?? `series ${i + 1}`; const id = `plot.${i}`; names[i] = lab; out.push({ runId: pr.runId, channelId: id, seq: (plotSeq.current[id] = (plotSeq.current[id] ?? -1) + 1), timeNs: String(Math.round(pt.tUs * 1000)), clock: 'simulation', value: v, unit: 'value', source: 'behavioral', quality: 'valid' }); });
       out.sort((a, b) => Number(BigInt(a.timeNs) - BigInt(b.timeNs))); pr.ingest(out, (id) => names[Number(id.split('.')[1])] ?? id); setPlotChannels([...pr.channels.keys()]);
     }
     if (f.error) { setError({ message: f.error.message, line: f.error.line }); setStatus('error'); }
@@ -94,7 +94,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
           else if (m.t === 'stopped') { for (const [k, v] of Object.entries(m.flash)) flash[k] = v; }
         };
         w.onerror = (e) => { killWorker(); setView(null); setError({ message: `simulation worker failed: ${e.message}`, line: 0 }); setStatus('error'); };
-        setEngine(eng); runId.current += 1; const r = new TelemetryRun(`sketch${runId.current}`, 'behavioral'); runRef.current = r; setRun(r); setChannels([]); seq.current = 0; const pr = new TelemetryRun(`serial${runId.current}`, 'behavioral'); plotRef.current = pr; setPlotRun(pr); setPlotChannels([]); plotSeq.current = 0; setUsedNet(false); lastFrameAt.current = performance.now(); setSerial(''); setTimeS(0);
+        setEngine(eng); runId.current += 1; const r = new TelemetryRun(`sketch${runId.current}`, 'behavioral'); runRef.current = r; setRun(r); setChannels([]); seq.current = {}; const pr = new TelemetryRun(`serial${runId.current}`, 'behavioral'); plotRef.current = pr; setPlotRun(pr); setPlotChannels([]); plotSeq.current = {}; setUsedNet(false); lastFrameAt.current = performance.now(); setSerial(''); setTimeS(0);
         setStatus('running');
         w.postMessage({ t: 'start', circuit: history.state, sketch, extra, flash, hex: Object.keys(hex).length ? hex : undefined, wasm: Object.keys(wasm).length ? wasm : undefined, controls: ctl(), speed });
       } catch (e) { killWorker(); setView(null); fail(e); }

@@ -38,7 +38,7 @@ export const engineLabel = (c: VibConfig) =>
 
 export class VibrationSim {
   readonly runId: string; readonly engine: string;
-  private cfg: VibConfig; private rnd: () => number; private n = 0; private seq = 0; private win = 0;
+  private cfg: VibConfig; private rnd: () => number; private n = 0; private seqs = new Map<string, number>(); private win = 0;
   private latch = new AlarmLatch(0.8, 3);
   constructor(runId: string, config: VibConfig) {
     this.runId = runId; this.cfg = check(config); this.rnd = mulberry32(this.cfg.seed);
@@ -54,8 +54,9 @@ export class VibrationSim {
   private gauss(): number { // Box–Muller, always consumes two draws
     const u = 1 - this.rnd(), v = this.rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
   }
+  private nextSeq(ch: string): number { const n = this.seqs.get(ch) ?? 0; this.seqs.set(ch, n + 1); return n; }
   private sample(channelId: string, i: number, value: number, unit: string, quality: Sample['quality'] = 'valid'): Sample {
-    return { runId: this.runId, channelId, seq: this.seq++, timeNs: String(i * DT_NS), clock: 'simulation', value, unit, quality, source: 'behavioral' };
+    return { runId: this.runId, channelId, seq: this.nextSeq(channelId), timeNs: String(i * DT_NS), clock: 'simulation', value, unit, quality, source: 'behavioral' };
   }
 
   /** Generates one 32-sample window and runs it through the real DSP + alarm latch. */

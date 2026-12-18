@@ -8,10 +8,23 @@ const QUALITY: readonly Quality[] = ['valid', 'estimated', 'missing', 'overrange
 const MISSING = 2;
 export type ChannelMeta = { id: string; unit: string; source: Mode; quality: Quality; label: string; counts: Record<Quality, number> };
 export const MAX_POINTS = 2_000_000;
+const SEQ_TRACK_MAX = 1 << 26;
 
 class Series {
   tNs = new Float64Array(4096); t = new Float64Array(4096); v = new Float64Array(4096); q = new Uint8Array(4096);
   raw = new Map<number, string>(); n = 0; dropped = 0; outOfOrder = 0; lastNs = -Infinity;
+  /** Sequence numbers seen on this channel (bitmap; seq above SEQ_TRACK_MAX is not tracked). */
+  private seen = new Uint32Array(1024); maxSeq = -1; seenCount = 0; untracked = 0;
+  readonly originNs: number; constructor(originNs = 0) { this.originNs = originNs; }
+  /** 'new' | 'duplicate'. Tracks which sequence numbers arrived so duplicates are refused and gaps (maxSeq+1-seenCount) are known. */
+  noteSeq(seq: number): 'new' | 'duplicate' {
+    if (seq > SEQ_TRACK_MAX) { this.untracked++; return 'new'; }
+    const w = seq >>> 5, bit = 1 << (seq & 31);
+    if (w >= this.seen.length) { const b = new Uint32Array(Math.max(w + 1, this.seen.length * 2)); b.set(this.seen); this.seen = b; }
+    if (this.seen[w] & bit) return 'duplicate';
+    this.seen[w] |= bit; this.seenCount++; if (seq > this.maxSeq) this.maxSeq = seq; return 'new';
+  }
+  get missingSeq() { return this.maxSeq + 1 - this.seenCount; }
   push(tNs: number, v: number, q: number, raw: string | undefined): boolean {
     if (tNs < this.lastNs) { this.dropped++; this.outOfOrder++; return false; } // out-of-order: refuse, never reorder silently
     if (this.n === MAX_POINTS) { this.dropped++; return false; }
@@ -20,7 +33,7 @@ class Series {
       const g = <A extends Float64Array | Uint8Array>(a: A): A => { const b = new (a.constructor as new (n: number) => A)(len); b.set(a); return b; };
       this.tNs = g(this.tNs); this.t = g(this.t); this.v = g(this.v); this.q = g(this.q);
     }
-    const i = this.n; this.tNs[i] = tNs; this.t[i] = tNs / 1e9; this.v[i] = v; this.q[i] = q; if (raw !== undefined) this.raw.set(i, raw);
+    const i = this.n; this.tNs[i] = tNs; this.t[i] = (tNs - this.originNs) / 1e9; this.v[i] = v; /* t is run-relative seconds: adjacent ns stay distinct far from t=0 */ this.q[i] = q; if (raw !== undefined) this.raw.set(i, raw);
     this.n++; this.lastNs = tNs; return true;
   }
   missingAt(i: number) { return this.q[i] === MISSING; }
@@ -30,7 +43,18 @@ export type Channel = { meta: ChannelMeta; s: Series };
 export class TelemetryRun {
   readonly channels = new Map<string, Channel>();
   /** rejected: failed validation, wrong run, or time not exactly representable. version: any data change. structure: channel set change. */
-  rejected = 0; version = 0; structure = 0;
+  rejected = 0; version = 0; structure = 0; duplicates = 0;
+  /** Absolute simulation time (ns) of t = 0 on every time axis of this run: 0 unless the run starts late (then whole seconds, so plotted seconds keep ns resolution). */
+  originNs: number | undefined;
+  /** Sequence numbers missing on any channel (seen out of order and still absent). Not a rejection: the samples that did arrive are kept. */
+  get seqGaps() { let g = 0; for (const c of this.channels.values()) g += c.s.missingSeq; return g; }
+  dataQuality(): string[] {
+    const q: string[] = [];
+    if (this.duplicates) q.push(`${this.duplicates} duplicate sample(s) refused`);
+    if (this.seqGaps) q.push(`${this.seqGaps} missing sequence number(s): samples were lost before reaching the viewer`);
+    if (this.dropped) q.push(`${this.dropped} sample(s) dropped (out of order or over the limit)`);
+    return q;
+  }
   readonly runId: string; readonly engine: string; readonly startedAt: Date;
   constructor(runId: string, engine: string, startedAt = new Date()) { this.runId = runId; this.engine = engine; this.startedAt = startedAt; }
   ingest(samples: Sample[], label: (id: string) => string = (id) => id) {
@@ -38,15 +62,17 @@ export class TelemetryRun {
       if (x?.clock !== 'simulation' || !validateSample(x).ok || x.runId !== this.runId) { this.rejected++; continue; }
       const ns = BigInt(x.timeNs);
       if (ns > MAX_EXACT_FLOAT_NS) { this.rejected++; continue; } // would round in float64 (ADR 0008 §3)
+      if (this.originNs === undefined) this.originNs = Number(ns) >= 1e12 ? Math.floor(Number(ns) / 1e9) * 1e9 : 0;
       let c = this.channels.get(x.channelId);
       if (!c) {
-        c = { meta: { id: x.channelId, unit: x.unit, source: x.source, quality: x.quality, label: label(x.channelId), counts: { valid: 0, estimated: 0, missing: 0, overrange: 0 } }, s: new Series() };
+        c = { meta: { id: x.channelId, unit: x.unit, source: x.source, quality: x.quality, label: label(x.channelId), counts: { valid: 0, estimated: 0, missing: 0, overrange: 0 } }, s: new Series(this.originNs) };
         this.channels.set(x.channelId, c); this.structure++;
       }
       if (c.meta.source !== x.source || c.meta.unit !== x.unit) {
         this.rejected++;
         continue;
       }
+      if (c.s.noteSeq(x.seq) === 'duplicate') { this.duplicates++; this.rejected++; continue; }
       const q = QUALITY.indexOf(x.quality);
       if (c.s.push(Number(ns), x.quality === 'missing' ? NaN : x.value, q, x.raw)) {
         c.meta.counts[x.quality]++;
@@ -145,7 +171,7 @@ export function toCsv(run: TelemetryRun, ids: string[], t0: number, t1: number):
   const rows = ['channel,time_ns,time_s,value,unit,quality,raw'];
   for (const c of cs) {
     const a = lowerBound(c.s.t, c.s.n, t0), b = upperBound(c.s.t, c.s.n, t1);
-    for (let i = a; i < b; i++) rows.push([c.meta.id, String(c.s.tNs[i]), c.s.t[i].toExponential(11), c.s.missingAt(i) ? '' : String(c.s.v[i]), c.meta.unit, QUALITY[c.s.q[i]], c.s.raw.get(i) ?? ''].map(csvCell).join(','));
+    for (let i = a; i < b; i++) rows.push([c.meta.id, String(c.s.tNs[i]), (c.s.tNs[i] / 1e9).toExponential(11), c.s.missingAt(i) ? '' : String(c.s.v[i]), c.meta.unit, QUALITY[c.s.q[i]], c.s.raw.get(i) ?? ''].map(csvCell).join(','));
   }
   return head.join('\n') + '\n' + rows.join('\n') + '\n';
 }

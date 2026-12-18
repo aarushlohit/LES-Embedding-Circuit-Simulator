@@ -82,3 +82,44 @@ test('two-point Hann has zero gain, rectangular Nyquist remains measurable', () 
   assert.ok(sp.ok);
   assert.deepEqual(sp.amp,[0,2]);
 });
+
+// IV-04 (independent review). Two samples 1 ns apart at 9007199254740990/…991 ns became ONE plot point (float seconds collide), and the
+// sequence 0,3,3 was accepted without any gap or duplicate being noticed.
+test('IV-04 adjacent nanosecond samples at a long offset stay distinct in the plot view, stats and CSV', () => {
+  const run = new T.TelemetryRun('r1', 'test');
+  run.ingest([s('hdl.a', 0, '9007199254740990', 0), s('hdl.a', 1, '9007199254740991', 1)]);
+  assert.equal(run.rejected, 0);
+  const v = T.view(run, ['hdl.a'], 0, 1e12, 1000);
+  assert.equal(v.x.length, 2, `two samples must give two plot points, got ${JSON.stringify(v.x)}`);
+  assert.ok(v.x[1] > v.x[0], 'x strictly increasing');
+  assert.deepEqual(v.ys[0], [0, 1]);
+  const csv = T.toCsv(run, ['hdl.a'], 0, 1e12).split('\n').filter((l) => l.startsWith('hdl.a,'));
+  assert.deepEqual(csv.map((l) => l.split(',')[1]), ['9007199254740990', '9007199254740991']);
+  const st = T.stats(run, 'hdl.a', 0, 1e12)!; assert.equal(st.n, 2);
+  assert.equal(T.valueAt(run, 'hdl.a', v.x[0])!.v, 0); assert.equal(T.valueAt(run, 'hdl.a', v.x[1])!.v, 1);
+});
+
+test('IV-04 a range ending exactly at the first of two adjacent-ns samples excludes the second', () => {
+  const run = new T.TelemetryRun('r1', 'test');
+  run.ingest([s('hdl.a', 0, '9007199254740990', 0), s('hdl.a', 1, '9007199254740991', 1)]);
+  const v = T.view(run, ['hdl.a'], 0, 1e12, 1000);
+  assert.equal(T.stats(run, 'hdl.a', v.x[0], v.x[0])!.n, 1, 'closed interval [t,t] holds exactly the first sample');
+});
+
+test('IV-04 sequence duplicates are rejected and counted; gaps are counted and visible, never silent', () => {
+  const run = new T.TelemetryRun('r1', 'test');
+  run.ingest([s('hdl.a', 0, '0', 0), s('hdl.a', 3, '10', 1), s('hdl.a', 3, '20', 1)]);
+  assert.equal(run.duplicates, 1, 'second seq 3 is a duplicate');
+  assert.equal(run.rejected, 1);
+  assert.equal(run.channels.get('hdl.a')!.s.n, 2, 'the duplicate is not stored');
+  assert.equal(run.seqGaps, 2, 'seq 1 and 2 are missing');
+  run.ingest([s('hdl.a', 1, '15', 0.5)]); // a late arrival fills part of the gap
+  assert.equal(run.seqGaps, 1);
+  const q = run.dataQuality(); assert.match(q.join(' '), /1 duplicate/); assert.match(q.join(' '), /1 missing sequence/);
+});
+
+test('IV-04 sequence tracking is per channel: independent channels each counting from 0 do not look like gaps', () => {
+  const run = new T.TelemetryRun('r1', 'test');
+  run.ingest([s('a', 0, '0', 0), s('b', 0, '0', 0), s('a', 1, '1', 0), s('b', 1, '1', 0)]);
+  assert.equal(run.seqGaps, 0); assert.equal(run.duplicates, 0);
+});

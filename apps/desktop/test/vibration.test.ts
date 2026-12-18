@@ -58,7 +58,8 @@ test('every emitted sample passes validateSample, is behavioral (synthetic) and 
   }
   for (const id of ['vib.rms', 'vib.score', 'vib.streak', 'vib.alarm']) assert.ok(all.filter((s) => s.channelId === id).every((s) => s.quality === 'valid'), id);
   assert.ok(all.some((s) => s.channelId === 'vib.adc' && s.quality === 'overrange'), 'clipped ADC codes are flagged overrange');
-  const seqs = all.map((s) => s.seq); assert.deepEqual(seqs, seqs.map((_, i) => i));
+  // seq is contiguous per (run, channel) (IV-04: the viewer detects duplicates and gaps per channel)
+  for (const ch of new Set(all.map((s) => s.channelId))) { const q = all.filter((s) => s.channelId === ch).map((s) => s.seq); assert.deepEqual(q, q.map((_, i) => i), ch); }
 });
 
 test('provenance labels say synthetic input and that score is RMS, not the manual logistic model', () => {

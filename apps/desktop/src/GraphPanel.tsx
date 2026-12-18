@@ -196,7 +196,7 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
         {run && <span>engine: {run.engine}</span>}
         {cur.a != null && <span>A = {fmt(cur.a, 7)} s</span>}{cur.b != null && <span>B = {fmt(cur.b, 7)} s</span>}
         {dt != null && <span>Δt = {fmt(dt, 7)} s{dt !== 0 ? ` · 1/Δt = ${fmt(1 / Math.abs(dt))} Hz` : ''}</span>}
-        {run && <span>dropped: {run.dropped} · rejected: {run.rejected}</span>}
+        {run && <span>dropped: {run.dropped} · rejected: {run.rejected}{run.dataQuality().length > 0 && <b role="status" title={run.dataQuality().join('; ')}> · data quality: {run.dataQuality().join('; ')}</b>}</span>}
         <span>Display is decimated (min/max envelope); statistics and CSV use raw samples. Unknown observations (quality missing) are gaps and are excluded from statistics.</span>
       </div>}
       {msg && <p className="note" role="status">{msg}</p>}
