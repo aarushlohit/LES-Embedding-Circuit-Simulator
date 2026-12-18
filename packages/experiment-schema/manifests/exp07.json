@@ -39,5 +39,14 @@
       "mentions": "real_unicorn_exp07_r4_76_r5_0_z_set"
     }
   ],
-  "reviewerSignOff": null
+  "reviewerSignOff": null,
+  "modes": [
+    {
+      "mode": "arm-unicorn",
+      "label": "Unicorn ARM926EJ-S (not ARM7TDMI)",
+      "availability": "runs-in-app",
+      "source": "firmware",
+      "note": "Bundled fixtures only."
+    }
+  ]
 }

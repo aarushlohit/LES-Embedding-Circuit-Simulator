@@ -6,10 +6,10 @@
     "to": 12
   },
   "board": "ESP32 DevKit (per lab manual) ×2",
-  "engine": "esp32-qemu",
-  "availability": "unavailable",
-  "availabilityReason": "Needs two ESP32 boards talking over I2C plus LED GPIO; multi-board I2C was not investigated and GPIO does not work in the emulator.",
-  "appEntry": null,
+  "engine": "les-simulator",
+  "availability": "runs-in-app",
+  "availabilityReason": "Runs as example lab5 in the circuit simulator (interpreter or WebAssembly compatibility mode); behavior is simulated, never ESP32 firmware execution.",
+  "appEntry": "lab5",
   "channels": [
     "SDA",
     "SCL",
@@ -34,13 +34,38 @@
   ],
   "knownLimitations": [
     "Multi-device virtual execution required and not implemented",
-    "ESP32 I2C emulation not investigated"
+    "ESP32 I2C emulation not investigated",
+    "Timing is virtual time of the simulator, not measured on silicon.",
+    "Variants beyond the manual's sketch need faculty approval."
   ],
   "evidence": [
     {
-      "testFile": "engines/esp32/test/esp32.test.ts",
-      "mentions": "PINNED unsupported: GPIO output/enable"
+      "testFile": "packages/sim/test/lab.test.ts",
+      "mentions": "Exp 5:"
     }
   ],
-  "reviewerSignOff": null
+  "reviewerSignOff": null,
+  "modes": [
+    {
+      "mode": "interpreter",
+      "label": "Interpreter (C++ subset)",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Sketch text is interpreted; not firmware execution."
+    },
+    {
+      "mode": "wasm",
+      "label": "WebAssembly compatibility mode",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Real clang compiles the sketch against the LES Arduino-ESP32 layer; NOT ESP32 machine code, no Xtensa timing."
+    },
+    {
+      "mode": "avr",
+      "label": "UNO slave as real avr-gcc firmware",
+      "availability": "runs-in-app",
+      "source": "firmware",
+      "note": "Optional: the UNO board can run compiled AVR machine code in avr8js."
+    }
+  ]
 }

@@ -30,7 +30,34 @@
     {
       "testFile": "engines/vhdl/test/ghdl.test.ts",
       "mentions": "Exp12 4-bit counter"
+    },
+    {
+      "testFile": "engines/vhdl/test/cosim.test.ts",
+      "mentions": "co-simulation: the ESP32 bus reads the real GHDL counter"
     }
   ],
-  "reviewerSignOff": null
+  "reviewerSignOff": null,
+  "modes": [
+    {
+      "mode": "hdl",
+      "label": "GHDL VHDL simulation",
+      "availability": "runs-in-app",
+      "source": "hdl",
+      "note": "Real GHDL testbench."
+    },
+    {
+      "mode": "interpreter",
+      "label": "Interpreter (C++ subset)",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Sketch text is interpreted; not firmware execution."
+    },
+    {
+      "mode": "cosim",
+      "label": "MCU + HDL co-simulation (open-loop)",
+      "availability": "engine-verified-not-in-app",
+      "source": "hdl",
+      "note": "The ESP32 sketch reads the real GHDL counter trace; pulse schedule fixed before the run, reset held low (engines/vhdl/cosim.ts)."
+    }
+  ]
 }

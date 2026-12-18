@@ -53,5 +53,28 @@
       "mentions": "PINNED unsupported: analogRead(34)"
     }
   ],
-  "reviewerSignOff": null
+  "reviewerSignOff": null,
+  "modes": [
+    {
+      "mode": "model",
+      "label": "Numerical pump model",
+      "availability": "model-only",
+      "source": "behavioral",
+      "note": "RPM is a model output, never a measurement."
+    },
+    {
+      "mode": "interpreter",
+      "label": "Interpreter (C++ subset)",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Sketch text is interpreted; not firmware execution."
+    },
+    {
+      "mode": "wasm",
+      "label": "WebAssembly compatibility mode",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Real clang compiles the sketch against the LES Arduino-ESP32 layer; NOT ESP32 machine code, no Xtensa timing."
+    }
+  ]
 }

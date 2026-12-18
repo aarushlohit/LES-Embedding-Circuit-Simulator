@@ -37,5 +37,14 @@
       "mentions": "Exp10 VCD -> telemetry"
     }
   ],
-  "reviewerSignOff": null
+  "reviewerSignOff": null,
+  "modes": [
+    {
+      "mode": "hdl",
+      "label": "GHDL VHDL simulation",
+      "availability": "runs-in-app",
+      "source": "hdl",
+      "note": "Real GHDL; VCD decoded with raw 9-state logic kept."
+    }
+  ]
 }

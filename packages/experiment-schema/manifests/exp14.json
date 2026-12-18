@@ -6,10 +6,10 @@
     "to": 28
   },
   "board": "ESP32 DevKit (per lab manual); LES checks conversion on the PC",
-  "engine": "tflite-host",
-  "availability": "engine-verified-not-in-app",
-  "availabilityReason": "Real INT8 conversion is tested on the PC with TensorFlow Lite, not TFLite Micro on a board; not in the app.",
-  "appEntry": null,
+  "engine": "les-simulator",
+  "availability": "runs-in-app",
+  "availabilityReason": "The desktop card (lab14) runs a HEURISTIC score in the simulator. The trained INT8 network is validated only on the separate C deploy route (tests/reference); TFLite Micro is deferred. See modes.",
+  "appEntry": "lab14",
   "channels": [
     "accuracy",
     "model size",
@@ -25,13 +25,41 @@
   "knownLimitations": [
     "Host tf.lite, not TFLite Micro",
     "Accuracy is on synthetic seeded data only",
-    "Manual's dynamic score is a heuristic, not TFLite inference"
+    "Manual's dynamic score is a heuristic, not TFLite inference",
+    "The desktop card is a heuristic; the trained INT8 C deploy path is validated separately; TFLite Micro is deferred."
   ],
   "evidence": [
     {
       "testFile": "tests/reference/tinyml.test.ts",
       "mentions": "Exp14 genuine INT8 conversion"
+    },
+    {
+      "testFile": "packages/sim/test/lab.test.ts",
+      "mentions": "Exp 14:"
     }
   ],
-  "reviewerSignOff": null
+  "reviewerSignOff": null,
+  "modes": [
+    {
+      "mode": "desktop-card",
+      "label": "Desktop card (heuristic score)",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "The desktop example uses a heuristic, not the trained INT8 network."
+    },
+    {
+      "mode": "c-deploy",
+      "label": "Exported INT8 C header on UNO + ESP32",
+      "availability": "engine-verified-not-in-app",
+      "source": "firmware",
+      "note": "Hand-written integer port matched TensorFlow Lite BUILTIN_REF on every tested vector (tests/reference/tinyml-deploy.test.ts)."
+    },
+    {
+      "mode": "tflm",
+      "label": "TensorFlow Lite Micro",
+      "availability": "unavailable",
+      "source": "firmware",
+      "note": "Deferred; not exercised."
+    }
+  ]
 }

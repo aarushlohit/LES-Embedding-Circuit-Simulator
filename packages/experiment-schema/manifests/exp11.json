@@ -44,5 +44,14 @@
       "mentions": "real_unicorn_exp11_leds_follow_switches"
     }
   ],
-  "reviewerSignOff": null
+  "reviewerSignOff": null,
+  "modes": [
+    {
+      "mode": "lpc2148-mmio-model",
+      "label": "LPC2148 register model",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Behavioral register model, not an LPC2148 emulator."
+    }
+  ]
 }

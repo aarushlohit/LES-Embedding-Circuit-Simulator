@@ -7,9 +7,9 @@
   },
   "board": "ARM7TDMI (emulated on an ARM926 core)",
   "engine": "arm-unicorn-qemu",
-  "availability": "engine-verified-not-in-app",
-  "availabilityReason": "Only the software-interrupt (SWI) path is tested, on QEMU; hardware IRQ is not tested and it is not in the app.",
-  "appEntry": null,
+  "availability": "runs-in-app",
+  "availabilityReason": "Runs on the ARM card (QEMU versatilepb) when qemu-system-arm is present; hardware IRQ is not exercised.",
+  "appEntry": "arm",
   "channels": [
     "CPU mode",
     "CPSR/SPSR",
@@ -38,5 +38,14 @@
       "mentions": "Exp9 limitation pinned"
     }
   ],
-  "reviewerSignOff": null
+  "reviewerSignOff": null,
+  "modes": [
+    {
+      "mode": "arm-qemu",
+      "label": "QEMU versatilepb (arm926)",
+      "availability": "runs-in-app",
+      "source": "firmware",
+      "note": "Needs qemu-system-arm; hardware IRQ is not exercised."
+    }
+  ]
 }

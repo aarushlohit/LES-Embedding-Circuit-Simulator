@@ -6,10 +6,10 @@
     "to": 8
   },
   "board": "ESP32 DevKit (per lab manual)",
-  "engine": "esp32-qemu",
-  "availability": "unavailable",
-  "availabilityReason": "Needs ESP32 ADC and GPIO; the ESP32 emulator has no ADC result and no GPIO state. Flash (Preferences) save was not tested.",
-  "appEntry": null,
+  "engine": "les-simulator",
+  "availability": "runs-in-app",
+  "availabilityReason": "Runs as example lab3 in the circuit simulator (interpreter or WebAssembly compatibility mode); behavior is simulated, never ESP32 firmware execution.",
+  "appEntry": "lab3",
   "channels": [
     "adc.35 load",
     "gpio.5 save",
@@ -33,13 +33,31 @@
   ],
   "knownLimitations": [
     "Original assumes a fixed interval; corrected integration uses elapsed seconds/3600 (needs faculty approval)",
-    "Preferences/NVS flash emulation not investigated"
+    "Preferences/NVS flash emulation not investigated",
+    "Timing is virtual time of the simulator, not measured on silicon.",
+    "Variants beyond the manual's sketch need faculty approval."
   ],
   "evidence": [
     {
-      "testFile": "engines/esp32/test/esp32.test.ts",
-      "mentions": "PINNED unsupported: analogRead(34)"
+      "testFile": "packages/sim/test/lab.test.ts",
+      "mentions": "Exp 3:"
     }
   ],
-  "reviewerSignOff": null
+  "reviewerSignOff": null,
+  "modes": [
+    {
+      "mode": "interpreter",
+      "label": "Interpreter (C++ subset)",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Sketch text is interpreted; not firmware execution."
+    },
+    {
+      "mode": "wasm",
+      "label": "WebAssembly compatibility mode",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Real clang compiles the sketch against the LES Arduino-ESP32 layer; NOT ESP32 machine code, no Xtensa timing."
+    }
+  ]
 }

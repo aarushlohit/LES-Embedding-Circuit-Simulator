@@ -6,10 +6,10 @@
     "to": 14
   },
   "board": "ESP32 DevKit (per lab manual)",
-  "engine": "esp32-qemu",
-  "availability": "unavailable",
-  "availabilityReason": "Needs ESP32 ADC and Wi-Fi networking; the emulator has no ADC result and MQTT was not investigated.",
-  "appEntry": null,
+  "engine": "les-simulator",
+  "availability": "runs-in-app",
+  "availabilityReason": "Runs as example lab6 in the circuit simulator (interpreter or WebAssembly compatibility mode); behavior is simulated, never ESP32 firmware execution.",
+  "appEntry": "lab6",
   "channels": [
     "MQTT topic/payload",
     "adc",
@@ -26,13 +26,38 @@
   "knownLimitations": [
     "Local broker only; no public broker",
     "Network timing is measured, not guaranteed",
-    "MQTT not investigated (mosquitto 2.0.21 present)"
+    "MQTT not investigated (mosquitto 2.0.21 present)",
+    "Timing is virtual time of the simulator, not measured on silicon.",
+    "Variants beyond the manual's sketch need faculty approval."
   ],
   "evidence": [
     {
-      "testFile": "engines/esp32/test/esp32.test.ts",
-      "mentions": "PINNED unsupported: analogRead(34)"
+      "testFile": "packages/sim/test/lab.test.ts",
+      "mentions": "Exp 6:"
     }
   ],
-  "reviewerSignOff": null
+  "reviewerSignOff": null,
+  "modes": [
+    {
+      "mode": "interpreter",
+      "label": "Interpreter (C++ subset)",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Sketch text is interpreted; not firmware execution."
+    },
+    {
+      "mode": "wasm",
+      "label": "WebAssembly compatibility mode",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Real clang compiles the sketch against the LES Arduino-ESP32 layer; NOT ESP32 machine code, no Xtensa timing."
+    },
+    {
+      "mode": "modeled-mqtt",
+      "label": "Modeled MQTT broker",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Wi-Fi and the broker are simulated; no packet leaves the app."
+    }
+  ]
 }

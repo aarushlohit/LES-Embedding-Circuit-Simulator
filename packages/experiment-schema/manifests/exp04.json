@@ -6,10 +6,10 @@
     "to": 10
   },
   "board": "ESP32 DevKit (per lab manual)",
-  "engine": "esp32-qemu",
-  "availability": "unavailable",
-  "availabilityReason": "Needs the ESP32 ADC; the emulator never returns an ADC reading. Timers alone do work in the emulator.",
-  "appEntry": null,
+  "engine": "les-simulator",
+  "availability": "runs-in-app",
+  "availabilityReason": "Runs as example lab4 in the circuit simulator (interpreter or WebAssembly compatibility mode); behavior is simulated, never ESP32 firmware execution.",
+  "appEntry": "lab4",
   "channels": [
     "adc raw",
     "temperature °C",
@@ -31,17 +31,31 @@
     "JSON output well formed"
   ],
   "knownLimitations": [
-    "Wire is initialised but the dynamic example reads no digital sensor; LES must not claim it does"
+    "Wire is initialised but the dynamic example reads no digital sensor; LES must not claim it does",
+    "Timing is virtual time of the simulator, not measured on silicon.",
+    "Variants beyond the manual's sketch need faculty approval."
   ],
   "evidence": [
     {
-      "testFile": "engines/esp32/test/esp32.test.ts",
-      "mentions": "PINNED unsupported: analogRead(34)"
-    },
-    {
-      "testFile": "engines/esp32/test/esp32.test.ts",
-      "mentions": "ESP32 timers: deterministic"
+      "testFile": "packages/sim/test/lab.test.ts",
+      "mentions": "Exp 4:"
     }
   ],
-  "reviewerSignOff": null
+  "reviewerSignOff": null,
+  "modes": [
+    {
+      "mode": "interpreter",
+      "label": "Interpreter (C++ subset)",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Sketch text is interpreted; not firmware execution."
+    },
+    {
+      "mode": "wasm",
+      "label": "WebAssembly compatibility mode",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Real clang compiles the sketch against the LES Arduino-ESP32 layer; NOT ESP32 machine code, no Xtensa timing."
+    }
+  ]
 }

@@ -11,10 +11,11 @@ export const AVAILABILITY_RANK: Record<Availability, number> = {
 };
 
 export type Engine =
-  | 'motor-model' | 'esp32-qemu' | 'arm-unicorn-qemu' | 'lpc2148-mmio-model' | 'ghdl' | 'dsp-host' | 'tflite-host';
+  | 'les-simulator' | 'motor-model' | 'esp32-qemu' | 'arm-unicorn-qemu' | 'lpc2148-mmio-model' | 'ghdl' | 'dsp-host' | 'tflite-host';
 
 /** Strongest availability each engine has actually earned (capability matrix, 2026-12-16). */
 export const ENGINE_CEILING: Record<Engine, Availability> = {
+  'les-simulator': 'runs-in-app',                    // circuit simulator: behavior simulated per execution mode (see ModeClaim)
   'motor-model': 'model-only',                       // numerical model; RPM is a model output, never a measurement
   'esp32-qemu': 'unavailable',                       // boot/UART/timers only; GPIO, LEDC and ADC are not emulated
   'arm-unicorn-qemu': 'runs-in-app',                 // bundled fixtures via allow-listed arm_run (Exp 7/8); Exp 9 not wired
@@ -30,6 +31,8 @@ export const AVAILABILITY_LABEL: Record<Availability, string> = {
 
 export interface ParameterBound { name: string; unit: string; min: number; max: number }
 export interface Evidence { testFile: string; mentions: string }
+/** Availability per execution mode: a card never claims one mode's evidence for another (IV-07). */
+export interface ModeClaim { mode: string; label: string; availability: Availability; source: 'firmware' | 'hdl' | 'behavioral' | 'replay' | 'mock'; note: string }
 export interface ReviewerSignOff { reviewer: string; date: string }
 
 export interface ExperimentManifest {
@@ -47,6 +50,7 @@ export interface ExperimentManifest {
   expectedAssertions: string[];
   knownLimitations: string[];
   evidence: Evidence[];
+  modes: ModeClaim[];
   /** null: no faculty review has been performed. */
   reviewerSignOff: ReviewerSignOff | null;
 }
@@ -54,7 +58,7 @@ export interface ExperimentManifest {
 export type ValidationResult = { ok: true; manifest: ExperimentManifest } | { ok: false; errors: string[] };
 
 const KEYS = ['id', 'title', 'manualPages', 'board', 'engine', 'availability', 'availabilityReason', 'appEntry', 'channels',
-  'parameterBounds', 'expectedAssertions', 'knownLimitations', 'evidence', 'reviewerSignOff'] as const;
+  'parameterBounds', 'expectedAssertions', 'knownLimitations', 'evidence', 'modes', 'reviewerSignOff'] as const;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
@@ -84,6 +88,9 @@ export function validateManifest(v: unknown): ValidationResult {
   if (!isStrList(v.knownLimitations)) errors.push('knownLimitations must be a list of strings');
   if (!(Array.isArray(v.evidence) && v.evidence.every((e) => isObj(e) && isStr(e.testFile) && isStr(e.mentions))))
     errors.push('evidence must be [{testFile, mentions}]');
+  if (!(Array.isArray(v.modes) && v.modes.length > 0 && v.modes.every((m) => isObj(m) && isStr(m.mode) && isStr(m.label) && isStr(m.note) && typeof m.availability === 'string' && m.availability in AVAILABILITY_RANK
+    && ['firmware', 'hdl', 'behavioral', 'replay', 'mock'].includes(m.source as string))))
+    errors.push('modes must be a non-empty list of {mode, label, availability, source, note}');
   if (!(v.reviewerSignOff === null || (isObj(v.reviewerSignOff) && isStr(v.reviewerSignOff.reviewer) && isStr(v.reviewerSignOff.date))))
     errors.push('reviewerSignOff must be null or {reviewer, date}');
   if (errors.length === 0 && typeof v.engine === 'string' && typeof v.availability === 'string'

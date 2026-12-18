@@ -48,5 +48,21 @@
       "mentions": "RMS equals dsp centeredRms"
     }
   ],
-  "reviewerSignOff": null
+  "reviewerSignOff": null,
+  "modes": [
+    {
+      "mode": "dsp-host",
+      "label": "Host DSP on seeded synthetic input",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Synthetic vibration; not a sensor."
+    },
+    {
+      "mode": "interpreter",
+      "label": "Interpreter (C++ subset)",
+      "availability": "runs-in-app",
+      "source": "behavioral",
+      "note": "Sketch text is interpreted; not firmware execution."
+    }
+  ]
 }
