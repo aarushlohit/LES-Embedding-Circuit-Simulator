@@ -33,6 +33,11 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v4
         with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
+      - name: generate the bundled legal notices and SBOM (declared-metadata inventory of the Linux artifact)
+        shell: bash
+        run: |
+          cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml
+          node tools/license-inventory.mjs
       - name: build (unsigned; updater disabled because no key is injected)
         shell: bash
         env: { APPIMAGE_EXTRACT_AND_RUN: '1', NO_STRIP: '1' }
