@@ -1,14 +1,14 @@
 {
-  "evidenceKey": "4777ade01c5b17768c7f408f474e431d5bd75329f25b433443381686831366ec",
-  "generatedAt": "2026-12-18T12:04:19.964Z",
-  "commit": "143c976",
+  "evidenceKey": "ab4c5fdbdf1f4563a333e7516442f4562b62150a7014890a5d59defadd5a01cb",
+  "generatedAt": "2026-12-18T13:15:17.347Z",
+  "commit": "9cd5218",
   "dirty": true,
-  "durationS": 928,
-  "files": 58,
+  "durationS": 1340,
+  "files": 60,
   "node": {
     "exit": 0,
-    "total": 425,
-    "passed": 425,
+    "total": 435,
+    "passed": 435,
     "failed": 0,
     "skipped": 0,
     "todo": 0
@@ -22,44 +22,33 @@
     },
     {
       "name": "cargo test desktop host",
-      "ok": true,
-      "exit": 0,
-      "passed": 97
+      "ok": false,
+      "exit": 101,
+      "passed": 0
     },
     {
       "name": "license check",
-      "ok": true,
-      "exit": 0
+      "ok": false,
+      "exit": 1
     },
     {
       "name": "build desktop (debug, no bundle)",
-      "ok": true,
-      "exit": 0
+      "ok": false,
+      "exit": 1
     },
     {
       "name": "desktop E2E (Xvfb)",
-      "ok": true,
-      "exit": 0
+      "ok": false,
+      "exit": 1
     },
     {
       "name": "locale matrix x3",
-      "ok": true,
-      "exit": 0,
+      "ok": false,
+      "exit": 1,
       "locale": true
     }
   ],
-  "unrun": [
-    {
-      "suite": "cargo test desktop host",
-      "lane": "network",
-      "reason": "set LES_TEST_NETWORK=1 to test the one-time library download"
-    },
-    {
-      "suite": "cargo test desktop host",
-      "lane": "network",
-      "reason": "set LES_TEST_NETWORK=1"
-    }
-  ],
+  "unrun": [],
   "full": true,
   "tests": [
     {
@@ -433,6 +422,26 @@
       "outcome": "passed"
     },
     {
+      "file": "apps/desktop/test/updaterState.test.ts",
+      "name": "check -> available -> download -> progress -> ready; versions and notes are kept",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/updaterState.test.ts",
+      "name": "progress outside a download is ignored; cancel returns to available",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/updaterState.test.ts",
+      "name": "offline and error results are failures with the message; disabled and up-to-date are not",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/updaterState.test.ts",
+      "name": "byte formatting; wiring: install needs a confirmation dialog and the host demands confirmed=true",
+      "outcome": "passed"
+    },
+    {
       "file": "apps/desktop/test/user.test.ts",
       "name": "names are trimmed, collapsed, stripped of control and markup characters and capped",
       "outcome": "passed"
@@ -444,7 +453,7 @@
     },
     {
       "file": "apps/desktop/test/user.test.ts",
-      "name": "Google sign-in is reported as unavailable until a verified flow exists (never faked)",
+      "name": "Google sign-in is offered only in the desktop host, never faked, and no secret is in the UI source",
       "outcome": "passed"
     },
     {
@@ -1978,6 +1987,26 @@
       "outcome": "passed"
     },
     {
+      "file": "tests/contract/release-config.test.ts",
+      "name": "updater: endpoint is the GitHub Releases latest.json of this repository and the pubkey is never embedded",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/contract/release-config.test.ts",
+      "name": "latest.json: versioned URLs, refuses unsigned or unsafe entries (inputs below are test strings, not real signatures)",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/contract/release-config.test.ts",
+      "name": "release workflow never publishes: no release action, no tag trigger, no gh release",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/contract/release-config.test.ts",
+      "name": "the Tauri CLI binds the app version into the signature (needed by requireSignedVersion); throwaway key",
+      "outcome": "passed"
+    },
+    {
       "file": "tests/contract/release-gate.test.ts",
       "name": "IV-02 discovery includes the nested simulator tests that the old gate dropped",
       "outcome": "passed"
@@ -2005,6 +2034,16 @@
     {
       "file": "tests/contract/release-gate.test.ts",
       "name": "IV-10 the Tauri bundle ships the generated notices, SBOM, license texts and the exact credit",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/contract/sign-artifacts.test.ts",
+      "name": "signs artifacts, verifies them, and a modified artifact fails verification",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/contract/sign-artifacts.test.ts",
+      "name": "the script refuses an empty directory",
       "outcome": "passed"
     },
     {
@@ -2191,8 +2230,13 @@
   "note": "Executed by the implementer; not independent verification.",
   "releaseEligible": false,
   "releaseMissing": [
-    "2 online-provisioning test(s) not run (LES_TEST_NETWORK=1 lane)",
     "signed installer / updater evidence (see docs/validation/capability-matrix.md; not produced locally)"
   ],
-  "problems": []
+  "problems": [
+    "cargo test desktop host failed (exit 101)",
+    "license check failed (exit 1)",
+    "build desktop (debug, no bundle) failed (exit 1)",
+    "desktop E2E (Xvfb) failed (exit 1)",
+    "locale matrix x3 failed (exit 1)"
+  ]
 }
