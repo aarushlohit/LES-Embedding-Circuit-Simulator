@@ -11,6 +11,6 @@ export function stepSize(min: number, max: number): number {
 export function nudged(current: string, s: StepSpec, dir: 1 | -1): string {
   const min = s.min as number, max = s.max as number, st = stepSize(min, max);
   const cur = Number(current); const base = current.trim() === '' || !Number.isFinite(cur) ? (dir > 0 ? min - st : min + st) : cur;
-  const v = Math.min(max, Math.max(min, Math.round((base + dir * st) / st) * st));
+  const v = Math.min(max, Math.max(min, min + Math.round((base + dir * st - min) / st) * st));
   return String(Number(v.toFixed(6)));
 }
