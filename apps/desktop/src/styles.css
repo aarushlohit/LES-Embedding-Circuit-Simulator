@@ -208,3 +208,6 @@ details[open] > summary { margin-bottom: 4px; }
 /* dragging parts/sliders must not select the SVG labels */
 svg text { user-select: none; -webkit-user-select: none; }
 
+
+.props-bar .pill.step { padding: 0 8px; min-width: 26px; font-weight: 700; line-height: 22px; }
+.canvas .part-hover { font-size: 11px; font-weight: 600; fill: var(--fg); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }

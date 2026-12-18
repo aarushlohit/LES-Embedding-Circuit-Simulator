@@ -1,6 +1,7 @@
 // Circuit canvas + diagram.json editor over ONE canonical graph with ONE transactional history.
 // Canvas edits regenerate JSON; JSON edits apply only after validation, as a single undoable transaction.
 // Wiring: press a pin and DRAG to another pin (snaps, highlights). Click-then-click also works. Part artwork is LES's own, not Wokwi's.
+import { hasStep, nudged, type StepSpec } from './attrStep.ts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { importWokwi, exportWokwi, type Circuit, type Diagnostic, type PinRef } from '../../../packages/circuit/index.ts';
 import { moveComponent, addWire, removeWire, addComponent, removeComponent, setAttr } from '../../../packages/circuit/edit.ts';
@@ -52,7 +53,7 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
   const [showAdd, setShowAdd] = useState(false);
   const [wireColor, setWireColor] = useState('green');
   const [cursor, setCursor] = useState<[number, number] | null>(null);
-  const [hover, setHover] = useState<PinRef | null>(null);
+  const [hover, setHover] = useState<PinRef | null>(null); const [hoverPart, setHoverPart] = useState<string | null>(null);
   const [wiring, setWiring] = useState<PinRef | null>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const [view, setView] = useState<View>({ x: 0, y: 0, w: 900, h: 600 });
@@ -160,6 +161,8 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
     setView({ x: x - (x - view.x) * s, y: y - (y - view.y) * s, w, h: view.h * s });
   };
 
+  const stepOf = (sc: StepSpec) => hasStep(sc);
+  const nudge = (k: string, sc: StepSpec, dir: 1 | -1) => { const c0 = selPart ? comp(selPart) : undefined; if (!c0) return; const next = nudged(String(c0.attrs[k] ?? ''), sc, dir); tx(`Set ${c0.id}.${k}`, (st) => setAttr(st, c0.id, k, next)); };
   const selComp = selPart ? comp(selPart) : undefined; const selDef = selComp ? REGISTRY[selComp.externalType] : undefined;
   const hoverVolts = (r: PinRef | null) => { const v = r && sim?.volts?.get(`${r.component}:${r.pin}`); return v === undefined || v === null ? '' : ` · ${v.toFixed(2)} V`; };
 
@@ -200,9 +203,9 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
             <strong>{selComp.id}</strong>
             {Object.entries(selDef.attrSchema).map(([k, s]) => s.options
               ? <label key={k}>{k}<select className="field" value={String(selComp.attrs[k] ?? s.default ?? '')} onChange={(e) => tx(`Set ${selComp.id}.${k}`, (st) => setAttr(st, selComp.id, k, e.target.value))}>{s.options.map((o) => <option key={o}>{o}</option>)}</select></label>
-              : <label key={k}>{k}{s.unit ? ` (${s.unit})` : ''}<input className="field" defaultValue={String(selComp.attrs[k] ?? s.default ?? '')} key={`${selComp.id}.${k}.${String(selComp.attrs[k])}`} size={7}
+              : <label key={k}>{k}{s.unit ? ` (${s.unit})` : ''}{stepOf(s) && <button type="button" className="pill step" aria-label={`Decrease ${k}`} title={`Decrease ${k}`} onClick={() => nudge(k, s, -1)}>−</button>}<input className="field" defaultValue={String(selComp.attrs[k] ?? s.default ?? '')} key={`${selComp.id}.${k}.${String(selComp.attrs[k])}`} size={7}
                   onBlur={(e) => { if (e.target.value !== String(selComp.attrs[k] ?? '')) tx(`Set ${selComp.id}.${k}`, (st) => setAttr(st, selComp.id, k, e.target.value)); }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></label>)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); else if (e.key === 'ArrowUp') { e.preventDefault(); nudge(k, s, 1); } else if (e.key === 'ArrowDown') { e.preventDefault(); nudge(k, s, -1); } }} />{stepOf(s) && <button type="button" className="pill step" aria-label={`Increase ${k}`} title={`Increase ${k}`} onClick={() => nudge(k, s, 1)}>+</button>}</label>)}
           </div>
         )}
         {err && <p className="note canvas-err" role="alert">{err}</p>}
@@ -216,7 +219,9 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
             const label = `${k.id}${k.externalType === 'wokwi-resistor' ? ` ${String(k.attrs.value ?? '')} Ω` : ''}${!known ? ' (unsupported)' : ''}`;
             const sliderX0 = OX + l + 8;
             return (
-              <g key={k.id} aria-label={`${k.id} (${k.externalType})`} transform={`translate(${OX + l} ${OY + t})`}>
+              <g key={k.id} aria-label={`${REGISTRY[k.externalType]?.label ?? k.externalType} ${k.id}`} transform={`translate(${OX + l} ${OY + t})`} onPointerEnter={() => setHoverPart(k.id)} onPointerLeave={() => setHoverPart((h) => (h === k.id ? null : h))}>
+                <title>{`${REGISTRY[k.externalType]?.label ?? k.externalType} — ${k.id}`}</title>
+                {hoverPart === k.id && <text x={0} y={-24} className="part-hover" pointerEvents="none">{`${REGISTRY[k.externalType]?.label ?? k.externalType} · ${k.id}`}</text>}
                 <g onPointerDown={(e) => { setSel(null); setSelPart(k.id); const [px, py] = toSvg(e); begin(e, { t: 'part', id: k.id, dx: px - (OX + l), dy: py - (OY + t) }); setDrag({ id: k.id, x: l, y: t }); }} style={{ cursor: 'grab' }}>
                   <PartArt type={k.externalType} id={k.id} attrs={k.attrs as Record<string, string | number>} st={parts[k.id]} active={isSel} label={k.externalType === 'wokwi-arduino-uno' ? 'Arduino UNO' : k.externalType === 'wokwi-esp32-devkit-v1' ? 'ESP32' : ''}
                     h={{ press: (down) => onPress?.(k.id, down), knob: (e) => begin(e, { t: 'knob', id: k.id }), slider: (e) => { const [x] = toSvg(e); begin(e, { t: 'slider', id: k.id, type: k.externalType, x0: sliderX0 }); const [lo, hi] = SLIDER.ranges[k.externalType]; onValue?.(k.id, Math.round(lo + Math.max(0, Math.min(1, (x - sliderX0) / SLIDER.w)) * (hi - lo))); } }} />
