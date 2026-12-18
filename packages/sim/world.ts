@@ -8,7 +8,7 @@ export type Drive = { mode: 'in' | 'out' | 'pullup' | 'unset'; level: 0 | 1; dut
 export type Controls = { pressed: Set<string>; values: Record<string, number>; /** virtual time for time-varying sensors (vibration, signal generator) */ timeUs?: number; /** state of sequential logic parts (4-bit counter value by component id) */ logic?: Record<string, number>; /** simulated network availability (Wi-Fi access point, MQTT broker); undefined = both up */ net?: { wifi: boolean; broker: boolean } };
 export type PartState = {
   led?: { on: boolean; brightness: number; mA: number; manual?: boolean }; buzzer?: { on: boolean; hz: number }; motor?: { speed: number; volts: number; mA: number; manual?: boolean; load?: number };
-  on?: boolean; powered?: boolean; servo?: { angle: number; powered: boolean; commanded: number | null; manual?: boolean }; rgb?: { r: number; g: number; b: number }; seg?: Record<string, boolean>; lcd?: { lines: string[]; rows: number; cols: number; powered: boolean; showing: boolean }; pressed?: boolean; value?: number;
+  on?: boolean; powered?: boolean; servo?: { angle: number; powered: boolean; commanded: number | null; manual?: boolean }; rgb?: { r: number; g: number; b: number; manual?: boolean }; seg?: Record<string, boolean>; lcd?: { lines: string[]; rows: number; cols: number; powered: boolean; showing: boolean }; pressed?: boolean; value?: number;
 };
 export type Solution = { v: Map<string, number>; /** every pin key ("comp:pin") -> its net id; equal ids = wired together */ nets: Map<string, string>; parts: Record<string, PartState>; warnings: string[]; iterations: number };
 
@@ -151,7 +151,7 @@ function solveOnce(c: Circuit, drives: Record<string, Drive>, ctl: Controls, lcd
   const parts: Record<string, PartState> = {};
   for (const comp of c.components) {
     const id = comp.id, t = comp.externalType;
-    if (t === 'wokwi-led') { const on = !!ledOn.get(id); const mA = (ledI.get(id) ?? 0) * 1000; parts[id] = { led: { on: on && mA > 0.05, mA, brightness: on ? Math.min(1, Math.max(0.04, mA / 15)) : 0 } }; { const ms = String(comp.attrs.manualState ?? 'circuit'); if (ms === 'force on' || ms === 'force off') parts[id] = { led: { on: ms === 'force on', mA: 0, brightness: ms === 'force on' ? 1 : 0, manual: true } }; } if (mA > 30) warnings.push(`${id}: LED draws ${mA.toFixed(0)} mA (limit ~20 mA) — add a series resistor`); }
+    if (t === 'wokwi-led') { const on = !!ledOn.get(id); const mA = (ledI.get(id) ?? 0) * 1000; parts[id] = { led: { on: on && mA > 0.05, mA, brightness: on ? Math.min(1, Math.max(0.04, mA / 15)) : 0 } }; { const ms = String(comp.attrs.manualState ?? 'circuit'); if (ms === 'force on' || ms === 'force off') parts[id] = { led: { on: ms === 'force on', mA: 0, brightness: ms === 'force on' ? 1 : 0, manual: true } }; } { const bo = String(comp.attrs.brightnessOverride ?? '').trim(); if (bo !== '' && Number.isFinite(Number(bo))) { const b = Math.max(0, Math.min(100, Number(bo))) / 100; parts[id] = { led: { on: b > 0, mA: 0, brightness: b, manual: true } }; } } if (mA > 30) warnings.push(`${id}: LED draws ${mA.toFixed(0)} mA (limit ~20 mA) — add a series resistor`); }
     else if (t === 'wokwi-buzzer') {
       const dv = Math.abs(vp(id, '1') - vp(id, '2')); let hz = 0;
       for (const m of mcus) for (const p of Object.keys(REGISTRY[m.externalType].pins)) { const d = drives[`${m.id}:${p}`]; if (d?.tone && (find(`${m.id}:${p}`) === find(`${id}:1`) || find(`${m.id}:${p}`) === find(`${id}:2`))) hz = d.tone; }
@@ -166,7 +166,9 @@ function solveOnce(c: Circuit, drives: Record<string, Drive>, ctl: Controls, lcd
       { const ao = String(comp.attrs.angleOverride ?? '').trim(); const man = ao !== '' && Number.isFinite(Number(ao)); parts[id] = { servo: { angle: man ? Math.max(0, Math.min(180, Number(ao))) : angle ?? 90, powered: supply > 3 && (man || angle !== null), commanded: angle, ...(man ? { manual: true } : {}) } }; }
     } else if (t === 'wokwi-rgb-led') {
       const lv = (k: string) => { const mA = (ledI.get(`${id}:${k}`) ?? 0) * 1000; if (mA > 30) warnings.push(`${id}: ${k.toUpperCase()} channel draws ${mA.toFixed(0)} mA (limit ~20 mA) — add a series resistor`); return ledOn.get(`${id}:${k}`) && mA > 0.05 ? Math.min(1, Math.max(0.05, mA / 15)) : 0; };
-      parts[id] = { rgb: { r: lv('r'), g: lv('g'), b: lv('b') } };
+      const ch = (k: 'r' | 'g' | 'b') => { const o = String(comp.attrs[`${k}Override`] ?? '').trim(); return o !== '' && Number.isFinite(Number(o)) ? Math.max(0, Math.min(100, Number(o))) / 100 : null; };
+      const ov = { r: ch('r'), g: ch('g'), b: ch('b') };
+      parts[id] = { rgb: { r: ov.r ?? lv('r'), g: ov.g ?? lv('g'), b: ov.b ?? lv('b'), ...(ov.r !== null || ov.g !== null || ov.b !== null ? { manual: true } : {}) } };
     } else if (t === 'wokwi-7segment') {
       const seg: Record<string, boolean> = {}; for (const sg of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'DP']) { const mA = (ledI.get(`${id}:${sg}`) ?? 0) * 1000; seg[sg] = !!ledOn.get(`${id}:${sg}`) && mA > 0.05; if (mA > 30) warnings.push(`${id}: segment ${sg} draws ${mA.toFixed(0)} mA (limit ~20 mA) — add a series resistor`); }
       parts[id] = { seg };

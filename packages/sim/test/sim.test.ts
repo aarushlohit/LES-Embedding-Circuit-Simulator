@@ -94,3 +94,13 @@ test('solver is pure and deterministic', () => {
   const c = ledCircuit(); const d: Record<string, Drive> = { 'uno:13': { ...emptyDrive(), mode: 'out', level: 1 } }; const ctl = { pressed: new Set<string>(), values: {} };
   const a = solve(c, d, ctl), b = solve(c, d, ctl); assert.deepEqual(a.parts, b.parts); assert.ok(a.iterations < 10);
 });
+
+test('manual intensity overrides: LED % and RGB channels are labelled manual; blank follows the circuit', () => {
+  const idle = mk([UNO, P('wokwi-led', 'd1', 200, 100), P('wokwi-rgb-led', 'r1', 200, 200)], []);
+  const base = new Simulation(idle, `void setup(){} void loop(){ delay(10);}`).solution().parts;
+  assert.equal(base.d1.led!.manual, undefined); assert.equal(base.r1.rgb!.manual, undefined);
+  const set = mk([UNO, P('wokwi-led', 'd1', 200, 100, { brightnessOverride: '40' }), P('wokwi-rgb-led', 'r1', 200, 200, { rOverride: '100', bOverride: '25' })], []);
+  const p = new Simulation(set, `void setup(){} void loop(){ delay(10);}`).solution().parts;
+  assert.deepEqual([p.d1.led!.on, p.d1.led!.brightness, p.d1.led!.manual], [true, 0.4, true]);
+  assert.deepEqual([p.r1.rgb!.r, p.r1.rgb!.g, p.r1.rgb!.b, p.r1.rgb!.manual], [1, 0, 0.25, true]);
+});

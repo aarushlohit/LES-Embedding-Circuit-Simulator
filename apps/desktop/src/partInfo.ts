@@ -14,7 +14,7 @@ const f = (v: number, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : '–');
 export const CONTROL_SPEC: Record<string, { controls: string; graph: string[] }> = {
   'wokwi-arduino-uno': { controls: 'board: firmware-driven; pins observed in GPIO graph', graph: [] },
   'wokwi-esp32-devkit-v1': { controls: 'board: firmware-driven; pins observed in GPIO graph', graph: [] },
-  'wokwi-led': { controls: 'read-only state/brightness/current; optional manual force on/off', graph: ['brightness', 'mA'] },
+  'wokwi-led': { controls: 'read-only state/brightness/current; manual force on/off and manual intensity % (stepper)', graph: ['brightness', 'mA'] },
   'wokwi-resistor': { controls: 'value stepper (E12)', graph: [] },
   'wokwi-pushbutton': { controls: 'interactive: momentary or latch (switch)', graph: ['closed'] },
   'wokwi-potentiometer': { controls: 'knob + value stepper (live)', graph: ['value'] },
@@ -24,7 +24,7 @@ export const CONTROL_SPEC: Record<string, { controls: string; graph: string[] }>
   'les-diode': { controls: 'vf attribute (stepper)', graph: [] },
   'les-npn': { controls: 'hfe attribute (stepper); read-only conduction state', graph: [] },
   'les-dc-motor': { controls: 'load % (assumed model) and manual speed override; read-only speed/volts/current', graph: ['speed', 'volts', 'mA'] },
-  'wokwi-rgb-led': { controls: 'read-only channel levels', graph: ['r', 'g', 'b'] },
+  'wokwi-rgb-led': { controls: 'channel levels (read-only unless a manual R/G/B intensity % override is set)', graph: ['r', 'g', 'b'] },
   'wokwi-7segment': { controls: 'read-only lit segments', graph: [] },
   'wokwi-lcd1602': { controls: 'read-only live text', graph: [] },
   'wokwi-servo': { controls: 'firmware command (read-only) vs actual position; manual angle override', graph: ['angle', 'commanded'] },
@@ -48,7 +48,7 @@ export function readouts(c: PartLike, st: PartState | undefined): Row[] {
       r.push({ label: 'Speed', value: `${f(Math.abs(m.speed) * 100, 0)} %${m.speed < 0 ? ' reverse' : ''}`, kind: m.manual ? 'manual' : 'sim' }, { label: 'Terminal voltage', value: `${f(m.volts, 2)} V`, kind: 'sim' }, { label: 'Current', value: `${f(m.mA, 1)} mA`, kind: 'sim' }, { label: 'Electrical power', value: `${f(Math.abs(m.volts) * m.mA, 1)} mW`, kind: 'sim' }, { label: 'Load', value: `${f(m.load ?? 0, 0)} % (assumed model)`, kind: 'input' }); } break;
     case 'wokwi-servo': if (st.servo) { const s = st.servo;
       r.push({ label: 'Commanded', value: s.commanded === null ? 'none (no PWM)' : `${f(s.commanded, 0)}°`, kind: 'firmware' }, { label: 'Actual position', value: `${f(s.angle, 0)}°${s.manual ? ' (manual)' : ''}`, kind: s.manual ? 'manual' : 'sim' }, { label: 'Powered', value: s.powered ? 'yes' : 'no', kind: 'sim' }); } break;
-    case 'wokwi-rgb-led': if (st.rgb) r.push({ label: 'R / G / B', value: `${f(st.rgb.r * 100, 0)} / ${f(st.rgb.g * 100, 0)} / ${f(st.rgb.b * 100, 0)} %`, kind: 'sim' }); break;
+    case 'wokwi-rgb-led': if (st.rgb) r.push({ label: 'R / G / B', value: `${f(st.rgb.r * 100, 0)} / ${f(st.rgb.g * 100, 0)} / ${f(st.rgb.b * 100, 0)} %`, kind: st.rgb.manual ? 'manual' : 'sim' }); break;
     case 'wokwi-7segment': if (st.seg) r.push({ label: 'Lit segments', value: Object.entries(st.seg).filter(([, on]) => on).map(([k]) => k).join(' ') || 'none', kind: 'sim' }); break;
     case 'wokwi-lcd1602': if (st.lcd) { if (!st.lcd.showing) r.push({ label: 'Display', value: st.lcd.powered ? 'no matching LiquidCrystal wiring' : 'unpowered or RW not grounded', kind: 'sim' }); else st.lcd.lines.forEach((l, i) => r.push({ label: `Line ${i + 1}`, value: l.trimEnd() || '(blank)', kind: 'firmware' })); } break;
     case 'les-nmos': case 'les-npn': if (st.on !== undefined) r.push({ label: 'Conducting', value: st.on ? 'yes' : 'no', kind: 'sim' }); break;
@@ -68,7 +68,7 @@ export function partSamples(c: PartLike, st: PartState | undefined): PartSample[
   if (st.motor) { const m = !!st.motor.manual; P(m ? 'speed_manual' : 'speed', `speed${m ? ' (manual)' : ''}`, '%', st.motor.speed * 100); P('volts', 'voltage', 'V', st.motor.volts); P('mA', 'current', 'mA', st.motor.mA); }
   if (st.servo) { if (st.servo.commanded !== null) P('commanded', 'commanded angle (firmware)', '°', st.servo.commanded); const m = !!st.servo.manual; P(m ? 'angle_manual' : 'angle', `position${m ? ' (manual)' : ''}`, '°', st.servo.angle); }
   if (st.buzzer) P('hz', 'frequency', 'Hz', st.buzzer.hz);
-  if (st.rgb) { P('r', 'red', '%', st.rgb.r * 100); P('g', 'green', '%', st.rgb.g * 100); P('b', 'blue', '%', st.rgb.b * 100); }
+  if (st.rgb) { const m = st.rgb.manual ? ' (manual)' : '', k = st.rgb.manual ? '_manual' : ''; P(`r${k}`, `red${m}`, '%', st.rgb.r * 100); P(`g${k}`, `green${m}`, '%', st.rgb.g * 100); P(`b${k}`, `blue${m}`, '%', st.rgb.b * 100); }
   if (c.externalType === 'wokwi-pushbutton') P('closed', 'contact (1=closed)', '', st.pressed ? 1 : 0);
   if (c.externalType === 'les-counter4') P('count', 'count', '', st.value ?? 0);
   else if (st.value !== undefined && c.externalType !== 'les-counter4') P('value', 'input', '', st.value);
