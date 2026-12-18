@@ -212,12 +212,16 @@ export class Simulation {
   }
 
   /** Sequential logic (the FPGA pulse counter, Exp 12): count rising edges of PULSE up to virtual time `tNow`. Edges from the signal generator are counted exactly; edges from a button or an MCU pin are sampled at each pin event. */
+  /** Real HDL results (GHDL) that replace the behavioral counter, by part id: q at each change time. Open-loop; see engines/vhdl/cosim.ts. */
+  hdlCounters: Record<string, { tNs: number[]; q: number[] }> = {};
   private syncLogic(tNow: number) {
     if (!this.counters.length) return; const tPrev = this.logicT; if (tNow <= tPrev && this.pulseLast.size) return; this.logicT = Math.max(tPrev, tNow);
     const logic = (this.controls.logic ??= {}); const sol = this.solution(); const nets = sol.nets; const v = sol.v; let changed = false;
     for (const id of this.counters) {
       let cnt = logic[id] ?? 0;
-      if ((v.get(`${id}:RST`) ?? 0) > 1.65) cnt = 0;
+      const h = this.hdlCounters[id];
+      if (h) { const tn = this.logicT * 1000; let lo = 0, hi = h.tNs.length; while (lo < hi) { const m = (lo + hi) >> 1; if (h.tNs[m] <= tn) lo = m + 1; else hi = m; } cnt = lo ? h.q[lo - 1] : 0; }
+      else if ((v.get(`${id}:RST`) ?? 0) > 1.65) cnt = 0;
       else {
         const pn = nets.get(`${id}:PULSE`); const gen = this.circuit.components.find((g) => g.externalType === 'les-signal-gen' && pn !== undefined && nets.get(`${g.id}:OUT`) === pn);
         if (gen) { const f = Math.max(0.1, hexOrDec(gen.attrs.freq, 2)); cnt = (cnt + Math.floor((f * this.logicT) / 1e6) - Math.floor((f * tPrev) / 1e6)) & 15; this.pulseLast.set(id, 1); }
