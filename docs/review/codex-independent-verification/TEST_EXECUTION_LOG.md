@@ -2,6 +2,26 @@
 
 Lohit Embedded Studio — Created by AarushLohit
 
+## Revision d86a6d2 · 18 December 2026
+
+Source revision `d86a6d267b29f19dcc734e32fe9d85d9721fac78`. Linux x86-64, Node 22.24.0, Tauri CLI 2.13.1, Cargo 1.100.1, local WebKitGTK/Xvfb. Each tool shell sourced `tools/les-dev-env.sh`. Cargo used offline mode. The [local evidence directory](/tmp/les-audit.65mvWl) contains raw logs, JSON, screenshots and the temporary independent harnesses. Raw diagnostics and copied manual text were kept outside the repository.
+
+|Run|Observed result|Local evidence|
+|---|---|---|
+|Contract first, then firmware build|3/3 contracts and the AVR reference build passed.|[Contract](/tmp/les-audit.65mvWl/contract.log), [firmware](/tmp/les-audit.65mvWl/firmware.log), [AVR disassembly](/tmp/les-audit.65mvWl/avr-disassembly.log)|
+|`npm run test:release`|Exit 0. 293/293 Node, 46 files, no Node failures or skips. Motor 14/14. Desktop host passed 75 executed unit cases across 76 nominal unit cases. One network library unit case and the integration provisioning case returned before assertions. License metadata policy passed with a libgcc notice exemption.|[Release](/tmp/les-audit.65mvWl/release.log), [JSON](/tmp/les-audit.65mvWl/test-results.json), [Rust host](/tmp/les-audit.65mvWl/host-nocapture.log), [network case](/tmp/les-audit.65mvWl/provision-nocapture.log)|
+|`npm test` and capability probe|373/373 with no failures or skips. The 80 additional cases came from three nested simulator files. Probe exited 0 and emitted scoped inventory/evidence.|[Full suite](/tmp/les-audit.65mvWl/npm.log), [probe](/tmp/les-audit.65mvWl/capability-probe.json)|
+|Linux desktop|43/43 each on a fresh debug build, fresh extracted DEB and fresh extracted RPM. The package executables resolved all linked libraries on this host. Installer registration, package manager installation, clean distro and AppImage were untested.|[Debug](/tmp/les-audit.65mvWl/e2e.log), [DEB](/tmp/les-audit.65mvWl/deb-e2e.log), [RPM](/tmp/les-audit.65mvWl/rpm-e2e.log), [DEB metadata](/tmp/les-audit.65mvWl/deb-info.log), [RPM metadata](/tmp/les-audit.65mvWl/rpm-info.log)|
+|Locale matrix|52/52 runs × 43 checks on the extracted DEB. Four parallel lanes used the project's per-run body with one environment config per lane. Each config passed 13/13: en_US.UTF-8, LANG=C and LC_ALL=C reported `en-US`, LC_ALL=C.UTF-8 reported `en-US-u-va-posix`. The subsequent duplicate serial driver was stopped.|[Matrix](/tmp/les-audit.65mvWl/matrix-summary.json)|
+|Independent board and scientific references|Fresh wired/cut ground cases passed on UNO and ESP32 compatibility modes. Analytic motor, real GHDL, FFT and RC checks passed within recorded bounds. VCD malformed input handling, sequence accounting and adjacent long-offset sample separation failed their expected behaviors.|[Board](/tmp/les-audit.65mvWl/unseen.log), [motor](/tmp/les-audit.65mvWl/motor-reference.log), [GHDL and FFT](/tmp/les-audit.65mvWl/science.log), [RC](/tmp/les-audit.65mvWl/spice-reference.log), [telemetry](/tmp/les-audit.65mvWl/telemetry-reference.log)|
+|Manual exact-source checks|PDF reviewed for all 15 practicums. Original C++ on ESP32 compatibility mode, ARM snippets with separate harness, independent GHDL bench and original Exp 14 Python were executed. Exp 2 timing, Exp 5 initial frame, Exp 8 ARM7 assembler diagnostic and Exp 13 prose mismatch are tracked separately. Original hardware IRQ remains unrun.|[MCU checks](/tmp/les-audit.65mvWl/manual-live-rerun.log), [focused retest](/tmp/les-audit.65mvWl/manual-focused.log), [ARM](/tmp/les-audit.65mvWl/manual-arm.log), [ARM build](/tmp/les-audit.65mvWl/manual-arm-build.log), [HDL](/tmp/les-audit.65mvWl/manual-hdl.log), [original Python](/tmp/les-audit.65mvWl/manual-14.log)|
+|Exp 14 separate C deployment|12/12 exact host TF reference outputs and input vectors per simulated board, including saturation.|[Independent board outputs](/tmp/les-audit.65mvWl/tf-boards.log)|
+|Provisioning and compile lifecycle|CLI install, reinstall and bad-hash refusal passed locally. Full clean-toolchain downloads were outside scope. A real delayed compile reproduced cross-project execution and failed the independent cancellation check.|[Offline cache](/tmp/les-audit.65mvWl/provision-local.log), [compile lifecycle](/tmp/les-audit.65mvWl/compile-lifecycle.log)|
+
+Fresh build SHA-256 for DEB `a5bc888ae5069489f03556a9fb1f80cad6853910c473b791a142d25caf25ab66` and RPM `5e74b858a13bc2e9af0dd43cda664e13f6fed77a670e24875b6eab2bf86bb656`. The gate's source evidence key was `dfa51513b46c32928ea03add1452a276bda97e071da227fe4af693ddb56b711b`. Generated in-tree validation JSON and the regenerated SBOM were archived locally and restored to their pre-run tracked versions.
+
+The log below describes the earlier review.
+
 16 December 2026 · master · a332a35059229dda91cbbb66f80614aafb8eb36f plus explicitly identified working changes
 
 ## Environment and chronology

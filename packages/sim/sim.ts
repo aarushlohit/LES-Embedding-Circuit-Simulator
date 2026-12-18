@@ -112,8 +112,16 @@ export class Simulation {
     const nets = this.solution().nets; const na = nets.get(`${core.id}:${a}`), nb = nets.get(`${core.id}:${b}`); return na && nb ? [na, nb] : null;
   }
   /** Find what answers at `addr` on this master's bus: another MCU in slave mode, or a wired I2C sensor part. */
+  private booting = new Set<Core>();
+  /** All boards power up together: a board whose own clock has not yet passed `tUs` and that has not joined the bus (Wire.begin) is run until it has, or until it reaches `tUs`. Bounded; never re-entered. */
+  private bootUntil(o: Core, tUs: number) {
+    if (o.interp.wire.began || o.interp.done || this.booting.has(o)) return;
+    this.booting.add(o);
+    try { for (let g = 0; g < 5000 && !o.interp.wire.began && !o.interp.done && o.interp.now <= tUs; g++) o.gen.next(); } finally { this.booting.delete(o); }
+  }
   private i2cTarget(core: Core, addr: number): { slave: Core } | { part: { id: string; type: string; attrs: Record<string, unknown> } } | null {
     const mine = this.busNets(core); if (!mine) return null;
+    for (const o of this.cores) { if (o !== core) this.bootUntil(o, core.interp.now); }
     for (const o of this.cores) { if (o === core || !o.interp.wire.began || o.interp.wire.slaveAddr !== addr) continue; const theirs = this.busNets(o); if (theirs && theirs[0] === mine[0] && theirs[1] === mine[1]) return { slave: o }; }
     const nets = this.solution().nets; const v = this.solution().v;
     for (const c of this.circuit.components) {
@@ -225,23 +233,26 @@ export class Simulation {
   solution(): Solution { return (this.sol ??= solve(this.circuit, this.drives, this.controls, [...this.lcds.values()].map((l) => ({ mcu: l.mcu, pins: l.pins.map((p) => pinName(this.cores.find((c) => c.id === l.mcu)?.board ?? this.board, p) ?? ''), lines: l.lines, rows: l.rows, cols: l.cols })))); }
   /** Call after mutating `controls` (buttons, pots, sensors) so the next read re-solves the circuit. */
   invalidate() { this.sol = null; }
-  setPressed(id: string, down: boolean) { if (down) this.controls.pressed.add(id); else this.controls.pressed.delete(id); this.sol = null; }
-  setValue(id: string, v: number) { this.controls.values[id] = v; this.sol = null; }
+  /** Virtual time of the first external input change not yet seen by an interrupt poll (the instant of the edge, as far as this model knows it: the last advanced time). */
+  private pendingInputUs: number | undefined;
+  setPressed(id: string, down: boolean) { if (down) this.controls.pressed.add(id); else this.controls.pressed.delete(id); this.sol = null; this.pendingInputUs ??= this.timeUs; }
+  setValue(id: string, v: number) { this.controls.values[id] = v; this.sol = null; this.pendingInputUs ??= this.timeUs; }
   get error(): SketchError | null { for (const c of this.cores) if (c.interp.error) return c.interp.error; return null; }
   get finished() { return this.cores.every((c) => c.interp.done); }
   /** Edge-detect attached interrupt pins and run their handlers (also while the main program sits in delay()). */
-  private pollInterrupts(c: Core) {
+  private pollInterrupts(c: Core, edgeUs?: number) {
     for (const [pin, { fn, mode }] of [...c.interp.isrs]) {
       const now = c.readPin(pin); const was = c.lastLvl.get(pin); c.lastLvl.set(pin, now);
       if (was === undefined || was === now) continue;
-      if (mode === 1 || (mode === 2 && now === 0) || (mode === 3 && now === 1) || (mode === 0 && now === 0)) c.interp.runIsr(fn);
+      if (mode === 1 || (mode === 2 && now === 0) || (mode === 3 && now === 1) || (mode === 0 && now === 0)) c.interp.runIsr(fn, [], edgeUs); // an external edge enters the ISR at the edge's own time, not at the program's (possibly later) clock
       if (c.interp.done) return;
     }
   }
   /** Run every board's sketch until virtual time `untilUs` (bounded work per call). */
   advance(untilUs: number): void {
+    const edgeUs = this.pendingInputUs; this.pendingInputUs = undefined;
     for (const c of this.cores) {
-      let guard = 0; const it = c.interp; this.pollInterrupts(c); it.runDueTimers(untilUs);
+      let guard = 0; const it = c.interp; this.pollInterrupts(c, edgeUs); it.runDueTimers(untilUs);
       while (!it.done && it.now <= untilUs && guard++ < 200000) { it.runDueTimers(untilUs); c.gen.next(); if (it.isrs.size) this.pollInterrupts(c); }
       it.runDueTimers(untilUs);
     }

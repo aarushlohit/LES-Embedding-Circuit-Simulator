@@ -50,3 +50,17 @@ for (const id of ['esp32', 'lab1', 'lab2', 'lab3', 'lab4', 'lab4b', 'lab5', 'lab
     nums(sa).forEach((x, i) => { const y = nums(sb)[i]; assert.ok(Math.abs(x - y) <= Math.max(0.02, Math.abs(x) * 0.03), `${id} serial number ${i}: interpreter ${x} vs wasm ${y}`); }); assert.deepEqual(diffs, [], `${id} pin voltages`);
   });
 }
+
+// IV-12: compiled (WebAssembly) Exp 2 must also stamp the ISR with the external edge time, in several loop phases.
+test('IV-12 Exp 2 compiled: printed latency equals edge -> alarm output measured on the circuit trace', { skip }, () => {
+  const ex = exampleById('lab2');
+  for (const pressAtUs of [1_050_000, 1_250_000, 1_900_000]) {
+    const c = circuitOf('lab2'); const sim = new Simulation(c, ex.sketch, { wasm: { [esp(c)]: mod(ex.sketch) } });
+    run(sim, pressAtUs); sim.setPressed(c.components.find((x) => x.externalType === 'wokwi-pushbutton')!.id, true);
+    run(sim, pressAtUs + 40_000); sim.setPressed(c.components.find((x) => x.externalType === 'wokwi-pushbutton')!.id, false); run(sim, pressAtUs + 2_500_000);
+    assert.equal(sim.error, null, sim.error?.message);
+    const alarm = sim.trace.filter((e) => /:(D18|18)$/.test(e.channel) && e.volts > 1).map((e) => e.tUs).find((t) => t >= pressAtUs)!;
+    const printed = Number(/Latency: (\d+) us/.exec(sim.serial)?.[1]);
+    assert.ok(Math.abs(printed - (alarm - pressAtUs)) <= 1_000, `press ${pressAtUs}: printed ${printed}, edge->alarm ${alarm - pressAtUs}`);
+  }
+});

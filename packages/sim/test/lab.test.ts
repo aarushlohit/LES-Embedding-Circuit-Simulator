@@ -143,3 +143,40 @@ test('PWM through a transistor switches the load: motor speed is proportional to
 test('lab examples cover the board types: Exp 1-4, 6, 12-15 run on ESP32; the Exp 5 slave runs on an UNO', () => {
   assert.equal(checkSketch(exampleById('lab5').sketches!.uno1, UNO), null);
 });
+
+// IV-12 (independent review): the ISR was stamped with the program's own clock (the moment loop() woke) instead of the time of the
+// external edge, so the sketch printed ~6 us even though the button fell 750 ms before the alarm. The edge, the ISR entry and the alarm
+// output transition are different instants and are checked separately here, in several phases of the 1 s loop. Expected values are
+// derived from the circuit trace, not from the printed number.
+test('IV-12 Exp 2 latency is measured from the external edge (several loop phases), not from the moment the loop notices it', () => {
+  for (const pressAtUs of [1_050_000, 1_250_000, 1_500_000, 1_900_000, 3_333_000]) {
+    const sim = load('lab2'); run(sim, pressAtUs); sim.setPressed('btn1', true);
+    run(sim, pressAtUs + 40_000); sim.setPressed('btn1', false); run(sim, pressAtUs + 2_500_000);
+    const edge = sim.trace.find((e) => e.channel.endsWith(':D4') || e.channel.endsWith(':4'));
+    const alarm = sim.trace.filter((e) => /:(D18|18)$/.test(e.channel) && e.volts > 1).map((e) => e.tUs).find((t) => t >= pressAtUs)!;
+    const printed = lines(sim).map((l) => /Latency: (\d+) us/.exec(l)?.[1]).filter(Boolean).map(Number)[0];
+    assert.ok(alarm !== undefined && printed !== undefined, `phase ${pressAtUs}: alarm ${alarm}, printed ${printed}`);
+    const truth = alarm - pressAtUs; // external edge -> alarm output, from the trace
+    assert.ok(Math.abs(printed - truth) <= 1_000, `press at ${pressAtUs} us: printed ${printed} us but edge->alarm is ${truth} us (edge in trace: ${edge?.tUs})`);
+    assert.ok(printed >= 0 && printed < 1_000_100, 'bounded by one loop period');
+  }
+});
+
+// IV-13 (independent review): a static master that transmits immediately after Wire.begin() lost its first frame because the second MCU
+// (I2C slave) had not yet run setup() when the first transaction was routed. Both boards power up together; a slave whose own clock has not
+// passed the transaction time must be allowed to finish booting before the bus decides nobody answers.
+test('IV-13 Exp 5 static master: the very first frame reaches the slave, then the cycle continues in order', () => {
+  const staticMaster = `#include <Wire.h>
+const uint8_t SLAVE_ADDR = 0x08; uint8_t state = 0;
+void setup() { Serial.begin(115200); Wire.begin(21, 22); }
+void loop() { Wire.beginTransmission(SLAVE_ADDR); Wire.write(state); uint8_t err = Wire.endTransmission(); Serial.printf("sent %d ack %d\\n", state, err); state = (state + 1) % 4; delay(1000); }
+`;
+  const ex = exampleById('lab5'); const r = importWokwi(JSON.stringify(ex.circuit)); assert.ok(r.ok);
+  const sim = new Simulation(r.circuit, staticMaster, { extra: ex.sketches });
+  const ledAt = (): string => { const p = sim.solution().parts; const on = (id: string) => !!(p[id]?.led?.on); return [on('led8') ? 1 : 0, on('led9') ? 1 : 0].join(''); };
+  const seen: string[] = [];
+  for (let t = 100_000; t <= 4_600_000; t += 100_000) { sim.advance(t); const s = ledAt(); if (seen.at(-1) !== s) seen.push(s); if (sim.error) assert.fail(sim.error.message); }
+  const sent = lines(sim).filter((l) => l.startsWith('sent'));
+  assert.deepEqual(sent.slice(0, 5), ['sent 0 ack 0', 'sent 1 ack 0', 'sent 2 ack 0', 'sent 3 ack 0', 'sent 0 ack 0'], 'every frame, including the first, is ACKed');
+  assert.deepEqual(seen, ['00', '10', '01', '11', '00'], `slave LED sequence for patterns 0,1,2,3,0: ${seen}`);
+});

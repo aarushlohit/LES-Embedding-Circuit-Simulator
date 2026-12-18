@@ -2,6 +2,30 @@
 
 Lohit Embedded Studio — Created by AarushLohit
 
+## Revision d86a6d2 · 18 December 2026
+
+All 15 experiments were read against the original 30-page manual from Downloads, SHA-256 `321ba571adf41b3cf88d55269b22a99de408feb9fd4e21c5f9b7324f469cd500`. The review compared §5 source, §6 expected outcomes and virtual wiring to §7 of the blueprint. It ran the PDF snippets where supported, using a separate harness, restoring the printed line wrap in Exp 4's JSON string and supplying driver/vector glue for ARM. No row has complete original-code, negative, reset, export, timing and faculty acceptance.
+
+|Exp / original pages|Manual comparison and independent execution|
+|---|---|
+|01 / 2–4|Original static pin signal met the 75% duty and 5 s on/off test. Original dynamic code and wired motor model reached PWM 255 dry and 0 wet. The prose's 75% speed and proportional flow assertions have no calibrated motor/pump evidence. Exact compiled boundary matrix remains open.|
+|02 / 4–6|Original static polling emitted log then alarm cycles. With the original dynamic sketch at 1.250000 s, the physical-model GPIO4 fell from 3.300 V to near 0 V. The alarm rose at 2.000026 s while UART said 6 µs. This is 750,026 µs from input edge to LED, failing the manual's immediate microsecond alarm claim. Separate ISR-entry and alarm timing in the UI and tests.|
+|03 / 6–8|Original static boot showed 100. Original dynamic saved and restored about 0.01 kWh after virtual power cycle. The sketch accumulates one fixed second even when Save adds a 500 ms delay. Document the discrepancy and obtain approval for an elapsed-time variant.|
+|04 / 8–10|Original static emitted valid one-second JSON after restoring the printed `CS-01` wrap. On the original dynamic sketch the LED and UART alert agreed at modeled 3.99 °C and 10.04 °C. Source calls `Wire.begin()` without reading an I²C sensor, and ADC acquisition happens in the loop after the timer sets a flag. Exact threshold and jitter remain open.|
+|05 / 10–12|Original dynamic commands 0–3 achieved ACK 0 and correct LEDs with an interpreted UNO receiver on the wired bus. Original static transmissions showed observed patterns 0,2,3,0,1,2,3,0,1, sampled 200 ms after each whole second. First expected pattern 1 was absent. Verify receiver readiness and add a first-frame assertion. Physical I²C levels and AVR slave execution remain outside support.|
+|06 / 12–14|Original static topic/payload were valid. Original dynamic sketch published about 3 s apart, turned off the link LED during outage and recovered with the simulated broker. The PDF names a public broker. This review exercised local modeled networking only.|
+|07 / 15–16|Exact assembly and C MAC snippets ran under Unicorn with separate harness glue. Static R4=76, R5=0, Z=1 and original arrays yielded 125. The emulator is ARM926 and this does not establish ARM7 or Cortex-M compatibility.|
+|08 / 16–18|Exact assembly used independent buffers. Static returned 17 and 7 with unchanged pointers. Dynamic produced 49, −21 and 140, advancing both pointers by 12 bytes. The ARM7-target assembler warned about the manual MUL using the same Rd and Rm, despite the ARM926 run succeeding. Obtain an approved operand reorder and verify on the intended core.|
+|09 / 18–19|Exact SWI #0x01 snippet, supplied with a separate exception vector table, produced R0=0x56, user mode in saved SPSR and restored user mode via QEMU ARM926. LES's bundled #0x42 runs separately. Original hardware EINT0/VIC IRQ remains unrun and ARM7TDMI fidelity unverified.|
+|10 / 19–21|Original decoder and FSM both passed a fresh GHDL bench for all four codes, reset and RED→GREEN→YELLOW→RED. Original FSM advances on each rising edge after the sensor trigger. LES's bundled duration variant differs. FPGA hardware use remains outside Phase 1.|
+|11 / 21–23|Original static and dynamic C, given separate register definitions, exercised all four LED outputs and two active-low input masks via the LPC2148 MMIO model. The static busy-wait can disappear under optimization. Hardware chaser duration and ARM7 silicon behavior remain unverified.|
+|12 / 23–24|Original GHDL counter passed modulo-16, flag and reset checks. Original ESP32 reader saw 15/flag=1 and 0/flag=0 from LES's modeled counter. The GHDL and MCU runs were separate. Actual HDL-to-MCU synchronization remains open.|
+|13 / 25–26|Original static produced −0.269 and −0.119, matching independent arithmetic with mean 107.375. The PDF says −0.369 and −0.219. Original dynamic produced zero RMS at rest and roughly 0.353 at 50% synthetic level. Source collects disjoint 32-sample blocks with 10 ms delays. Physical acquisition timing remains open.|
+|14 / 26–28|The original Python printed 2,288 bytes for the full INT8 TFLite flatbuffer. Original dynamic code printed the expected quantized values and heuristic scores, and its virtual latency was 1 µs for these probes. The value describes the simulated heuristic. The separate C deployment matched TF reference outputs on both simulated boards. TFLM and original-model deployment are open.|
+|15 / 28–30|Original static triggered only at frame 5. Original dynamic latched on sustained synthetic vibration and stayed latched until ACK after vibration stopped. The source implements a fixed logistic rule. A learned deployment and physical calibration remain open.|
+
+The [execution record](TEST_EXECUTION_LOG.md) lists the runs. Older classifications below describe an earlier revision.
+
 16 December 2026 · master · a332a35059229dda91cbbb66f80614aafb8eb36f plus explicitly identified working changes
 
 All rows need faculty confirmation of variants, component assignments and graph choices. Objectives below come from §7. The full manual was unavailable for independent comparison. No complete practicum was established. See evidence/release.log for named engine tests and evidence/recovery.log for desktop observations.

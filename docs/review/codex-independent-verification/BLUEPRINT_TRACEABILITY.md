@@ -2,6 +2,34 @@
 
 Lohit Embedded Studio — Created by AarushLohit
 
+## Revision d86a6d2 · 18 December 2026
+
+This section covers the current revision. The earlier line-by-line ledger below is historical. See the [engineering findings](FULL_ENGINEERING_REVIEW.md) and [execution record](TEST_EXECUTION_LOG.md) for direct evidence and the [curriculum matrix](CURRICULUM_ACCEPTANCE_MATRIX.md) for each practical.
+
+|Section|Current evidence and remaining requirements|
+|---|---|
+|§0 Identity|Exact product name and credit observed in the live shell, source config and report. Debian payload showed no installer attribution or third-party notice files. Ownership, trademark and endorsement clearance remain open.|
+|§1 Boundary|Local guest workflow and separate execution labels observed. Physical connection/flashing was excluded. No verified fully offline first installation or full advertised engine coverage.|
+|§2 UX|Desktop navigation, visual wiring, text entry, diagnostics, themes, plots, controls and project flow checked in Xvfb. Blue navigation and green buttons violate the monochrome chrome requirement. Docking, complete native shortcuts, reduced effects, screen reader and cross-platform acceptance remain open.|
+|§3 Architecture|Tauri/React host, workers, local process adapters and commands seen. Full SQLite metadata, shared scheduler, shipped sidecars and architecture-specific inventory remain open.|
+|§4 Contracts|Telemetry 1.1 validation, mode and quality, exact CSV ns, command types and motor ACK are present. Shared generated bindings, immutable run manifests, sequence integrity, global causal scheduler and synchronized bridges remain open.|
+|§5 Physics and instruments|Motor reference, RC analytic, binary wiring and modeled peripheral checks ran. Calibrated pump, full switching/flyback, arbitrary analog convergence, full scope/I²C/measurement workflow and PID extension remain open.|
+|§6 JSON interoperability|Wokwi subset round-trip, visual wire change, malformed fixtures and archive path protections are covered. Complete Monaco and interchange UX, native layout metadata, per-platform opening and portable archive payload round-trip remain open.|
+|§7 Curriculum|All 15 rows cross-checked to available evidence. Original PDF compared and source snippets exercised where supported. Faculty review remains open. ARM7 IRQ, true FPGA bridge and TFLM remain gaps.|
+|§8 Packaging|Local AMD64 DEB and RPM built, extracted and launched. Pinned hash reuse demonstrated for CLI. Clean offline install, signed manifest/installer/update, rollback, notices, complete dependencies, AppImage and native Windows/macOS acceptance remain open.|
+|§9 Security and reliability|IPC ACL, bounded runner, defensive parser regressions and crash recovery established to their test scope. OS compiler filesystem/network isolation and dependable provisioning bounds are release blockers. Full recovery, replay, privacy audit and soak targets remain open.|
+|§10 Gates|Local suite, reference, host and desktop runs recorded. Release discovery misses nested tests and treats early Rust returns as passing. Accessibility, sandbox verification, clean installation and pilot review remain open.|
+|§11 Delivery|AVR feasibility, VHDL/analog/ARM spikes, graph/persistence and several curriculum workflows are evidenced. Gates B/C partial and Gate D blocked. Review took place in the requested checkout with no production edits.|
+|§12 Decisions|Backend/toolchain packaging, numerical fidelity guarantees, reference runtimes, platform support, licensing approval and faculty decisions remain open where scoped above.|
+|§13 Graph Studio|Raw CSV, PNG/SVG and live plotted data were exercised. Long-time coalescing and missing sequence accounting reproduced. Complete chart types, persisted layouts, comparisons, replay, PDF, per-practicum dashboard suite and 20 fps/eight-channel measurement remain open.|
+|§14 Catalog|Core circuits and modeled Wokwi subset exercised on two virtual boards. P0 coverage is partial. P1/P2 are roadmap, and full SDK/component validation is unverified.|
+|§15 AutoFix|Deterministic circuit-only rules and history fixtures ran. No generative AI or firmware rewriting found on this path. Broader solver-assisted diagnosis, template matching, A* routing and 500 persistent transactions remain open.|
+|§16 Projects and Help|Save/reopen, ZIP, copy/name/Trash/restore, crash recovery and local Agent Prompt context tested. Per-project autosave, full archive data retention, search/backup workflow and external agent conformance remain open.|
+|§17 Optional cloud|Offline app used. OAuth, opt-in analytics, admin notifications and cloud security acceptance were outside this local run. No external services were tested.|
+|§18 Release hardening|Local metadata license gate and package content inspection are recorded. Distribution clearance, signed artifacts/updates, comprehensive scans and platform-specific hardening remain open.|
+|§19 Milestones|Current evidence supports a local development prototype. Release and pilot gates remain blocked.|
+
+
 16 December 2026 · master · a332a35059229dda91cbbb66f80614aafb8eb36f plus explicitly identified working changes
 
 Revision 5.0, grouped audit. Each selected normative line, equation or practicum is one equal-weight row. Compound lines receive full credit only if the entire line was verified. Examples, diagrams, proposed types, repeated assignment prose and historical notes are excluded. Roadmap and blocked items remain in the denominator. This is a conservative verification count, not an estimate of development effort or a complete atomic clause audit.
