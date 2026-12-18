@@ -3,6 +3,11 @@
 fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
         "about",
+        "updater_status",
+        "updater_check",
+        "updater_download",
+        "updater_cancel",
+        "updater_install_restart",
         "capabilities",
         "spice_rc",
         "ghdl_run",

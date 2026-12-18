@@ -5,6 +5,11 @@
   "windows": ["main"],
   "permissions": [
     "allow-about",
+    "allow-updater-status",
+    "allow-updater-check",
+    "allow-updater-download",
+    "allow-updater-cancel",
+    "allow-updater-install-restart",
     "allow-capabilities",
     "allow-spice-rc",
     "allow-ghdl-run",

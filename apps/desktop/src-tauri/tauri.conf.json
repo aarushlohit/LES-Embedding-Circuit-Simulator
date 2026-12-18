@@ -45,5 +45,14 @@
       "../../../packaging/offline-bundle.pub": "legal/offline-bundle.pub",
       "../../../engines/arm/fw/build": "arm-fw"
     }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator/releases/latest/download/latest.json"
+      ],
+      "pubkey": "",
+      "requireSignedVersion": true
+    }
   }
 }

@@ -10,6 +10,7 @@
 
 pub mod arm_run;
 pub mod avr_compile;
+mod updater;
 pub mod deps;
 pub mod libs;
 pub mod wasm_compile;
@@ -43,9 +44,16 @@ fn about() -> About {
 pub fn run() {
     deps::init_env();
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::UpdaterSlot::default())
         .manage(motor_run::MotorState::default())
         .invoke_handler(tauri::generate_handler![
             about,
+            updater::updater_status,
+            updater::updater_check,
+            updater::updater_download,
+            updater::updater_cancel,
+            updater::updater_install_restart,
             tools::capabilities,
             tools::spice_rc,
             tools::ghdl_run,
