@@ -340,7 +340,7 @@ try {
     await nav('Projects');
     await until('blank action', `return [...document.querySelectorAll('button')].some(b=>b.textContent==='New blank circuit')`);
     assert.ok(await click('New blank circuit'));
-    await until('blank autosave', `return JSON.parse(localStorage.getItem('les.draft'))?.parts.length`, n => n === 0, 3000);
+    await until('blank autosave', `const k=Object.keys(localStorage).find(k=>k.startsWith('les.draft.v2.')&&k.endsWith('.cur')); return k ? JSON.parse(JSON.parse(JSON.parse(localStorage.getItem(k)).body).circuit)?.parts.length : undefined`, n => n === 0, 3000);
     await wd('POST', `/session/${sid}/refresh`, {});
     await until('reloaded', `return document.querySelector('.statusbar .credit')?.textContent`, t => t === 'Created by AarushLohit');
     await nav('Projects');
