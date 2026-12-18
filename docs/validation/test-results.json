@@ -1,9 +1,9 @@
 {
-  "evidenceKey": "ab4c5fdbdf1f4563a333e7516442f4562b62150a7014890a5d59defadd5a01cb",
-  "generatedAt": "2026-12-18T13:15:17.347Z",
-  "commit": "9cd5218",
+  "evidenceKey": "2eb8e3f0649481913d52778e205b4b8c1dd1d870d919b0d2bf3742986fb9a855",
+  "generatedAt": "2026-12-18T15:55:09.682Z",
+  "commit": "2594377",
   "dirty": true,
-  "durationS": 1340,
+  "durationS": 985,
   "files": 60,
   "node": {
     "exit": 0,
@@ -22,33 +22,44 @@
     },
     {
       "name": "cargo test desktop host",
-      "ok": false,
-      "exit": 101,
-      "passed": 0
+      "ok": true,
+      "exit": 0,
+      "passed": 117
     },
     {
       "name": "license check",
-      "ok": false,
-      "exit": 1
+      "ok": true,
+      "exit": 0
     },
     {
       "name": "build desktop (debug, no bundle)",
-      "ok": false,
-      "exit": 1
+      "ok": true,
+      "exit": 0
     },
     {
       "name": "desktop E2E (Xvfb)",
-      "ok": false,
-      "exit": 1
+      "ok": true,
+      "exit": 0
     },
     {
       "name": "locale matrix x3",
-      "ok": false,
-      "exit": 1,
+      "ok": true,
+      "exit": 0,
       "locale": true
     }
   ],
-  "unrun": [],
+  "unrun": [
+    {
+      "suite": "cargo test desktop host",
+      "lane": "network",
+      "reason": "set LES_TEST_NETWORK=1 to test the one-time library download"
+    },
+    {
+      "suite": "cargo test desktop host",
+      "lane": "network",
+      "reason": "set LES_TEST_NETWORK=1"
+    }
+  ],
   "full": true,
   "tests": [
     {
@@ -2230,13 +2241,8 @@
   "note": "Executed by the implementer; not independent verification.",
   "releaseEligible": false,
   "releaseMissing": [
+    "2 online-provisioning test(s) not run (LES_TEST_NETWORK=1 lane)",
     "signed installer / updater evidence (see docs/validation/capability-matrix.md; not produced locally)"
   ],
-  "problems": [
-    "cargo test desktop host failed (exit 101)",
-    "license check failed (exit 1)",
-    "build desktop (debug, no bundle) failed (exit 1)",
-    "desktop E2E (Xvfb) failed (exit 1)",
-    "locale matrix x3 failed (exit 1)"
-  ]
+  "problems": []
 }
