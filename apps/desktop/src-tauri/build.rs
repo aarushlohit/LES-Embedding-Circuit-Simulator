@@ -3,6 +3,7 @@
 fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
         "about",
+        "google_sign_in",
         "updater_status",
         "updater_check",
         "updater_download",

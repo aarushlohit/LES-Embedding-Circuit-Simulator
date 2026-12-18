@@ -89,9 +89,8 @@ try {
     await until('welcome page', `return !!document.querySelector('main.welcome h1')`);
     assert.equal(await js(`return !!document.querySelector('.wokwi-home, .topbar')`), false, 'dashboard/topbar must not exist before continuing');
     assert.match(await js(`return document.documentElement.dataset.theme`), /^(dark|light)$/, 'start page is themed');
-    assert.ok(await click('Continue with Google'));
-    const msg = await until('google note', `return document.querySelector('#welcome-note')?.textContent`, (t) => /not set up/.test(t));
-    assert.match(msg, /guest/);
+    // Google opens the real system browser, so the automated run only checks that the option is present and enabled
+    assert.equal(await js(`return [...document.querySelectorAll('main.welcome button')].find(b=>/Continue with Google/.test(b.textContent))?.disabled`), false);
     assert.ok(await click('Continue as guest (offline)')); // empty name: refused
     await until('name required', `return document.querySelector('#welcome-note')?.textContent`, (t) => /Type your name/.test(t));
     await js(`const i=document.querySelector('main.welcome input'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(i,'Asha'); i.dispatchEvent(new Event('input',{bubbles:true}))`);
@@ -101,6 +100,12 @@ try {
   await check('locale: navigator.language is a valid tag for Intl (T01)', async () => {
     const l = await js('let e=null; try { new Intl.NumberFormat(navigator.language); new Intl.NumberFormat(navigator.languages) } catch(x) { e=String(x) } return { lang: navigator.language, langs: navigator.languages, e }');
     assert.equal(l.e, null); return { navigatorLanguage: l.lang, LC_ALL: process.env.LC_ALL ?? '', LANG: process.env.LANG ?? '' };
+  });
+  await check('settings: updater is explicitly disabled in an unsigned dev build and shows the current version; no network is attempted', async () => {
+    await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Settings')?.click()`);
+    const t = await until('updates panel', `return document.querySelector('section.settings')?.textContent`, (x) => /Current version/.test(x ?? '') && /Updates are disabled in this build/.test(x ?? ''), 8000);
+    assert.match(t, /Current version: 0\.1\.0-alpha/); assert.equal(await js(`return [...document.querySelectorAll('section.settings button')].find(b=>/Check for updates/.test(b.textContent))?.disabled`), true);
+    await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Settings')?.click()`);
   });
   await check('host capabilities reported', () => until('host connected', 'return document.querySelector(".statusbar")?.textContent', (t) => /Desktop host connected/.test(t ?? '')));
   await check('AVR: real firmware step; reset state is unknown (Z), not 0 V; D13 reaches 5 V (T13)', async () => {

@@ -11,6 +11,7 @@
 pub mod arm_run;
 pub mod avr_compile;
 mod updater;
+mod google_auth;
 pub mod deps;
 pub mod libs;
 pub mod wasm_compile;
@@ -49,6 +50,7 @@ pub fn run() {
         .manage(motor_run::MotorState::default())
         .invoke_handler(tauri::generate_handler![
             about,
+            google_auth::google_sign_in,
             updater::updater_status,
             updater::updater_check,
             updater::updater_download,

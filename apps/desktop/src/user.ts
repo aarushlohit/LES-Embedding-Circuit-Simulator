@@ -1,7 +1,9 @@
 // Signed-in user for the greeting. Guest names stay on this computer (localStorage) and are never uploaded. Created by AarushLohit.
-export type User = { name: string; provider: 'guest' | 'google' };
-export const GOOGLE_AVAILABLE = false; // flipped only when the verified desktop OAuth flow exists (needs the owner's OAuth client)
-export const GOOGLE_UNAVAILABLE_MESSAGE = 'Google sign-in is not set up in this build yet: it needs the project owner’s Google OAuth client. Continue as a guest; everything works offline.';
+export type User = { name: string; provider: 'guest' | 'google'; email?: string | null };
+/** Google sign-in runs in the desktop host (system browser + PKCE). In a plain browser preview it is unavailable. */
+export const googleAvailable = (desktop: boolean) => desktop;
+export const GOOGLE_UNAVAILABLE_MESSAGE = 'Google sign-in needs the desktop app (it opens your system browser). Continue as a guest; everything works offline.';
+export type GoogleProfile = { name: string; email?: string | null; firebaseUid?: string | null; firebaseNote?: string | null };
 /** Trim, collapse whitespace, drop control characters, cap at 40 characters. Empty string when nothing usable is left. */
 export const cleanName = (s: string): string => s.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
 const KEY = 'les.userName';

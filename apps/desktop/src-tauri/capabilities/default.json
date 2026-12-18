@@ -5,6 +5,7 @@
   "windows": ["main"],
   "permissions": [
     "allow-about",
+    "allow-google-sign-in",
     "allow-updater-status",
     "allow-updater-check",
     "allow-updater-download",

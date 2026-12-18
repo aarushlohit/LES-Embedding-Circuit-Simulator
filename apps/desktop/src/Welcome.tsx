@@ -1,20 +1,27 @@
 // Sign-in page, shown before the dashboard and loaded lazily. Created by AarushLohit.
-// Google sign-in needs the owner's OAuth client and the verified desktop flow (blueprint §17); it is NOT available in this build and the button says so.
+// Google sign-in runs in the Rust host (system browser, PKCE, state, nonce, loopback). Guest access stays fully offline.
 // Guest access is fully offline: the name is kept on this computer only and never sent anywhere.
 import { useState } from 'react';
 import type { User } from './user.ts';
-import { cleanName, GOOGLE_AVAILABLE, GOOGLE_UNAVAILABLE_MESSAGE, loadSavedName, saveName } from './user.ts';
+import { cleanName, googleAvailable, GOOGLE_UNAVAILABLE_MESSAGE, loadSavedName, saveName, type GoogleProfile } from './user.ts';
+import { call, inTauri } from './host.ts';
 
 export default function Welcome({ product, onDone }: { product: { name: string; version: string; credit: string; tagline: string }; onDone: (u: User) => void }) {
   const [name, setName] = useState(loadSavedName());
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
   const guest = () => { const n = cleanName(name); if (!n) { setNote('Type your name to continue as a guest.'); return; } saveName(n); onDone({ name: n, provider: 'guest' }); };
+  const google = async () => {
+    if (!googleAvailable(inTauri())) { setNote(GOOGLE_UNAVAILABLE_MESSAGE); return; }
+    setBusy(true); setNote('Waiting for Google in your browser… (you can close that tab to cancel after 5 minutes)');
+    try { const p = await call<GoogleProfile>('google_sign_in'); onDone({ name: cleanName(p.name) || 'Google user', provider: 'google', email: p.email }); }
+    catch (e) { setNote(String(e)); } finally { setBusy(false); }
+  };
   return (
     <main className="welcome" aria-labelledby="welcome-title">
       <img src="/icon.png" alt="" width={64} height={64} />
       <h1 id="welcome-title">{product.name}</h1>
       <p>{product.tagline}</p>
-      <button type="button" className="pill google" onClick={() => setNote(GOOGLE_AVAILABLE ? '' : GOOGLE_UNAVAILABLE_MESSAGE)} aria-describedby="welcome-note">Continue with Google</button>
+      <button type="button" className="pill google" onClick={google} disabled={busy} aria-describedby="welcome-note">{busy ? 'Waiting for Google…' : 'Continue with Google'}</button>
       <div className="or" aria-hidden="true">or</div>
       <label className="field-row">Your name
         <input className="field" value={name} maxLength={40} autoComplete="off" placeholder="e.g. Asha" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') guest(); }} />

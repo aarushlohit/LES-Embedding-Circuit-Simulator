@@ -26,6 +26,9 @@ flate2 = { version = "1.1.11", default-features = false, features = ["rust_backe
 sha2 = "0.10.8"
 ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
 tauri-plugin-updater = "2"
+reqwest = { version = "0.13", default-features = false, features = ["json", "form", "rustls"] }
+rand = "0.8"
+url = "2"
 
 [profile.release]
 lto = true
