@@ -1,15 +1,15 @@
 {
-  "evidenceKey": "444f2d33fc9d8f8ee8b857e034bb3f5cdd77668cd22a0518386ed1c25fe06af0",
-  "generatedAt": "2026-12-18T10:14:45.600Z",
-  "commit": "95cdc12",
+  "evidenceKey": "a8f80c07deb6683e1c1d26712cef95bcb64e6857b5797c75956e8c1d924e2357",
+  "generatedAt": "2026-12-18T11:47:57.196Z",
+  "commit": "02ce5c9",
   "dirty": true,
-  "durationS": 926,
-  "files": 56,
+  "durationS": 1047,
+  "files": 58,
   "node": {
-    "exit": 0,
-    "total": 416,
-    "passed": 416,
-    "failed": 0,
+    "exit": 1,
+    "total": 425,
+    "passed": 424,
+    "failed": 1,
     "skipped": 0,
     "todo": 0
   },
@@ -280,6 +280,31 @@
     {
       "file": "apps/desktop/test/locale-guard.test.ts",
       "name": "a valid secondary language is preferred over the runtime default; valid primary is untouched",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/partInfo.test.ts",
+      "name": "audit: every registry type has a control spec, and every spec names a real type",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/partInfo.test.ts",
+      "name": "audit: every numeric live/manual attribute named in a spec exists in the schema",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/partInfo.test.ts",
+      "name": "servo: firmware command vs actual vs manual are distinct rows",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/partInfo.test.ts",
+      "name": "LED: circuit state is simulated; a forced state is labelled manual and gets its own channel",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/partInfo.test.ts",
+      "name": "motor load slows the motor and raises current; zero load changes nothing",
       "outcome": "passed"
     },
     {
@@ -665,6 +690,16 @@
     {
       "file": "engines/vhdl/test/cosim.test.ts",
       "name": "co-simulation cross-check: the real HDL and the behavioral counter agree on the 2 Hz Exp 12 scenario",
+      "outcome": "passed"
+    },
+    {
+      "file": "engines/vhdl/test/cosim.test.ts",
+      "name": "CLOSED-LOOP: the ESP32 clocks the real GHDL counter and resets it when it reads 9 (decade counter via feedback)",
+      "outcome": "passed"
+    },
+    {
+      "file": "engines/vhdl/test/cosim.test.ts",
+      "name": "open loop for contrast: without feedback the same counter free-runs to 15 (so the closed-loop limit is caused by the firmware)",
       "outcome": "passed"
     },
     {
@@ -1425,7 +1460,7 @@
     {
       "file": "packages/sim/test/sim.test.ts",
       "name": "servo follows Servo.write only when powered and wired",
-      "outcome": "passed"
+      "outcome": "failed"
     },
     {
       "file": "packages/sim/test/sim.test.ts",
@@ -1933,6 +1968,16 @@
       "outcome": "passed"
     },
     {
+      "file": "tests/contract/release-config.test.ts",
+      "name": "with no secrets every signing input is reported missing and --require fails",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/contract/release-config.test.ts",
+      "name": "no credential-looking material is committed and the example OAuth config holds only placeholders",
+      "outcome": "passed"
+    },
+    {
       "file": "tests/contract/release-gate.test.ts",
       "name": "IV-02 discovery includes the nested simulator tests that the old gate dropped",
       "outcome": "passed"
@@ -2149,5 +2194,9 @@
     "2 online-provisioning test(s) not run (LES_TEST_NETWORK=1 lane)",
     "signed installer / updater evidence (see docs/validation/capability-matrix.md; not produced locally)"
   ],
-  "problems": []
+  "problems": [
+    "failed Node cases",
+    "node tests exited 1",
+    "packages/sim/test/sim.test.ts exited 1"
+  ]
 }

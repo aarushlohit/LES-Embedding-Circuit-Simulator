@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:a120cf70-8a1a-401d-91fd-d85937b9ab5a",
+  "serialNumber": "urn:uuid:53e41ca6-e9cf-4ec5-91a6-f556c91bfec2",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-18T10:05:43.589Z",
+    "timestamp": "2026-12-18T11:38:19.429Z",
     "tools": {
       "components": [
         {

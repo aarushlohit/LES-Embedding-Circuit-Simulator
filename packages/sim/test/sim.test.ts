@@ -59,7 +59,7 @@ test('potentiometer wiper → analogRead → Serial and PWM-dimmed LED', () => {
 test('servo follows Servo.write only when powered and wired', () => {
   const c = mk([UNO, P('wokwi-servo', 'sv', 0, 200)], [['sv:PWM', 'uno:9'], ['sv:V+', 'uno:5V'], ['sv:GND', 'uno:GND.2']]);
   const src = `#include <Servo.h>\nServo s; void setup(){ s.attach(9); } void loop(){ s.write(30); delay(100); s.write(150); delay(100); }`;
-  const sim = new Simulation(c, src); sim.advance(50_000); assert.deepEqual(sim.solution().parts.sv.servo, { angle: 30, powered: true });
+  const sim = new Simulation(c, src); sim.advance(50_000); assert.deepEqual(sim.solution().parts.sv.servo, { angle: 30, powered: true, commanded: 30 });
   sim.advance(150_000); assert.equal(sim.solution().parts.sv.servo!.angle, 150);
   const unpowered = mk([UNO, P('wokwi-servo', 'sv', 0, 200)], [['sv:PWM', 'uno:9'], ['sv:GND', 'uno:GND.2']]); const u = new Simulation(unpowered, src); u.advance(50_000); assert.equal(u.solution().parts.sv.servo!.powered, false);
 });
