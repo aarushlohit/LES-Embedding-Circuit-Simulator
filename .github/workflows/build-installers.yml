@@ -8,10 +8,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc
-      - run: npm ci && npm run build:firmware
+      - run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc gcc-arm-none-eabi binutils-arm-none-eabi
+      - run: npm ci && npm run build:firmware && node engines/arm/build.mjs
       - uses: actions/upload-artifact@v4
         with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
+      - uses: actions/upload-artifact@v4
+        with: { name: arm-firmware, path: engines/arm/fw/build }
   installers:
     needs: firmware
     strategy:
@@ -20,8 +22,8 @@ jobs:
         include:
           - { os: ubuntu-24.04, bundles: 'deb,appimage', name: linux-x64 }
           - { os: windows-latest, bundles: 'nsis,msi', name: windows-x64 }
-          - { os: macos-14, bundles: 'dmg,app', name: macos-arm64 }
-          - { os: macos-13, bundles: 'dmg,app', name: macos-x64 }
+          - { os: macos-15, bundles: 'dmg,app', name: macos-arm64 }
+          - { os: macos-15-intel, bundles: 'dmg,app', name: macos-x64 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +35,8 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v4
         with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
+      - uses: actions/download-artifact@v4
+        with: { name: arm-firmware, path: engines/arm/fw/build }
       - name: generate the bundled legal notices and SBOM (declared-metadata inventory of the Linux artifact)
         shell: bash
         run: |
