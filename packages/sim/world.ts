@@ -7,7 +7,7 @@ import { parseOhms } from '../circuit/autofix.ts';
 export type Drive = { mode: 'in' | 'out' | 'pullup' | 'unset'; level: 0 | 1; duty: number | null; tone: number; servo: number | null };
 export type Controls = { pressed: Set<string>; values: Record<string, number>; /** virtual time for time-varying sensors (vibration, signal generator) */ timeUs?: number; /** state of sequential logic parts (4-bit counter value by component id) */ logic?: Record<string, number>; /** simulated network availability (Wi-Fi access point, MQTT broker); undefined = both up */ net?: { wifi: boolean; broker: boolean } };
 export type PartState = {
-  led?: { on: boolean; brightness: number; mA: number }; buzzer?: { on: boolean; hz: number }; motor?: { speed: number; volts: number; mA: number };
+  led?: { on: boolean; brightness: number; mA: number }; buzzer?: { on: boolean; hz: number }; motor?: { speed: number; volts: number; mA: number; manual?: boolean };
   on?: boolean; powered?: boolean; servo?: { angle: number; powered: boolean }; rgb?: { r: number; g: number; b: number }; seg?: Record<string, boolean>; lcd?: { lines: string[]; rows: number; cols: number; powered: boolean; showing: boolean }; pressed?: boolean; value?: number;
 };
 export type Solution = { v: Map<string, number>; /** every pin key ("comp:pin") -> its net id; equal ids = wired together */ nets: Map<string, string>; parts: Record<string, PartState>; warnings: string[]; iterations: number };
@@ -157,7 +157,9 @@ function solveOnce(c: Circuit, drives: Record<string, Drive>, ctl: Controls, lcd
       for (const m of mcus) for (const p of Object.keys(REGISTRY[m.externalType].pins)) { const d = drives[`${m.id}:${p}`]; if (d?.tone && (find(`${m.id}:${p}`) === find(`${id}:1`) || find(`${m.id}:${p}`) === find(`${id}:2`))) hz = d.tone; }
       parts[id] = { buzzer: { on: dv > 1.2, hz: dv > 1.2 ? hz || 2300 : 0 } };
     } else if (t === 'les-dc-motor') { const dv = vp(id, '1') - vp(id, '2'); const rated = Math.max(1, num(comp.attrs.ratedV, 5)); const mA = (Math.abs(dv) / Math.max(0.1, num(comp.attrs.windingOhms, 10))) * 1000;
-      parts[id] = { motor: { volts: dv, speed: Math.abs(dv) < 0.5 ? 0 : Math.max(-1, Math.min(1, dv / rated)), mA } }; }
+      const ov = String(comp.attrs.speedOverride ?? '').trim(); const manual = ov !== '' && Number.isFinite(Number(ov));
+      const circuitSpeed = Math.abs(dv) < 0.5 ? 0 : Math.max(-1, Math.min(1, dv / rated));
+      parts[id] = { motor: { volts: dv, speed: manual ? Math.max(0, Math.min(100, Number(ov))) / 100 : circuitSpeed, mA, ...(manual ? { manual: true } : {}) } }; }
     else if (t === 'wokwi-servo') {
       const supply = vp(id, 'V+') - vp(id, 'GND'); let angle: number | null = null;
       for (const m of mcus) for (const p of Object.keys(REGISTRY[m.externalType].pins)) { const d = drives[`${m.id}:${p}`]; if (d?.servo !== null && d?.servo !== undefined && find(`${m.id}:${p}`) === find(`${id}:PWM`)) angle = d.servo; }

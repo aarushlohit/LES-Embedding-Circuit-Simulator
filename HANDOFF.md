@@ -1,5 +1,5 @@
 # Lohit Embedded Studio (LES) — Handoff
-Created by AarushLohit. Branch: `les/linux-stabilization` (NOT pushed). Date: 2026-12-17.
+Created by AarushLohit. Branch: `les/linux-stabilization` (NOT pushed). Date: 2026-12-18.
 
 ## What exists now
 General-purpose simulation for **Arduino UNO R3** and **ESP32 DevKit V1**. The 15 practicums are ordinary example projects on the same engine.
@@ -17,6 +17,16 @@ API support lists: `docs/validation/wasm-api.md`. Actual test results: `docs/val
 - Full runs on commit 5a75c40 + 8-channel graph dash patterns: `npm test` 365/365, motor Rust 8/8, host Rust 72/72, `npm run test:e2e` 43/43 (Xvfb, debug build). Logs not committed.
 - Covered since the earlier handoff: project rename/duplicate/trash/restore, `.lesproj` GUI import, SIGKILL recovery, runaway-loop cancel, project open navigates to workspace, circuit/code integration on both boards.
 - **Not tested:** Windows GUI, macOS, keyboard on a live (non-Xvfb) display, LCD/servo/7-seg by hand.
+
+## Remediation of the independent review at d86a6d2 (2026-12-18, local commits only, NOT pushed)
+Every confirmed finding has a regression test. Status per finding (evidence: `docs/validation/capability-matrix.md`, last section):
+- IV-01 compilers run inside bubblewrap (read-only allowlist, job dir only writable, no network, own PID/IPC/UTS namespaces); **fails closed** without it. Tests: `apps/desktop/src-tauri/src/tools.rs`. Linux only.
+- IV-02 gate uses the same discovery as `npm test` (`tools/test-files.mjs`); Rust tests print `LES-UNRUN` / `LES-UNRUN-NETWORK`; gate fails on local unrun and never declares release eligibility. `npm run test:release -- --full` adds E2E and the locale matrix.
+- IV-03/09 signed (ed25519) offline bundle, staged activation + rollback + lock, bounded installer output, pinned library versions. Dev key is NOT a release identity.
+- IV-04 run-relative exact time, per-channel sequence duplicate/gap accounting (contract: seq is contiguous per run+channel). IV-05 VCD dump-block structure. IV-06 per-project drafts (+previous generation, checksum) and import preview/confirm. IV-07 per-mode manifests (`modes`). IV-10 notices/SBOM/credit in the package. IV-11 stale compile results discarded. IV-12 ISR stamped at the external edge. IV-13 slave boots before the first I2C frame. IV-14 neutral chrome.
+- Added: MCU-FPGA co-simulation (open-loop, real GHDL), ARM fixtures packaged + pinned Unicorn wheel, Firebase default-deny rules tested on the emulator (`npm run test:firebase`), CI provisioning/bundle preparation.
+- **Open / external:** see `docs/validation/external-blockers.md` (signing/updater, AppImage hang, Windows/macOS, faculty approval, network lane, closed-loop co-sim). Not production-ready.
+- Gotchas: do not `git add -A` (untracked `.claude/` holds worktrees). TS tests run in strip-only mode: no constructor parameter properties. A `//` comment inside a one-line statement swallows the rest of the line.
 
 ## Known nits / open items
 - Toolbar width shifts; wires route through board art; some labels overlap.

@@ -128,7 +128,7 @@ export function PartArt({ type, id, attrs, st, active, h, label }: { type: strin
         <circle cx={32} cy={32} r={19} fill="#cfd8dc" stroke="#78909c" strokeWidth={2} />
         <g className={sp === 0 ? '' : 'les-spin'} style={{ transformBox: 'fill-box', transformOrigin: 'center', animationDuration: `${dur}s`, animationDirection: sp < 0 ? 'reverse' : 'normal' }}>
           <rect x={30.5} y={15} width={3} height={34} fill="#263238" /><rect x={15} y={30.5} width={34} height={3} fill="#263238" /><circle cx={32} cy={32} r={4} fill="#eceff1" /></g>
-        {sp !== 0 && <text x={32} y={-4} textAnchor="middle" fontSize={9} fill="#4caf50" className="num">{Math.round(Math.abs(sp) * 100)}%</text>}</>);
+        {sp !== 0 && <text x={32} y={-4} textAnchor="middle" fontSize={9} fill="currentColor" className="num">{Math.round(Math.abs(sp) * 100)}%{st?.motor?.manual ? ' manual' : ''}</text>}</>);
     }
     case 'wokwi-servo': {
       const a = st?.servo?.angle ?? 90; const pw = !!st?.servo?.powered;

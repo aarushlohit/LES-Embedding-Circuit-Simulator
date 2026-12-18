@@ -180,3 +180,12 @@ void loop() { Wire.beginTransmission(SLAVE_ADDR); Wire.write(state); uint8_t err
   assert.deepEqual(sent.slice(0, 5), ['sent 0 ack 0', 'sent 1 ack 0', 'sent 2 ack 0', 'sent 3 ack 0', 'sent 0 ack 0'], 'every frame, including the first, is ACKed');
   assert.deepEqual(seen, ['00', '10', '01', '11', '00'], `slave LED sequence for patterns 0,1,2,3,0: ${seen}`);
 });
+
+test('motor speed override: blank follows the circuit; a number forces the speed and is flagged manual; 0 stops it', () => {
+  const sim = load('lab1', (c) => { const m = c.parts.find((p: any) => p.id === 'm1'); m.attrs = { ...(m.attrs ?? {}), speedOverride: '' }; }); sim.setValue('s1', 0); sim.advance(1_000_000);
+  const base = sim.solution().parts.m1.motor!; assert.ok(base.speed > 0.5 && !base.manual, `circuit speed ${base.speed}`);
+  const forced = load('lab1', (c) => { const m = c.parts.find((p: any) => p.id === 'm1'); m.attrs = { ...(m.attrs ?? {}), speedOverride: '100' }; }); forced.setValue('s1', 100); forced.advance(1_000_000);
+  const f = forced.solution().parts.m1.motor!; assert.equal(f.speed, 1); assert.equal(f.manual, true); // wet soil: the circuit alone would stop the pump
+  const zero = load('lab1', (c) => { const m = c.parts.find((p: any) => p.id === 'm1'); m.attrs = { ...(m.attrs ?? {}), speedOverride: '0' }; }); zero.setValue('s1', 0); zero.advance(1_000_000);
+  assert.equal(zero.solution().parts.m1.motor!.speed, 0);
+});
