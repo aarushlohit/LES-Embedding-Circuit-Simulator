@@ -123,7 +123,8 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
   // ---- electrical state for display: the simulation's, or a static solve of the circuit with the board's pin 13 as driven by firmware (blink experiment)
   const mcu = c.components.find((x) => isMcu(x.externalType));
   const staticSol = useMemo(() => solve(c, mcu && d13High !== null ? { [`${mcu.id}:13`]: { ...emptyDrive(), mode: 'out', level: d13High ? 1 : 0 } } : {}, ctl), [c, d13High, mcu, ctl, rev, sim === null || sim === undefined ? 0 : 1, ctl.pressed.size, JSON.stringify(ctl.values)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const parts = sim?.parts ?? staticSol.parts; const warnings = sim?.warnings ?? staticSol.warnings;
+  // Stopped = nothing is driven: a motor never spins from the static solve or from its manual override until a run is started.
+  const parts = sim?.parts ?? Object.fromEntries(Object.entries(staticSol.parts).map(([k, v]) => [k, v && (v as { motor?: object }).motor ? { ...v, motor: { ...(v as { motor: object }).motor, speed: 0, mA: 0 } } : v])) as typeof staticSol.parts; const warnings = sim?.warnings ?? staticSol.warnings;
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
