@@ -14,3 +14,7 @@ export function nudged(current: string, s: StepSpec, dir: 1 | -1): string {
   const v = Math.min(max, Math.max(min, min + Math.round((base + dir * st - min) / st) * st));
   return String(Number(v.toFixed(6)));
 }
+
+/** The attribute that holds a part's LIVE quantity, i.e. the one the running simulation reads from its runtime control (see packages/sim/world.ts). */
+const LIVE: Record<string, string> = { 'wokwi-potentiometer': 'value', 'wokwi-ntc-temperature-sensor': 'temperature', 'les-tmp36': 'temperature', 'les-bmp280': 'temperature', 'les-sht31': 'temperature', 'les-soil-moisture': 'moisture', 'les-vibration': 'level' };
+export const liveAttr = (type: string): string | undefined => LIVE[type];

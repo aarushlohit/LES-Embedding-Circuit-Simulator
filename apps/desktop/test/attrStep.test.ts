@@ -21,3 +21,17 @@ test('wiring: the properties bar renders the buttons and every part shows its na
   assert.match(cv, /aria-label=\{`Increase \$\{k\}`\}/); assert.match(cv, /aria-label=\{`Decrease \$\{k\}`\}/);
   assert.match(cv, /<title>\{`\$\{REGISTRY\[k\.externalType\]\?\.label/); assert.match(cv, /className="part-hover"/);
 });
+
+test('live quantities: every slider/knob part maps its properties-bar attribute to the runtime control the simulator reads', async () => {
+  const { liveAttr } = await import('../src/attrStep.ts'); const { readFileSync } = await import('node:fs');
+  const SLIDER = { ranges: Object.fromEntries([...(/SLIDER = \{[^}]*ranges: \{([^}]*)\}/.exec(readFileSync(new URL('../src/parts.tsx', import.meta.url), 'utf8'))![1]).matchAll(/'([a-z0-9-]+)':/g)].map((m) => [m[1], 1])) };
+  for (const t of [...Object.keys(SLIDER.ranges), 'wokwi-potentiometer']) assert.ok(liveAttr(t), `${t} has no live attribute`);
+  const { REGISTRY } = await import('../../../packages/circuit/registry.ts');
+  for (const t of [...Object.keys(SLIDER.ranges), 'wokwi-potentiometer']) assert.ok(REGISTRY[t].attrSchema?.[liveAttr(t)!], `${t}.${liveAttr(t)} is not in its attrSchema`);
+});
+test('the simulator follows a runtime value over the attribute (why the bar must also update the live value)', async () => {
+  const { importWokwi } = await import('../../../packages/circuit/index.ts'); const { Simulation } = await import('../../../packages/sim/sim.ts'); const { exampleById } = await import('../src/examples.ts');
+  const ex = exampleById('lab1'); const r = importWokwi(JSON.stringify(ex.circuit)); assert.ok(r.ok);
+  const sim = new Simulation(r.circuit, ex.sketch, { extra: ex.sketches }); sim.setValue('s1', 0); sim.advance(1_000_000); const dry = sim.solution().parts.m1.motor!.speed;
+  sim.setValue('s1', 100); sim.advance(2_000_000); assert.ok(dry > 0.5 && sim.solution().parts.m1.motor!.speed === 0);
+});

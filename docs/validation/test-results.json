@@ -1,14 +1,14 @@
 {
-  "evidenceKey": "dfa51513b46c32928ea03add1452a276bda97e071da227fe4af693ddb56b711b",
-  "generatedAt": "2026-12-17T09:32:05.901Z",
-  "commit": "543e258",
+  "evidenceKey": null,
+  "generatedAt": "2026-12-18T08:54:43.898Z",
+  "commit": "46110f7",
   "dirty": true,
-  "durationS": 284,
-  "files": 46,
+  "durationS": 12325,
+  "files": 54,
   "node": {
     "exit": 0,
-    "total": 293,
-    "passed": 293,
+    "total": 404,
+    "passed": 404,
     "failed": 0,
     "skipped": 0,
     "todo": 0
@@ -17,19 +17,50 @@
     {
       "name": "cargo test les-motor (release)",
       "ok": true,
-      "exit": 0
+      "exit": 0,
+      "passed": 14
     },
     {
       "name": "cargo test desktop host",
       "ok": true,
-      "exit": 0
+      "exit": 0,
+      "passed": 97
     },
     {
       "name": "license check",
       "ok": true,
       "exit": 0
+    },
+    {
+      "name": "build desktop (debug, no bundle)",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "name": "desktop E2E (Xvfb)",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "name": "locale matrix x3",
+      "ok": true,
+      "exit": 0,
+      "locale": true
     }
   ],
+  "unrun": [
+    {
+      "suite": "cargo test desktop host",
+      "lane": "network",
+      "reason": "set LES_TEST_NETWORK=1 to test the one-time library download"
+    },
+    {
+      "suite": "cargo test desktop host",
+      "lane": "network",
+      "reason": "set LES_TEST_NETWORK=1"
+    }
+  ],
+  "full": true,
   "tests": [
     {
       "file": "apps/desktop/test/agentPrompt.test.ts",
@@ -117,6 +148,31 @@
       "outcome": "passed"
     },
     {
+      "file": "apps/desktop/test/buildGuard.test.ts",
+      "name": "IV-11 a compile finishing after Stop is discarded",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/buildGuard.test.ts",
+      "name": "IV-11 a compile finishing after a project switch cannot launch into the new project; the new build wins",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/buildGuard.test.ts",
+      "name": "IV-11 an uncancelled build still launches",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/buildGuard.test.ts",
+      "name": "IV-11 useSim wires the guard: every await of a host compile is guarded, Stop and unmount cancel, Stop is enabled while building",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/chrome-grayscale.test.ts",
+      "name": "IV-14 chrome selectors (top bar, pills, tabs, cards, chips) contain no chromatic color",
+      "outcome": "passed"
+    },
+    {
       "file": "apps/desktop/test/derived.test.ts",
       "name": "expression precedence and associativity match standard arithmetic",
       "outcome": "passed"
@@ -154,6 +210,26 @@
     {
       "file": "apps/desktop/test/derived.test.ts",
       "name": "summary: min/max/mean/RMS/population std against hand-computed values; missing excluded",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/drafts.test.ts",
+      "name": "IV-06 two projects keep separate drafts: saving B never overwrites A",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/drafts.test.ts",
+      "name": "IV-06 the previous generation is kept and used when the current record is torn",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/drafts.test.ts",
+      "name": "IV-06 a corrupt current record is never rotated over a good previous one",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/drafts.test.ts",
+      "name": "IV-06 tampered or foreign records are ignored, clear removes both generations, the unsaved project has its own slot",
       "outcome": "passed"
     },
     {
@@ -269,6 +345,26 @@
     {
       "file": "apps/desktop/test/telemetry.test.ts",
       "name": "two-point Hann has zero gain, rectangular Nyquist remains measurable",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/telemetry.test.ts",
+      "name": "IV-04 adjacent nanosecond samples at a long offset stay distinct in the plot view, stats and CSV",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/telemetry.test.ts",
+      "name": "IV-04 a range ending exactly at the first of two adjacent-ns samples excludes the second",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/telemetry.test.ts",
+      "name": "IV-04 sequence duplicates are rejected and counted; gaps are counted and visible, never silent",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/telemetry.test.ts",
+      "name": "IV-04 sequence tracking is per channel: independent channels each counting from 0 do not look like gaps",
       "outcome": "passed"
     },
     {
@@ -499,6 +595,21 @@
     {
       "file": "engines/esp32/test/esp32.test.ts",
       "name": "runner reports a QEMU that exits early instead of treating silence as a result",
+      "outcome": "passed"
+    },
+    {
+      "file": "engines/vhdl/test/cosim.test.ts",
+      "name": "pulse edge schedule matches floor(f*t)",
+      "outcome": "passed"
+    },
+    {
+      "file": "engines/vhdl/test/cosim.test.ts",
+      "name": "co-simulation: the ESP32 bus reads the real GHDL counter, wrapping 15 -> 0 with the flag only at 15",
+      "outcome": "passed"
+    },
+    {
+      "file": "engines/vhdl/test/cosim.test.ts",
+      "name": "co-simulation cross-check: the real HDL and the behavioral counter agree on the 2 Hz Exp 12 scenario",
       "outcome": "passed"
     },
     {
@@ -827,6 +938,16 @@
       "outcome": "passed"
     },
     {
+      "file": "packages/experiment-schema/test/manifests.test.ts",
+      "name": "IV-07 per-mode claims: a mode never claims more than its source supports, and a modeled mode is never labelled firmware",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/experiment-schema/test/manifests.test.ts",
+      "name": "IV-07 no manifest is faculty-approved: variants and modeled modes still need review",
+      "outcome": "passed"
+    },
+    {
       "file": "packages/protocol/test/protocol.test.ts",
       "name": "accepts a valid sample",
       "outcome": "passed"
@@ -1052,6 +1173,16 @@
       "outcome": "passed"
     },
     {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "IV-12 Exp 2 latency is measured from the external edge (several loop phases), not from the moment the loop notices it",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/lab.test.ts",
+      "name": "IV-13 Exp 5 static master: the very first frame reaches the slave, then the cycle continues in order",
+      "outcome": "passed"
+    },
+    {
       "file": "packages/sim/test/lang2.test.ts",
       "name": "Serial.printf: %d %u %lu %ld %x %X %02X %c %s %% and float precision",
       "outcome": "passed"
@@ -1257,6 +1388,406 @@
       "outcome": "passed"
     },
     {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "01 blink on D4 with 300 ms delays: edges are 0.6 s apart, LED follows",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "02 changed wiring: sketch drives D5 but the LED is wired to D18, so the LED stays dark",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "03 disconnected LED (cathode wire missing): no current although the pin is HIGH",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "04 button with INPUT_PULLUP and millis() debounce toggles the LED on every press",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "05 pot on D34 controls LED brightness through LEDC PWM (3.x API)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "06 analogWrite(…,64) gives a 25 % duty on D18: average voltage and LED brightness scale",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "07 LEDC 2.x API (ledcSetup/ledcAttachPin) 12-bit duty 2048 = 50 %",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "08 serial echo: characters typed into the monitor come back upper-cased",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "09 Serial.parseInt() reads three numbers and prints their sum",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "10 class with a non-blocking millis() state machine blinks two LEDs at different rates",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "11 array of structs reads two pots and prints averages",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "12 function template computes min/max over arrays of different types",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "13 lambdas and std::function in a dispatch table",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "14 std::vector and std::sort on generated data",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "15 Arduino String operations",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "16 recursion and 64-bit integers: fib(30) and 15!",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "17 hardware timer interrupt toggles an LED every 250 ms",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "18 GPIO interrupt on FALLING edge counts button presses",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "19 Servo sweep: the servo part reaches the commanded angles",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "20 buzzer melody: the buzzer part reports each tone frequency",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "21 BMP280 sensor through the real-API library over the wired I2C bus; slider changes the reading",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "22 I2C scanner finds a powered sensor at 0x76 and nothing when SDA is unwired",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "23 Preferences boot counter survives a power cycle (Stop/Start)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "24 EEPROM emulation: write, commit and read back across a restart",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "25 several components together: alarm when the pot is high lights the LED and sounds the buzzer; button silences it",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "26 RGB LED colour phases with three LEDC channels",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "27 unsigned arithmetic, micros() wrap-around and integer widths behave like the ESP32",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "28 analogReadResolution(10): full-scale pot reads 1023, half reads about 512",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "29 NTC temperature sensor: threshold logic follows the temperature slider",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "30 graph accuracy: recorded pin edges match the programmed timing to the microsecond-level virtual clock",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "31 invalid code: a missing semicolon is reported on its own line; nothing runs",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "32 invalid code: undeclared identifier and wrong argument count each name the right line",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "33 unsupported hardware is a compile error naming the missing API (Bluetooth, FreeRTOS tasks, LiquidCrystal_I2C)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "34 runtime fault (null pointer / out-of-range write) stops the program with an explicit message, not silently",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "35 external library (ArduinoJson, provisioned approved library) builds, serializes and parses JSON in WebAssembly mode",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/esp32.test.ts",
+      "name": "36 flash strings: F() and PROGMEM tables work through Print, String and pgm_read_*",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/integration.test.ts",
+      "name": "uno: 1-5 original circuit works; moving the output pin in SOURCE stops the LED; live rewire and re-attach restore it",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/integration.test.ts",
+      "name": "uno: 6 timing in source sets the measured edge frequency (T = 2 x delay)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/integration.test.ts",
+      "name": "uno: 7 sensor input: the printed ADC value tracks the pot as fraction x full scale, and a threshold drives the LED",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/integration.test.ts",
+      "name": "uno: 8 disconnecting the pot signal wire changes what the program reads (floating, not the old value)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/integration.test.ts",
+      "name": "uno: 9 bidirectional: serial commands drive the pin; a button press is reported; a cut button wire is not",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/integration.test.ts",
+      "name": "esp32: 1-5 original circuit works; moving the output pin in SOURCE stops the LED; live rewire and re-attach restore it",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/integration.test.ts",
+      "name": "esp32: 6 timing in source sets the measured edge frequency (T = 2 x delay)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/integration.test.ts",
+      "name": "esp32: 7 sensor input: the printed ADC value tracks the pot as fraction x full scale, and a threshold drives the LED",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/integration.test.ts",
+      "name": "esp32: 8 disconnecting the pot signal wire changes what the program reads (floating, not the old value)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/integration.test.ts",
+      "name": "esp32: 9 bidirectional: serial commands drive the pin; a button press is reported; a cut button wire is not",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "01 blink on pin 8 with 250 ms delays: 0.5 s period from the real Timer0 clock",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "02 changed wiring: sketch drives pin 6 but the LED is on pin 7, so the LED stays dark",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "03 disconnected resistor: LED branch is open, no current",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "04 INPUT_PULLUP button holds the LED on only while pressed",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "05 pot on A0 dims a PWM LED on pin 9 (analogRead -> analogWrite)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "06 fade loop: duty ramps up then down (triangle) as measured on pin 10",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "07 Servo library sweep: angle follows the sketch",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "08 tone() melody on pin 8 drives the buzzer at each frequency, then silence",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "09 serial echo with Serial.read(): typed text returns in upper case",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "10 Serial.parseInt() sum",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "11 enum + struct + class + template compile and run (real avr-gcc)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "12 EEPROM survives a power cycle (Stop/Start)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "13 two non-blocking blinkers via millis() at 200 ms and 700 ms",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "14 external interrupt INT0 (pin 2) counts falling edges",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "15 two ADC channels: A0 and A1 pots are read independently",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "16 seven-segment digit counter 0..9 drives the right segments",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "17 RGB LED colour cycling with three PWM pins (9, 10, 11)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "18 LiquidCrystal prints text and a live counter on the wired display",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "19 PROGMEM table with pgm_read_word and F() strings",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "20 direct port-register access (DDRB/PORTB) blinks the LED on pin 13 (not possible without real compilation)",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "21 Timer1 CTC interrupt (ISR(TIMER1_COMPA_vect)) toggles an LED every 0.5 s with the main loop idle",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "22 analogWrite on pins 3 and 11 gives independent duty cycles",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "23 pulseIn() measures the high time of a 2 Hz square wave from the signal generator",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "24 float math and dtostrf-style printing",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "25 String operations on the AVR",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "26 changed delays: a 1500 ms on / 100 ms off pattern is reproduced exactly",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "27 two buttons select between two blink speeds",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "28 DC motor through an NPN transistor: PWM duty sets the motor speed",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "29 floating analog input is not treated as a clean 0 or full-scale reading by the circuit solver",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "30 invalid code: missing brace and undeclared variable report the exact lines",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "31 unsupported hardware: WiFi on a UNO is a compile error naming the header",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "32 a program that never returns from loop() can be stopped: virtual time advances in bounded slices",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "33 I2C slave mode on the AVR is refused with an explicit error (not emulated), never a silent hang",
+      "outcome": "passed"
+    },
+    {
+      "file": "packages/sim/test/unseen/uno.test.ts",
+      "name": "34 UNO real firmware as I2C master talks to an ESP32 (WebAssembly) slave over the wired bus",
+      "outcome": "passed"
+    },
+    {
       "file": "packages/sim/test/wasm.test.ts",
       "name": "first wasm sketch: struct + class + template + printf run on the ESP32 board, reading the wired pot and driving the wired LED",
       "outcome": "passed"
@@ -1322,6 +1853,11 @@
       "outcome": "passed"
     },
     {
+      "file": "packages/sim/test/wasm.test.ts",
+      "name": "IV-12 Exp 2 compiled: printed latency equals edge -> alarm output measured on the circuit trace",
+      "outcome": "passed"
+    },
+    {
       "file": "tests/contract/evidence.test.ts",
       "name": "probe needs current evidence for every required file group",
       "outcome": "passed"
@@ -1334,6 +1870,36 @@
     {
       "file": "tests/contract/motor-telemetry.test.ts",
       "name": "motor binary rejects bad usage and does not emit fake data",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/contract/release-gate.test.ts",
+      "name": "IV-02 discovery includes the nested simulator tests that the old gate dropped",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/contract/release-gate.test.ts",
+      "name": "IV-02 every *.test.ts under the test roots is discovered (nothing silently unreachable)",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/contract/release-gate.test.ts",
+      "name": "IV-02 `npm test` and the gate use the same discovery module, and the gate has no private directory walk",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/contract/release-gate.test.ts",
+      "name": "IV-02 the gate treats LES-UNRUN output from Rust tests as unrun, fails the local lane, and keeps network tests in a separate lane",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/contract/release-gate.test.ts",
+      "name": "IV-02 no Rust test returns early with a plain success on a missing prerequisite: each prints an LES-UNRUN marker",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/contract/release-gate.test.ts",
+      "name": "IV-10 the Tauri bundle ships the generated notices, SBOM, license texts and the exact credit",
       "outcome": "passed"
     },
     {
@@ -1399,6 +1965,26 @@
     {
       "file": "tests/security/fuzz-regressions.test.ts",
       "name": "SEC-03 SPICE: duplicate column names are refused instead of merging two series into one channel with repeated seq",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/security/fuzz-regressions.test.ts",
+      "name": "IV-05 VCD: an unterminated $dumpvars block is refused",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/security/fuzz-regressions.test.ts",
+      "name": "IV-05 VCD: a stray $end after the definitions is refused",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/security/fuzz-regressions.test.ts",
+      "name": "IV-05 VCD: a time-zero initialization dump before the first explicit #time is accepted at t = 0",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/security/fuzz-regressions.test.ts",
+      "name": "IV-05 VCD: a bare value change before any #time and outside a dump block is still refused",
       "outcome": "passed"
     },
     {
@@ -1497,5 +2083,13 @@
       "outcome": "passed"
     }
   ],
-  "note": "Executed by the implementer; not independent verification."
+  "note": "Executed by the implementer; not independent verification.",
+  "releaseEligible": false,
+  "releaseMissing": [
+    "2 online-provisioning test(s) not run (LES_TEST_NETWORK=1 lane)",
+    "signed installer / updater evidence (see docs/validation/capability-matrix.md; not produced locally)"
+  ],
+  "problems": [
+    "source changed during verification"
+  ]
 }
