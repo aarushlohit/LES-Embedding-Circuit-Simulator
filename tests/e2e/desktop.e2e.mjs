@@ -283,6 +283,12 @@ try {
     assert.ok(await click('Check circuit', `document.querySelector('section[aria-label="Check circuit"]')`)); // runs the check
     return until('check result', `return document.querySelector('section[aria-label="Check circuit"]')?.textContent`, (t) => /No problems found/.test(t ?? ''), 5000);
   });
+  await check('Info tab: explains the experiment on screen (objective, how to run, what to see, limits)', async () => {
+    assert.ok(await click('Info'));
+    const t = await until('info text', `return document.querySelector('section[aria-label^="Experiment information"]')?.textContent`, (x) => /Objective\./.test(x ?? ''), 5000);
+    for (const h of ['Key ideas', 'How to run it', 'What you should see', 'Try next', 'Accuracy and limits']) assert.ok(t.includes(h), `Info tab lacks "${h}"`);
+    assert.match(t, /not hardware measurements/);
+  });
   await check('Projects: .lesproj export is a ZIP with project.json + diagram.json in the isolated Downloads', async () => {
     await nav('Projects');
     await until('project field', `return !!document.querySelector('input[aria-label="Project name"]')`);

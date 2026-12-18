@@ -16,6 +16,8 @@ import { checkSketch } from '../../../packages/sim/arduino.ts';
 import { useSketchSim } from './useSim.ts';
 import { chooseMode, MODE_LABEL, MODE_SHORT, MAIN_FILE, validFileName, packSources, unpackSources, type ExecMode, type ProjectFile as SrcFile, type ProjectSources } from './projectSrc.ts';
 import { EXAMPLES, exampleById } from './examples.ts';
+import { InfoTab } from './InfoTab.tsx';
+import { infoKeyFor } from './experimentInfo.ts';
 import { LAB_LIST } from './labs.ts';
 import { SketchEditor } from './SketchEditor.tsx';
 import { call, inTauri, type Capability } from './host.ts';
@@ -158,8 +160,9 @@ function Shell({ user }: { user: User }) {
   const usesNet = sim.usedNet, usesFlash = sim.usedFlash; // from what the running program actually did, never from the source text
   const [serialLine, setSerialLine] = useState(''); const [lineEnd, setLineEnd] = useState<'none' | 'nl'>('none'); const [mqttTopic, setMqttTopic] = useState('fleet/asset_01/cmd'); const [mqttBody, setMqttBody] = useState('ON');
   const [armProg, setArmProg] = useState<string | undefined>(undefined);
+  const [loadedExample, setLoadedExample] = useState<string | null>(null);
   const loadExample = (id: string) => {
-    const ex = exampleById(id); const r = importWokwi(JSON.stringify(ex.circuit)); if (!r.ok) return;
+    const ex = exampleById(id); const r = importWokwi(JSON.stringify(ex.circuit)); if (!r.ok) return; setLoadedExample(id);
     sim.stop(); sim.setNet({ wifi: true, broker: true }); history.apply(`Load example ${ex.name}`, () => r.circuit); bump(); setSketch(ex.sketch); setAux([]); setActiveFile(MAIN_FILE); setExtra(ex.sketches ?? {}); setExtraMode(ex.extraModes ?? {}); setExecPref('auto'); setProjectName(ex.id); setFitKey((k) => k + 1);
   };
   const d13 = useMemo(() => {
@@ -273,6 +276,7 @@ function Shell({ user }: { user: User }) {
               <button className={`subtab ${pane === 'sim' ? 'on' : ''}`} onClick={() => setPane('sim')}>Simulator</button>
               <button className={`subtab ${pane === 'diagram' ? 'on' : ''}`} onClick={() => setPane('diagram')}>diagram.json</button>
               <button className={`subtab ${pane === 'autofix' ? 'on' : ''}`} onClick={() => setPane('autofix')}>Check circuit</button>
+              <button className={`subtab ${pane === 'info' ? 'on' : ''}`} onClick={() => setPane('info')} title="What this experiment teaches, how to run it, how it is wired and what the simulator can claim">Info</button>
               <span className="spacer" />
               <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Choose an experiment" value={exp} onChange={(e) => { setExp(e.target.value as Exp); setPane('sim'); }}>
                 {EXPERIMENTS.map((e) => <option key={e.id} value={e.id}>{e.name} — {e.sub}</option>)}
@@ -329,6 +333,7 @@ function Shell({ user }: { user: User }) {
               </div>); })()}
             {pane === 'diagram' && <CircuitView history={history} rev={rev} bump={bump} d13High={d13} mode="editor" onApplied={() => setFitKey((k) => k + 1)} />}
             {pane === 'autofix' && <AutoFixPanel history={history} rev={rev} bump={bump} />}
+            {pane === 'info' && <InfoTab infoKey={infoKeyFor(exp, loadedExample, armProg)} />}
             {pane === 'sim' && <>
             {exp === 'sandbox' && <>
               <div className="section"><h3>Serial Monitor</h3>
