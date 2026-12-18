@@ -1,0 +1,1 @@
+{ "clientId": "<YOUR-DESKTOP-CLIENT-ID>.apps.googleusercontent.com", "redirectPort": 0, "scopes": ["openid", "email", "profile"] }

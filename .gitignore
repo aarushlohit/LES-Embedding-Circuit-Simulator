@@ -11,3 +11,9 @@ __pycache__/
 
 # Also exclude a symlink to an external Cargo build directory.
 /apps/desktop/src-tauri/target
+
+# owner-supplied build configuration (never committed)
+apps/desktop/src-tauri/oauth.config.json
+*.key.pem
+*.p12
+*.pfx
