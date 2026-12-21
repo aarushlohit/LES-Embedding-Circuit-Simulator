@@ -4,6 +4,7 @@ import { AVAILABILITY_LABEL, validateManifest, type ExperimentManifest } from '.
 import { REGISTRY } from '../../../packages/circuit/registry.ts';
 import { EXAMPLES } from './examples.ts';
 import { EXPERIMENT_INFO } from './experimentInfo.ts';
+import { practicumInfoSections, practicumByNumber } from './practicum.ts';
 
 const files = import.meta.glob('../../../packages/experiment-schema/manifests/*.json', { eager: true, import: 'default' });
 const MANIFESTS = new Map<number, ExperimentManifest>();
@@ -17,7 +18,20 @@ const sec = { margin: '14px 0 4px', fontSize: 13, letterSpacing: '.02em' } as co
 
 function List({ items }: { items: string[] }) { return <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>{items.map((t, i) => <li key={i} style={{ margin: '3px 0' }}>{t}</li>)}</ul>; }
 
-export function InfoTab({ infoKey }: { infoKey: string | null }) {
+export function InfoTab({ infoKey, practicum = null }: { infoKey: string | null; practicum?: number | null }) {
+  const sections = practicum !== null ? practicumInfoSections(practicum) : null;
+  if (practicum !== null && sections) {
+    const p = practicumByNumber(practicum)!;
+    return (
+      <section className="panel" aria-label={`Practicum ${p.n} information`} style={{ padding: '10px 16px 18px', overflow: 'auto', lineHeight: 1.5 }}>
+        <h3 style={{ margin: '4px 0' }}>Practicum {p.n} — {p.title}</h3>
+        <p className="note">Practicum mode: nothing is pre-built. Add the parts, wire them and write the code yourself, following the procedure below. Use <b>Export record</b> when you are done.</p>
+        {sections.map((x) => <div key={x.heading}><h4 style={sec}>{x.heading}</h4>{x.heading === 'Procedure (step by step)'
+          ? <ol style={{ margin: '4px 0 0 18px', padding: 0 }}>{x.items.map((t, i) => <li key={i} style={{ margin: '3px 0' }}>{t}</li>)}</ol>
+          : <List items={x.items} />}</div>)}
+      </section>
+    );
+  }
   const info = infoKey ? EXPERIMENT_INFO[infoKey] : undefined;
   if (!info) {
     return (

@@ -176,3 +176,17 @@ export const PRACTICUMS: readonly Practicum[] = [
 ];
 
 export const practicumByNumber = (n: number): Practicum | undefined => PRACTICUMS.find((p) => p.n === n);
+
+/** Info-tab sections for a practicum: aim, theory, procedure, resources, safety. Never a circuit or code. */
+export function practicumInfoSections(n: number): { heading: string; items: string[] }[] | null {
+  const p = practicumByNumber(n); if (!p) return null;
+  return [
+    { heading: 'Aim', items: [p.aim] },
+    { heading: 'Practical significance', items: [p.significance] },
+    { heading: 'What you will be able to do', items: p.outcomes },
+    { heading: 'Minimum underpinning theory', items: p.theory },
+    { heading: 'Procedure (step by step)', items: p.procedure },
+    { heading: 'Resources required', items: p.resources.map((r) => `${r.name} — ${r.spec} (qty ${r.qty})`) },
+    { heading: 'Safety precautions', items: p.safety },
+  ];
+}

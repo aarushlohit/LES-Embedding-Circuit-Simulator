@@ -17,6 +17,7 @@ import { useSketchSim } from './useSim.ts';
 import { chooseMode, MODE_LABEL, MODE_SHORT, MAIN_FILE, validFileName, packSources, unpackSources, type ExecMode, type ProjectFile as SrcFile, type ProjectSources } from './projectSrc.ts';
 import { EXAMPLES, exampleById } from './examples.ts';
 import { InfoTab } from './InfoTab.tsx';
+import { PRACTICUMS, BLANK_SKETCH } from './practicum.ts';
 import { infoKeyFor } from './experimentInfo.ts';
 import { LAB_LIST } from './labs.ts';
 import { SketchEditor } from './SketchEditor.tsx';
@@ -82,7 +83,7 @@ function Shell({ user }: { user: User }) {
   const [drawer, setDrawer] = useState<Drawer>('none');
   const toggleDrawer = (d: Drawer) => setDrawer((cur) => (cur === d ? 'none' : d));
   const [pane, setPane] = useState<string>('sim');
-  const openExp = (id: Exp) => { setExp(id); setPane('sim'); setView('workspace'); };
+  const openExp = (id: Exp) => { setPracticum(null); setExp(id); setPane('sim'); setView('workspace'); };
   const [exp, setExp] = useState<Exp>(pref('experiment', 'blink') as Exp);
   const [moreGraphs, setMoreGraphs] = useState(false);
   useEffect(() => { try { localStorage.setItem('les.experiment', exp); } catch { /* preference only */ } }, [exp]);
@@ -161,7 +162,25 @@ function Shell({ user }: { user: User }) {
   const [serialLine, setSerialLine] = useState(''); const [lineEnd, setLineEnd] = useState<'none' | 'nl'>('none'); const [mqttTopic, setMqttTopic] = useState('fleet/asset_01/cmd'); const [mqttBody, setMqttBody] = useState('ON');
   const [armProg, setArmProg] = useState<string | undefined>(undefined);
   const [loadedExample, setLoadedExample] = useState<string | null>(null);
+  /** Practicum mode: 1..15 while a practicum is open (empty circuit, empty sketch, procedure in Info); null otherwise. */
+  const [practicum, setPracticum] = useState<number | null>(null);
+  const [newOpen, setNewOpen] = useState(false);
+  const startPracticum = (n: number) => {
+    const dirty = history.state.components.length > 0 || sketch.trim() !== BLANK_SKETCH.trim();
+    if (dirty && view === 'workspace' && !window.confirm('Start a new practicum? Your current circuit and code in the editor will be replaced (save the project first if you need it).')) return;
+    const r = importWokwi('{"version":1,"parts":[],"connections":[]}'); if (!r.ok) return;
+    sim.stop(); history.apply(`New practicum ${n}`, () => r.circuit); bump(); setSketch(BLANK_SKETCH); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto');
+    setLoadedExample(null); setProjectName(`practicum-${n}`); setFitKey((k) => k + 1); setPracticum(n); setExp('sandbox'); setPane('info'); setView('workspace'); setNewOpen(false);
+  };
+  const newBlank = () => {
+    setPracticum(null); setNewOpen(false);
+                const r = importWokwi('{"version":1,"parts":[],"connections":[]}');
+    if (r.ok) { history.apply('New blank circuit', () => r.circuit); bump(); }
+    setProjectName('untitled-project'); sim.stop(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto'); setFitKey((k) => k + 1);
+    setExp('sandbox'); setPane('sketch'); setView('workspace');
+  };
   const loadExample = (id: string) => {
+    setPracticum(null);
     const ex = exampleById(id); const r = importWokwi(JSON.stringify(ex.circuit)); if (!r.ok) return; setLoadedExample(id);
     sim.stop(); sim.setNet({ wifi: true, broker: true }); history.apply(`Load example ${ex.name}`, () => r.circuit); bump(); setSketch(ex.sketch); setAux([]); setActiveFile(MAIN_FILE); setExtra(ex.sketches ?? {}); setExtraMode(ex.extraModes ?? {}); setExecPref('auto'); setProjectName(ex.id); setFitKey((k) => k + 1);
   };
@@ -204,7 +223,7 @@ function Shell({ user }: { user: User }) {
                 <button className="pill" onClick={() => resolveDraft(false)}>Discard draft</button>
               </div>}
               {draftError && <p role="alert">{draftError}</p>}
-              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} onOpened={() => { sim.stop(); setFitKey((k) => k + 1); resolveDraft(false); setPane('sim'); setView('workspace'); setDrawer('none'); }} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); }} />
+              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} onOpened={() => { setPracticum(null); sim.stop(); setFitKey((k) => k + 1); resolveDraft(false); setPane('sim'); setView('workspace'); setDrawer('none'); }} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); }} />
             </>}
             {drawer === 'help' && <Help />}
             {drawer === 'compilers' && <Compilers deps={deps} refresh={refreshDeps} />}
@@ -221,17 +240,12 @@ function Shell({ user }: { user: User }) {
             <h1>{PRODUCT.name}</h1>
             <p>{PRODUCT.tagline} · <strong>{PRODUCT.credit}</strong></p>
             <div style={{ marginTop: 14, display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button className="pill primary" onClick={() => {
-                const r = importWokwi('{"version":1,"parts":[],"connections":[]}');
-                if (r.ok) { history.apply('New blank circuit', () => r.circuit); bump(); }
-                setProjectName('untitled-project'); sim.stop(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto'); setFitKey((k) => k + 1);
-                setExp('sandbox'); setPane('sketch'); setView('workspace');
-              }}>+ New project</button>
+              <button className="pill primary" aria-expanded={newOpen} onClick={() => setNewOpen((v) => !v)}>+ New project</button>
               {(['uno', 'esp32'] as const).map((k) => <button key={k} className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} aria-label={`Blank project with ${k === 'uno' ? 'Arduino UNO R3' : 'ESP32 DevKit V1'}`} onClick={() => {
                 const part = k === 'uno' ? { type: 'wokwi-arduino-uno', id: 'uno', left: 0, top: 0, attrs: {} } : { type: 'wokwi-esp32-devkit-v1', id: 'esp1', left: 0, top: 0, attrs: {} };
                 const r = importWokwi(JSON.stringify({ version: 1, parts: [part], connections: [] })); if (!r.ok) return;
                 sim.stop(); history.apply(`New blank ${k} project`, () => r.circuit); bump(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto'); setProjectName('untitled-project'); setFitKey((n) => n + 1);
-                setExp('sandbox'); setPane('sketch'); setView('workspace');
+                setPracticum(null); setExp('sandbox'); setPane('sketch'); setView('workspace');
               }}>Blank · {k === 'uno' ? 'Arduino UNO R3' : 'ESP32 DevKit V1'}</button>)}
               <button className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} onClick={() => {
                 loadExample('blink'); setExp('sandbox'); setPane('sketch'); setView('workspace');
@@ -241,6 +255,17 @@ function Shell({ user }: { user: User }) {
               }}>ESP32 DevKit V1</button>
               <button className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} onClick={() => toggleDrawer('projects')}>Open saved project</button>
             </div>
+            {newOpen && <div className="card" role="group" aria-label="New project" style={{ margin: '12px auto 0', maxWidth: 560, textAlign: 'left', display: 'grid', gap: 10, padding: 14 }}>
+              <button className="pill" onClick={newBlank}>Blank project (empty circuit and code)</button>
+              <label className="note" style={{ display: 'grid', gap: 4 }}>Load an example
+                <select className="field" aria-label="Load an example" value="" onChange={(e) => { if (e.target.value) { loadExample(e.target.value); setNewOpen(false); setExp('sandbox'); setPane('sketch'); setView('workspace'); } }}>
+                  <option value="">Choose an example…</option>{EXAMPLES.map((x) => <option key={x.id} value={x.id}>{x.name} — {x.sub}</option>)}
+                </select></label>
+              <label className="note" style={{ display: 'grid', gap: 4 }}>Practicum (nothing pre-built; step-by-step procedure in the Info tab)
+                <select className="field" aria-label="Practicum" value="" onChange={(e) => { if (e.target.value) startPracticum(Number(e.target.value)); }}>
+                  <option value="">Choose a practicum…</option>{PRACTICUMS.map((p) => <option key={p.n} value={p.n}>Practicum {p.n} — {p.title}</option>)}
+                </select></label>
+            </div>}
           </div>
           <h2 className="wokwi-section-title">Lab manual · 25CS211 Embedded Systems</h2>
           <div className="wokwi-grid" aria-label="Lab manual practicals">
@@ -333,7 +358,7 @@ function Shell({ user }: { user: User }) {
               </div>); })()}
             {pane === 'diagram' && <CircuitView history={history} rev={rev} bump={bump} d13High={d13} mode="editor" onApplied={() => setFitKey((k) => k + 1)} />}
             {pane === 'autofix' && <AutoFixPanel history={history} rev={rev} bump={bump} />}
-            {pane === 'info' && <InfoTab infoKey={infoKeyFor(exp, loadedExample, armProg)} />}
+            {pane === 'info' && <InfoTab infoKey={infoKeyFor(exp, loadedExample, armProg)} practicum={practicum} />}
             {pane === 'sim' && <>
             {exp === 'sandbox' && <>
               <div className="section"><h3>Serial Monitor</h3>
