@@ -45,7 +45,6 @@ function para(proto: string, text: string, o: { noNum?: boolean; rPr?: string; l
 const mono = (proto: string) => rPrOf(proto).replace(/<w:rFonts [^>]*\/>/, '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New" w:eastAsia="Calibri"/>').replace(/(<w:lang )/, '<w:sz w:val="18"/><w:szCs w:val="18"/>$1');
 
 const rows = (t: string) => t.match(/<w:tr\b[\s\S]*?<\/w:tr>/g) ?? [];
-const cells = (r: string) => r.match(/<w:tc>[\s\S]*?<\/w:tc>/g) ?? [];
 const setCell = (c: string, text: string) => c.replace(/<w:p[\s>][\s\S]*?<\/w:p>/, (p) => para(p, text));
 const setRow = (r: string, texts: (string | undefined)[]) => { let k = 0; return r.replace(/<w:tc>[\s\S]*?<\/w:tc>/g, (c) => { const v = texts[k++]; return v === undefined ? c : setCell(c, v); }); };
 const tableHead = (t: string) => t.slice(0, t.indexOf('<w:tr'));
