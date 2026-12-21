@@ -59,3 +59,10 @@ No generative AI in AutoFix; never rewrite student firmware; never present mock 
 - `packaging/offline-bundle.pub` is still the dev key.
 - Author names: older commits use other author names; history not rewritten (19 `LES-dev` commits undecided). Backup branch `backup/before-author-rewrite`.
 - `docs/validation/capability-matrix.md` and `external-blockers.md` not yet updated with the above.
+
+## Practicum mode (2026-12-22)
+- Spec/plan: `docs/superpowers/specs/2026-12-22-practicum-mode-design.md`, `docs/superpowers/plans/2026-12-22-practicum-mode.md`.
+- Home → + New project opens a chooser (blank / example / Practicum 1–15). Practicum = empty circuit + stub sketch + procedure in Info (`practicum.ts`, `InfoTab.tsx`).
+- Export record (`RecordExport.tsx`, `recordDoc.ts`, `zipStore.ts`, `record/template.json` packed by `tools/pack-record-template.mjs` from the faculty .docx; host command `export_record`). Register number must match `^URK[A-Z0-9]{4,12}$`.
+- Wires store the dragged path as Wokwi `h<n>/v<n>` route tokens (`wireRoute.ts`).
+- Open: faculty review of the 15 practicums' text; confirm CO text; desktop e2e for Export record not written/run.

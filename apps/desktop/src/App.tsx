@@ -168,7 +168,7 @@ function Shell({ user }: { user: User }) {
   const [newOpen, setNewOpen] = useState(false); const [recordOpen, setRecordOpen] = useState(false);
   const startPracticum = (n: number) => {
     const dirty = history.state.components.length > 0 || sketch.trim() !== BLANK_SKETCH.trim();
-    if (dirty && view === 'workspace' && !window.confirm('Start a new practicum? Your current circuit and code in the editor will be replaced (save the project first if you need it).')) return;
+    if (dirty && practicum !== null && !window.confirm('Switch practicum? Your current circuit and code in the editor will be replaced (save the project first if you need it).')) return;
     const r = importWokwi('{"version":1,"parts":[],"connections":[]}'); if (!r.ok) return;
     sim.stop(); history.apply(`New practicum ${n}`, () => r.circuit); bump(); setSketch(BLANK_SKETCH); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto');
     setLoadedExample(null); setProjectName(`practicum-${n}`); setFitKey((k) => k + 1); setPracticum(n); setExp('sandbox'); setPane('info'); setView('workspace'); setNewOpen(false);
@@ -224,7 +224,7 @@ function Shell({ user }: { user: User }) {
                 <button className="pill" onClick={() => resolveDraft(false)}>Discard draft</button>
               </div>}
               {draftError && <p role="alert">{draftError}</p>}
-              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} onOpened={() => { setPracticum(null); sim.stop(); setFitKey((k) => k + 1); resolveDraft(false); setPane('sim'); setView('workspace'); setDrawer('none'); }} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); }} />
+              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} onOpened={() => { sim.stop(); setPracticum(null); setFitKey((k) => k + 1); resolveDraft(false); setPane('sim'); setView('workspace'); setDrawer('none'); }} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); }} />
             </>}
             {drawer === 'help' && <Help />}
             {drawer === 'compilers' && <Compilers deps={deps} refresh={refreshDeps} />}
