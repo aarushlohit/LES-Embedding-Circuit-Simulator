@@ -5,6 +5,7 @@ import { readouts, KIND_LABEL } from './partInfo.ts';
 import { hasStep, nudged, liveAttr, nextE12, type StepSpec } from './attrStep.ts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { importWokwi, exportWokwi, type Circuit, type Diagnostic, type PinRef } from '../../../packages/circuit/index.ts';
+import { routeFromDrag, routePoints, polylinePath } from './wireRoute.ts';
 import { moveComponent, addWire, removeWire, addComponent, removeComponent, setAttr } from '../../../packages/circuit/edit.ts';
 import { REGISTRY } from '../../../packages/circuit/registry.ts';
 import type { History } from '../../../packages/circuit/history.ts';
@@ -24,7 +25,7 @@ type View = { x: number; y: number; w: number; h: number };
 type Gesture =
   | { t: 'pan'; sx: number; sy: number; vx: number; vy: number; cw: number }
   | { t: 'part'; id: string; dx: number; dy: number }
-  | { t: 'wire'; from: PinRef; sx: number; sy: number; moved: boolean }
+  | { t: 'wire'; from: PinRef; sx: number; sy: number; moved: boolean; path: [number, number][] }
   | { t: 'knob'; id: string } | { t: 'slider'; id: string; type: string; x0: number };
 export type SimView = { parts: Record<string, PartState>; warnings: string[]; running: boolean; volts?: Map<string, number> };
 
@@ -107,9 +108,9 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
     }
     return best;
   };
-  const finishWire = (from: PinRef, to: PinRef) => {
+  const finishWire = (from: PinRef, to: PinRef, route: string[] = []) => {
     if (from.component === to.component && from.pin === to.pin) return;
-    tx(`Wire ${from.component}:${from.pin} → ${to.component}:${to.pin}`, (s) => addWire(s, from, to, wireColor));
+    tx(`Wire ${from.component}:${from.pin} → ${to.component}:${to.pin}`, (s) => addWire(s, from, to, wireColor, route));
   };
   const fit = () => {
     if (!c.components.length) { setView({ x: 0, y: 0, w: 900, h: 600 }); return; }
@@ -145,7 +146,7 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
     if (!g) { setCursor(armed ? [x, y] : null); return; }
     if (g.t === 'pan') { const k = view.w / g.cw; setView({ ...view, x: g.vx - (e.clientX - g.sx) * k, y: g.vy - (e.clientY - g.sy) * k }); }
     else if (g.t === 'part') { setDrag({ id: g.id, x: Math.round((x - OX - g.dx) / GRID) * GRID, y: Math.round((y - OY - g.dy) / GRID) * GRID }); }
-    else if (g.t === 'wire') { if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 4) { g.moved = true; setWiring(g.from); setArmed(null); } setCursor([x, y]); setHover(nearestPin(x, y, g.from)); }
+    else if (g.t === 'wire') { if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 4) { g.moved = true; setWiring(g.from); setArmed(null); } g.path.push([x, y]); setCursor([x, y]); setHover(nearestPin(x, y, g.from)); }
     else if (g.t === 'knob') { const k = comp(g.id)!; const [l, t] = pos(k.id); const cx = OX + l + 40, cy = OY + t + 30; let deg = (Math.atan2(x - cx, -(y - cy)) * 180) / Math.PI; deg = Math.max(-135, Math.min(135, deg)); onValue?.(g.id, Math.round(((deg + 135) / 270) * 1023)); }
     else if (g.t === 'slider') { const [lo, hi] = SLIDER.ranges[g.type]; const f = Math.max(0, Math.min(1, (x - g.x0) / SLIDER.w)); onValue?.(g.id, Math.round(lo + f * (hi - lo))); }
   };
@@ -154,7 +155,7 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
     if (!g) return;
     if (g.t === 'part' && drag) { const d = drag; setDrag(null); const k = comp(d.id); if (k && (k.left !== d.x || k.top !== d.y)) tx(`Move ${d.id}`, (s) => moveComponent(s, d.id, d.x, d.y)); }
     else if (g.t === 'wire') {
-      if (g.moved) { const [x, y] = toSvg(e); const to = nearestPin(x, y, g.from); setWiring(null); setCursor(null); setHover(null); if (to) finishWire(g.from, to); }
+      if (g.moved) { const [x, y] = toSvg(e); const to = nearestPin(x, y, g.from); setWiring(null); setCursor(null); setHover(null); if (to) { const a = pinAt(g.from), b = pinAt(to); finishWire(g.from, to, a && b ? routeFromDrag([[a[0], a[1]], ...g.path, [b[0], b[1]]]) : []); } }
       else { if (armed && !(armed.component === g.from.component && armed.pin === g.from.pin)) { const a = armed; setArmed(null); setCursor(null); finishWire(a, g.from); } else setArmed(armed ? null : g.from); }
     }
   };
@@ -241,7 +242,7 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
                 </g>
               </g>);
           })}
-          {c.wires.map((w) => { const a = pinAt(w.from), b = pinAt(w.to); if (!a || !b) return null; const d = wirePath(a, b); const col = WIRE_COLORS[w.color] ?? w.color;
+          {c.wires.map((w) => { const a = pinAt(w.from), b = pinAt(w.to); if (!a || !b) return null; const rp = w.route.length ? routePoints([a[0], a[1]], w.route as string[], [b[0], b[1]]) : null; const d = rp ? polylinePath(rp) : wirePath(a, b); const col = WIRE_COLORS[w.color] ?? w.color;
             return <g key={w.id}><path d={d} stroke={col} className={`wire ${sel === w.id ? 'selected' : ''}`} pointerEvents="none" />
               <path d={d} stroke="transparent" strokeWidth={9} fill="none" style={{ cursor: 'pointer' }} tabIndex={0} aria-label={`Wire ${w.id} from ${w.from.component}:${w.from.pin} to ${w.to.component}:${w.to.pin}`}
                 onPointerDown={(e) => { e.stopPropagation(); setSel(w.id); setSelPart(null); }} />
@@ -258,7 +259,7 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
                     <circle cx={px} cy={py} r={isHover || isArmed || wiring?.component === k.id && wiring.pin === pin ? 6.5 : 4} className={`pin ${isArmed ? 'armed' : ''} ${isHover ? 'snap' : ''}`} pointerEvents="none" />
                     <circle cx={px} cy={py} r={8} fill="transparent" style={{ cursor: 'crosshair' }} tabIndex={0} role="button" aria-label={`Pin ${k.id}:${pin}`}
                       onPointerEnter={() => !gesture.current && setHover(here)} onPointerLeave={() => !gesture.current && setHover(null)}
-                      onPointerDown={(e) => { e.stopPropagation(); const [sx, sy] = [e.clientX, e.clientY]; begin(e, { t: 'wire', from: here, sx, sy, moved: false }); const [x, y] = toSvg(e); setCursor([x, y]); }}
+                      onPointerDown={(e) => { e.stopPropagation(); const [sx, sy] = [e.clientX, e.clientY]; begin(e, { t: 'wire', from: here, sx, sy, moved: false, path: [] }); const [x, y] = toSvg(e); setCursor([x, y]); }}
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!armed) setArmed(here); else { const a = armed; setArmed(null); finishWire(a, here); } } }} />
                     {mcuPin ? <text transform={`translate(${px + 3} ${py + (py === 0 ? 8 : -8)}) rotate(-90)`} textAnchor={py === 0 ? 'end' : 'start'} className="pin-label mcu" pointerEvents="none">{pin.replace('GND.', 'G')}</text>
                       : <text x={px + 5} y={py + (g.pins[pin][2] === 'down' ? 12 : g.pins[pin][2] === 'up' ? -6 : 3)} className="pin-label" pointerEvents="none">{pin}</text>}
@@ -267,7 +268,8 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
               </g>);
           })}
           {(wiring || armed) && cursor && (() => { const from = wiring ?? armed!; const a = pinAt(from); if (!a) return null; const snap = hover && pinAt(hover); const end: [number, number, Dir] = snap ? snap : [cursor[0], cursor[1], 'down'];
-            return <path d={wirePath(a, end)} stroke={WIRE_COLORS[wireColor]} strokeWidth={2.6} fill="none" strokeDasharray={snap ? undefined : '6 4'} opacity={0.9} pointerEvents="none" />; })()}
+            const gp = gesture.current?.t === 'wire' ? gesture.current.path : null; const rt = gp && snap ? routeFromDrag([[a[0], a[1]], ...gp, [end[0], end[1]]]) : gp ? routeFromDrag([[a[0], a[1]], ...gp]) : []; const pp = rt.length ? routePoints([a[0], a[1]], rt, [end[0], end[1]]) : null;
+            return <path d={pp ? polylinePath(pp) : wirePath(a, end)} stroke={WIRE_COLORS[wireColor]} strokeWidth={2.6} fill="none" strokeDasharray={snap ? undefined : '6 4'} opacity={0.9} pointerEvents="none" />; })()}
           {hover && (() => { const p = pinAt(hover); if (!p) return null; const t = `${hover.component}:${hover.pin}${hoverVolts(hover)}`; const w = t.length * 5.6 + 10;
             return <g pointerEvents="none"><rect x={p[0] - w / 2} y={p[1] - 26} width={w} height={16} rx={4} fill="#111c" /><text x={p[0]} y={p[1] - 14.5} textAnchor="middle" fontSize={10} fill="#fff">{t}</text></g>; })()}
         </svg>
