@@ -72,6 +72,7 @@ pub fn run() {
             motor_run::motor_pause,
             projects::export_text,
             exports::export_png,
+            exports::export_record,
             exports::export_context,
             projects::project_list,
             projects::project_load,

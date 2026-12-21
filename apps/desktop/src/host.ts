@@ -42,3 +42,11 @@ export async function exportGraphPng(svg: string): Promise<string> {
     return 'browser download: graph.png';
   } finally { URL.revokeObjectURL(url); }
 }
+
+/** Save the practicum record (.docx bytes): the desktop host writes it to the exports folder; a plain browser downloads it. */
+export async function saveRecord(bytes: Uint8Array): Promise<string> {
+  if (inTauri()) return callRaw<string>('export_record', bytes);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })); a.download = 'practicum-record.docx'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  return 'browser download: practicum-record.docx';
+}

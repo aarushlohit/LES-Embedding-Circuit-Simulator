@@ -18,6 +18,7 @@ import { chooseMode, MODE_LABEL, MODE_SHORT, MAIN_FILE, validFileName, packSourc
 import { EXAMPLES, exampleById } from './examples.ts';
 import { InfoTab } from './InfoTab.tsx';
 import { PRACTICUMS, BLANK_SKETCH } from './practicum.ts';
+import { RecordExport } from './RecordExport.tsx';
 import { infoKeyFor } from './experimentInfo.ts';
 import { LAB_LIST } from './labs.ts';
 import { SketchEditor } from './SketchEditor.tsx';
@@ -164,7 +165,7 @@ function Shell({ user }: { user: User }) {
   const [loadedExample, setLoadedExample] = useState<string | null>(null);
   /** Practicum mode: 1..15 while a practicum is open (empty circuit, empty sketch, procedure in Info); null otherwise. */
   const [practicum, setPracticum] = useState<number | null>(null);
-  const [newOpen, setNewOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false); const [recordOpen, setRecordOpen] = useState(false);
   const startPracticum = (n: number) => {
     const dirty = history.state.components.length > 0 || sketch.trim() !== BLANK_SKETCH.trim();
     if (dirty && view === 'workspace' && !window.confirm('Start a new practicum? Your current circuit and code in the editor will be replaced (save the project first if you need it).')) return;
@@ -293,6 +294,7 @@ function Shell({ user }: { user: User }) {
         </main>
       )}
 
+      {recordOpen && practicum !== null && <RecordExport practicum={practicum} defaultName={user.name} files={[...files, ...Object.entries(extra).map(([id, content]) => ({ name: `${id}.ino`, content }))]} onClose={() => setRecordOpen(false)} />}
       {view === 'workspace' && <main className="main wokwi-split">
           <section className="content wokwi-left" aria-label="Workspace">
             <div className="wokwi-subtabs">
@@ -303,6 +305,7 @@ function Shell({ user }: { user: User }) {
               <button className={`subtab ${pane === 'autofix' ? 'on' : ''}`} onClick={() => setPane('autofix')}>Check circuit</button>
               <button className={`subtab ${pane === 'info' ? 'on' : ''}`} onClick={() => setPane('info')} title="What this experiment teaches, how to run it, how it is wired and what the simulator can claim">Info</button>
               <span className="spacer" />
+              {practicum !== null && <button className="pill primary" onClick={() => setRecordOpen(true)} title="Fill the practicum record and append your circuit and code">Export record</button>}
               <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Choose an experiment" value={exp} onChange={(e) => { setExp(e.target.value as Exp); setPane('sim'); }}>
                 {EXPERIMENTS.map((e) => <option key={e.id} value={e.id}>{e.name} — {e.sub}</option>)}
               </select>

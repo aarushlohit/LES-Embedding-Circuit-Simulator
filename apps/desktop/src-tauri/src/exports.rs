@@ -24,6 +24,29 @@ pub async fn export_png(
         .map_err(|e| e.to_string())?
 }
 
+/// A practicum record is a .docx (ZIP): require the local-file signature and a sane size before writing anything.
+fn check_record(data: &[u8]) -> Result<(), String> {
+    if data.len() > 32 * 1024 * 1024 || !data.starts_with(b"PK\x03\x04") {
+        return Err("expected a .docx (zip) up to 32 MiB".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn export_record(
+    app: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<String, String> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("expected .docx bytes".into());
+    };
+    check_record(data)?;
+    let bytes = data.clone();
+    tauri::async_runtime::spawn_blocking(move || save(&app, "practicum-record.docx", &bytes))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 fn archive(context: &str, prompt: &str) -> Result<Vec<u8>, String> {
     if context.len() + prompt.len() > 2 * 1024 * 1024 {
         return Err("context exceeds 2 MiB".into());
@@ -74,4 +97,13 @@ fn context_entries_round_trip() {
         assert_eq!(text, expected);
     }
     assert!(archive("invalid", "").is_err());
+}
+
+#[test]
+fn record_bytes_are_checked() {
+    assert!(check_record(b"PK\x03\x04rest").is_ok());
+    assert!(check_record(b"not a zip").is_err());
+    assert!(check_record(b"").is_err());
+    let big = [b"PK\x03\x04".as_slice(), &vec![0u8; 32 * 1024 * 1024]].concat();
+    assert!(check_record(&big).is_err());
 }

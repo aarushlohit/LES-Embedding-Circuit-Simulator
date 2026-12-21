@@ -25,6 +25,7 @@ fn main() {
         "motor_pause",
         "export_text",
         "export_png",
+        "export_record",
         "export_context",
         "project_list",
         "project_load",

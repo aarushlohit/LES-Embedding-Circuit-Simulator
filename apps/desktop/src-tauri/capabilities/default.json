@@ -27,6 +27,7 @@
     "allow-motor-pause",
     "allow-export-text",
     "allow-export-png",
+    "allow-export-record",
     "allow-export-context",
     "allow-project-list",
     "allow-project-load",
