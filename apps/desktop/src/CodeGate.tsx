@@ -5,17 +5,17 @@ import { verifyCode, retryDelayMs, type CodeTable } from './practicumLock.ts';
 
 let fails = 0, blockedUntil = 0; // per session; survives closing and re-opening the dialog
 
-export function CodeGate({ n, table, onUnlocked, onClose }: { n: number; table: CodeTable; onUnlocked: (cls: string) => void; onClose: () => void }) {
+export function CodeGate({ n, table, cls, onUnlocked, onClose }: { n: number; cls?: string; table: CodeTable; onUnlocked: (cls: string) => void; onClose: () => void }) {
   const [code, setCode] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
   const wait = Math.max(0, Math.ceil((blockedUntil - now) / 1000));
   const submit = async () => {
     if (busy || wait > 0) return; setBusy(true); setMsg('');
     try {
-      const r = await verifyCode(table, n, code);
+      const r = await verifyCode(table, n, code, cls);
       if (r.ok) { fails = 0; blockedUntil = 0; onUnlocked(r.cls); return; }
       fails++; const d = retryDelayMs(fails); if (d) blockedUntil = Date.now() + d;
-      setMsg(`That code is not valid for Practicum ${n}. Ask your teacher for your class's code for this practicum.`); setCode('');
+      setMsg(`That code is not valid for Practicum ${n}${cls ? ` (Class ${cls})` : ''}. Ask your teacher for your class's code for this practicum.`); setCode('');
     } finally { setBusy(false); }
   };
   return (

@@ -10,10 +10,11 @@ const sha = async (s: string) => hex(await crypto.subtle.digest('SHA-256', new T
 export const normalizeCode = (s: string): string => s.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
 export const hashCode = (salt: string, p: number, code: string): Promise<string> => sha(`${salt}|code|${p}|${normalizeCode(code)}`);
 
-export async function verifyCode(t: CodeTable, p: number, input: string): Promise<{ ok: true; cls: string } | { ok: false }> {
+/** `onlyClass`: accept only that class's code (a student's own class chosen at onboarding). */
+export async function verifyCode(t: CodeTable, p: number, input: string, onlyClass?: string): Promise<{ ok: true; cls: string } | { ok: false }> {
   const byClass = t.hashes[String(p)]; if (!byClass || !normalizeCode(input)) return { ok: false };
   const h = await hashCode(t.salt, p, input);
-  for (const [cls, want] of Object.entries(byClass)) if (want === h) return { ok: true, cls };
+  for (const [cls, want] of Object.entries(byClass)) if (want === h && (!onlyClass || cls === onlyClass)) return { ok: true, cls };
   return { ok: false };
 }
 

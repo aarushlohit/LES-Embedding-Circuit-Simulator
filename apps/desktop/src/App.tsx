@@ -305,7 +305,7 @@ function Shell({ user }: { user: User }) {
         </main>
       )}
 
-      {gateFor && <CodeGate n={gateFor.n} table={codeTable as CodeTable} onClose={() => setGateFor(null)} onUnlocked={(cls) => { const g = gateFor; unlocksRef.current = { ...unlocksRef.current, [g.n]: cls }; setUnlocks(unlocksRef.current); void saveUnlock(localStorage, codeTable as CodeTable, g.n, cls); setGateFor(null); g.then(); }} />}
+      {gateFor && <CodeGate n={gateFor.n} cls={user.cls} table={codeTable as CodeTable} onClose={() => setGateFor(null)} onUnlocked={(cls) => { const g = gateFor; unlocksRef.current = { ...unlocksRef.current, [g.n]: cls }; setUnlocks(unlocksRef.current); void saveUnlock(localStorage, codeTable as CodeTable, g.n, cls); setGateFor(null); g.then(); }} />}
       {recordOpen && practicum !== null && <RecordExport practicum={practicum} cls={unlocks[practicum]} defaultName={user.name} files={[...files, ...Object.entries(extra).map(([id, content]) => ({ name: `${id}.ino`, content }))]} onClose={() => setRecordOpen(false)} />}
       {view === 'workspace' && <main className="main wokwi-split">
           <section className="content wokwi-left" aria-label="Workspace">

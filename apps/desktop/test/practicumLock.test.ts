@@ -18,6 +18,11 @@ test('the right class code for the right practicum unlocks and names the class',
   const t = await table();
   assert.deepEqual(await verifyCode(t, 3, 'k7qm-2xf9-tr4d'), { ok: true, cls: 'A' }); assert.deepEqual(await verifyCode(t, 3, 'AAAABBBBCCCC'), { ok: true, cls: 'B' });
 });
+test('a student onboarded in one class cannot unlock with another class\'s code, even for the right practicum', async () => {
+  const t = await table();
+  assert.deepEqual(await verifyCode(t, 3, 'K7QM-2XF9-TR4D', 'A'), { ok: true, cls: 'A' });
+  assert.equal((await verifyCode(t, 3, 'K7QM-2XF9-TR4D', 'B')).ok, false); assert.equal((await verifyCode(t, 3, 'AAAA-BBBB-CCCC', 'A')).ok, false);
+});
 test('a code never works for another practicum, nor with a wrong or empty value', async () => {
   const t = await table();
   assert.equal((await verifyCode(t, 4, 'K7QM-2XF9-TR4D')).ok, false); assert.equal((await verifyCode(t, 3, 'ZZZZ-YYYY-XXXX')).ok, false);

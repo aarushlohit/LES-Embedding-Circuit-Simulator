@@ -3,17 +3,19 @@
 // Guest access is fully offline: the name is kept on this computer only and never sent anywhere.
 import { useState } from 'react';
 import type { User } from './user.ts';
-import { cleanName, googleAvailable, GOOGLE_UNAVAILABLE_MESSAGE, loadSavedName, saveName, type GoogleProfile } from './user.ts';
+import { CLASS_CODES, loadSavedClass, saveClass, cleanName, googleAvailable, GOOGLE_UNAVAILABLE_MESSAGE, loadSavedName, saveName, type GoogleProfile } from './user.ts';
 import { call, inTauri } from './host.ts';
 
 export default function Welcome({ product, onDone }: { product: { name: string; version: string; credit: string; tagline: string }; onDone: (u: User) => void }) {
   const [name, setName] = useState(loadSavedName());
+  const [cls, setCls] = useState(loadSavedClass());
   const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
-  const guest = () => { const n = cleanName(name); if (!n) { setNote('Type your name to continue as a guest.'); return; } saveName(n); onDone({ name: n, provider: 'guest' }); };
+  const guest = () => { const n = cleanName(name); if (!n) { setNote('Type your name to continue as a guest.'); return; } if (!cls) { setNote('Choose your class (A–G) to continue.'); return; } saveName(n); saveClass(cls); onDone({ name: n, provider: 'guest', cls }); };
   const google = async () => {
+    if (!cls) { setNote('Choose your class (A–G) first.'); return; }
     if (!googleAvailable(inTauri())) { setNote(GOOGLE_UNAVAILABLE_MESSAGE); return; }
     setBusy(true); setNote('Waiting for Google in your browser… (you can close that tab to cancel after 5 minutes)');
-    try { const p = await call<GoogleProfile>('google_sign_in'); onDone({ name: cleanName(p.name) || 'Google user', provider: 'google', email: p.email }); }
+    try { const p = await call<GoogleProfile>('google_sign_in'); onDone({ name: cleanName(p.name) || 'Google user', provider: 'google', email: p.email, cls }); saveClass(cls); }
     catch (e) { setNote(String(e)); } finally { setBusy(false); }
   };
   return (
@@ -21,6 +23,12 @@ export default function Welcome({ product, onDone }: { product: { name: string; 
       <img src="/icon.png" alt="" width={64} height={64} />
       <h1 id="welcome-title">{product.name}</h1>
       <p>{product.tagline}</p>
+      <label className="field-row">Class code (A–G)
+        <select className="field" aria-label="Class code" value={cls} onChange={(e) => setCls(e.target.value)}>
+          <option value="">Choose your class…</option>
+          {CLASS_CODES.map((c) => <option key={c} value={c}>Class {c}</option>)}
+        </select>
+      </label>
       <button type="button" className="pill google" onClick={google} disabled={busy} aria-describedby="welcome-note">{busy ? 'Waiting for Google…' : 'Continue with Google'}</button>
       <div className="or" aria-hidden="true">or</div>
       <label className="field-row">Your name

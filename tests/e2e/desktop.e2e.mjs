@@ -94,6 +94,9 @@ try {
     assert.ok(await click('Continue as guest (offline)')); // empty name: refused
     await until('name required', `return document.querySelector('#welcome-note')?.textContent`, (t) => /Type your name/.test(t));
     await js(`const i=document.querySelector('main.welcome input'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(i,'Asha'); i.dispatchEvent(new Event('input',{bubbles:true}))`);
+    assert.ok(await click('Continue as guest (offline)')); // name but no class: refused
+    await until('class required', `return document.querySelector('#welcome-note')?.textContent`, (t) => /Choose your class/.test(t));
+    await js(`const s=document.querySelector('select[aria-label="Class code"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'B'); s.dispatchEvent(new Event('change',{bubbles:true}));`);
     assert.ok(await click('Continue as guest (offline)'));
     await until('greeting', `return document.querySelector('.greeting')?.textContent`, (t) => t === 'Welcome, Asha!');
   });
