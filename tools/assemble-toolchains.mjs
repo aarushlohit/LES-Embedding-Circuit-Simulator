@@ -27,10 +27,11 @@ async function download(a) {
   console.log('download', a.url); const r = await fetch(a.url, { redirect: 'follow' }); if (!r.ok) throw new Error(`${a.url}: HTTP ${r.status}`);
   await pipeline(Readable.fromWeb(r.body), createWriteStream(dest + '.part')); renameSync(dest + '.part', dest); return dest;
 }
+const TAR = process.platform === 'win32' ? `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\tar.exe` : 'tar'; // bsdtar on Windows: Git-bash's GNU tar misreads C:\\ paths
 function extract(archive, into, strip) {
   mkdirSync(into, { recursive: true });
-  if (/\.(zip|whl)$/.test(archive)) { const t = spawnSync('tar', ['-xf', archive, '-C', into]); if (t.status !== 0) run('unzip', ['-q', '-o', archive, '-d', into]); }
-  else run('tar', ['-xzf', archive, '-C', into, `--strip-components=${strip}`]);
+  if (/\.(zip|whl)$/.test(archive)) { const t = spawnSync(TAR, ['-xf', archive, '-C', into]); if (t.status !== 0) run('unzip', ['-q', '-o', archive, '-d', into]); }
+  else run(TAR, ['-xzf', archive, '-C', into, `--strip-components=${strip}`]);
 }
 /** Keep only what compiling needs from the big WASI SDK (clang, wasm-ld, runtime libraries, wasm32-wasi sysroot): the full SDK is >1 GB on Windows. */
 function pruneWasi(dir) {
@@ -42,7 +43,8 @@ function pruneWasi(dir) {
 }
 const du = (p) => { let n = 0; for (const f of readdirSync(p)) { const q = join(p, f); const s = statSync(q); n += s.isDirectory() ? du(q) : s.size; } return n; };
 
-const comps = lock.components.filter((c) => c.artifacts?.[PLATFORM]);
+const SKIP = (arg('--skip', '') ?? '').split(',').filter(Boolean); // local development only: leaves the named components out (the self-test then reports the bundle as incomplete)
+const comps = lock.components.filter((c) => c.artifacts?.[PLATFORM] && !SKIP.includes(c.id));
 if (PRINT) {
   for (const c of comps) { const a = c.artifacts[PLATFORM]; const p = await download(a); console.log(`PIN ${c.id} ${PLATFORM} ${a.file} sha256=${sha(p)} size=${statSync(p).size} lock=${a.sha256 === sha(p) ? 'OK' : a.sha256}`); }
   process.exit(0);
@@ -64,6 +66,10 @@ const core = lock.components.find((c) => c.installer === 'arduino-core'), libs =
 if (existsSync(cli) && core) {
   run(cli, ['core', 'update-index'], { env }); run(cli, ['core', 'install', core.core], { env }); run(cli, ['lib', 'update-index'], { env });
   for (const l of libs?.libs ?? []) run(cli, ['lib', 'install', l], { env });
+  // Prove the tree works and pull in arduino-cli's own helper tools (ctags etc.) now, so the installed app never needs the network:
+  // compile a trivial sketch for the UNO with the bundled data folders.
+  const sk = join(CACHE, 'selftest-sketch'); mkdirSync(sk, { recursive: true }); writeFileSync(join(sk, 'selftest-sketch.ino'), 'void setup(){pinMode(13,OUTPUT);}\nvoid loop(){digitalWrite(13,HIGH);}\n');
+  run(cli, ['compile', '--fqbn', 'arduino:avr:uno', '--build-path', join(CACHE, 'selftest-build'), sk], { env }); rmSync(join(CACHE, 'selftest-build'), { recursive: true, force: true });
   rmSync(join(CACHE, 'arduino-staging'), { recursive: true, force: true }); done.push({ id: core.id, version: core.version }, { id: libs?.id, version: libs?.version });
 }
 writeFileSync(join(OUT, '.les-bundle.json'), JSON.stringify({ schema: 1, platform: PLATFORM, lockSha256: createHash('sha256').update(lockText).digest('hex'), components: done, builtAt: new Date().toISOString() }, null, 1));

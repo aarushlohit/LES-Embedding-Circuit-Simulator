@@ -1,0 +1,10 @@
+{
+  "bundle": {
+    "resources": {
+      "../../../build/bundled-toolchains": "toolchains"
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "offlineInstaller" }
+    }
+  }
+}

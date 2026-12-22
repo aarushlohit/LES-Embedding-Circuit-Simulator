@@ -43,8 +43,26 @@ fn about() -> About {
     About { product: PRODUCT, credit: CREDIT, version: VERSION, motor_model: les_motor::MODEL_VERSION }
 }
 
+/// `lohit-studio --self-test [out.json]`: report what the installer provisioned (no window, no network) and exit 0 only when the bundled compilers are all in place.
+/// Used by the installer CI tests; writes to a file because the Windows build has no console.
+fn self_test(out: Option<String>) -> i32 {
+    let opt = |p: Option<std::path::PathBuf>| p.map(|x| x.display().to_string());
+    let rep = serde_json::json!({
+        "product": PRODUCT, "version": VERSION, "platform": deps::platform(), "os": std::env::consts::OS,
+        "bundledRoot": opt(deps::bundled_root()), "arduinoCli": opt(avr_compile::cli()), "avrCore": avr_compile::availability().0,
+        "wasiSdk": opt(deps::managed_wasi_root()), "wasmOpt": opt(deps::managed_wasm_opt()), "unicorn": opt(deps::managed_unicorn()),
+        "armFixtures": arm_run::availability().0, "sandboxed": tools::sandbox_available().is_ok(), "unsandboxedCompileEnabled": tools::unsandboxed_enabled(),
+    });
+    let complete = rep["bundledRoot"].is_string() && rep["arduinoCli"].is_string() && rep["avrCore"] == true && rep["wasiSdk"].is_string() && rep["wasmOpt"].is_string();
+    let text = serde_json::to_string_pretty(&serde_json::json!({ "complete": complete, "report": rep })).unwrap_or_default();
+    match out { Some(p) => { let _ = std::fs::write(p, text); } None => println!("{text}") }
+    if complete { 0 } else { 1 }
+}
+
 pub fn run() {
     deps::init_env();
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--self-test") { std::process::exit(self_test(args.get(i + 1).filter(|a| !a.starts_with("--")).cloned())); }
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::UpdaterSlot::default())

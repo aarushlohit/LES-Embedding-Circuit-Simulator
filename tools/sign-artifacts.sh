@@ -4,7 +4,7 @@
 # Never prints key material. Created by AarushLohit.
 set -euo pipefail
 dir=${1:?usage: sign-artifacts.sh <dir>}; cd "$dir"
-shopt -s nullglob; files=(); for f in *.deb *.AppImage *.AppImage.tar.gz latest.json *.sig; do [ -f "$f" ] && files+=("$f"); done; [ ${#files[@]} -gt 0 ] || { echo "no artifacts in $dir" >&2; exit 2; }
+shopt -s nullglob; files=(); for f in *.deb *.AppImage *.AppImage.tar.gz *.exe *.dmg latest.json *.sig; do [ -f "$f" ] && files+=("$f"); done; [ ${#files[@]} -gt 0 ] || { echo "no artifacts in $dir" >&2; exit 2; }
 sha256sum "${files[@]}" > SHA256SUMS
 for f in "${files[@]}" SHA256SUMS; do
   [[ $f == *.asc ]] && continue

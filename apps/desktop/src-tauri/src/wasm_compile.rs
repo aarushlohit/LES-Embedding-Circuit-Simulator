@@ -73,7 +73,7 @@ fn is_wasi_sdk(root: &Path) -> bool {
 
 pub fn clang() -> Option<PathBuf> {
     if let Some(r) = root().filter(|r| is_wasi_sdk(r)) {
-        let c = r.join("bin/clang++");
+        let c = r.join("bin").join(crate::deps::exe("clang++"));
         return c.is_file().then_some(c);
     }
     std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).flat_map(|d| [d.join("clang++"), d.join("clang++-19")]).find(|p| p.is_file()))

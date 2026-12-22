@@ -40,7 +40,7 @@ pub fn cli() -> Option<PathBuf> {
         let p = PathBuf::from(p);
         return p.is_file().then_some(p);
     }
-    crate::deps::managed_cli().or_else(|| std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join("arduino-cli")).find(|p| p.is_file())))
+    crate::deps::managed_cli().or_else(|| std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join(crate::deps::exe("arduino-cli"))).find(|p| p.is_file())))
 }
 
 /// Refuse sources that could make the compiler read files outside the sketch (`#include "/etc/passwd"`, `#include <../x>`,

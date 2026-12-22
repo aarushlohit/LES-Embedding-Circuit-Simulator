@@ -1,8 +1,16 @@
-name: build installers (Linux, Windows, macOS; unsigned; artifacts only)
-on: workflow_dispatch
+name: build installers (offline, native on Linux / Windows 11 / macOS Intel + Apple Silicon; artifacts only, never publishes)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'build = installers; pin-hashes = print sha256 of the Windows/macOS archives that publish no digest (owner reviews, then pins them in tools/deps.lock.json)'
+        type: choice
+        options: [build, pin-hashes]
+        default: build
 permissions: { contents: read }
 jobs:
   firmware:
+    if: inputs.mode == 'build'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -14,46 +22,148 @@ jobs:
         with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
       - uses: actions/upload-artifact@v4
         with: { name: arm-firmware, path: engines/arm/fw/build }
-  installers:
-    needs: firmware
+
+  pin-hashes:
+    if: inputs.mode == 'pin-hashes'
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, bundles: 'deb,appimage', name: linux-x64 }
-          - { os: windows-latest, bundles: 'nsis', name: windows-x64 }
-          - { os: macos-15, bundles: 'dmg,app', name: macos-arm64 }
-          - { os: macos-15-intel, bundles: 'dmg,app', name: macos-x64 }
+          - { os: windows-latest, platform: windows-x86_64 }
+          - { os: macos-15, platform: macos-arm64 }
+          - { os: macos-15-intel, platform: macos-x86_64 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - shell: bash
+        run: node tools/assemble-toolchains.mjs --platform ${{ matrix.platform }} --out pin-out --cache "$RUNNER_TEMP/pin-cache" --print-hashes | tee pins-${{ matrix.platform }}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pins-${{ matrix.platform }}
+          path: pins-${{ matrix.platform }}.txt
+
+  installers:
+    if: inputs.mode == 'build'
+    needs: firmware
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, bundles: 'deb,appimage', name: linux-x64, platform: linux-x86_64 }
+          - { os: windows-latest, bundles: 'nsis', name: windows-x64, platform: windows-x86_64 }
+          - { os: macos-15, bundles: 'dmg', name: macos-arm64, platform: macos-arm64 }
+          - { os: macos-15-intel, bundles: 'dmg', name: macos-x64, platform: macos-x86_64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
       - uses: dtolnay/rust-toolchain@stable
-      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf bubblewrap
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf bubblewrap xvfb
         if: runner.os == 'Linux'
       - run: npm ci
       - uses: actions/download-artifact@v4
         with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
       - uses: actions/download-artifact@v4
         with: { name: arm-firmware, path: engines/arm/fw/build }
-      - name: generate the bundled legal notices and SBOM (declared-metadata inventory of the Linux artifact)
+      - name: generate the bundled legal notices and SBOM
         shell: bash
         run: |
           cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml
           node tools/license-inventory.mjs
-      - name: build (unsigned; updater disabled because no key is injected)
+      - name: assemble the offline toolchain tree (every archive is checked against tools/deps.lock.json before it is unpacked)
+        shell: bash
+        run: node tools/assemble-toolchains.mjs --platform ${{ matrix.platform }} --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache"
+      - name: build the installer (updater-signed only if the owner's key and public key are configured)
         shell: bash
         env: { APPIMAGE_EXTRACT_AND_RUN: '1', NO_STRIP: '1' }
         run: |
+          node -e "
+            const fs=require('fs');const d='apps/desktop/src-tauri/';
+            const merge=(a,b)=>{for(const k of Object.keys(b))a[k]=(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k]))?merge(a[k]&&typeof a[k]==='object'?a[k]:{},b[k]):b[k];return a};
+            let c=JSON.parse(fs.readFileSync(d+'tauri.bundled.conf.json','utf8'));
+            const sign=process.env.TAURI_SIGNING_PRIVATE_KEY&&process.env.TAURI_UPDATER_PUBKEY;
+            if(sign){c=merge(c,JSON.parse(fs.readFileSync(d+'tauri.updater.conf.json','utf8').replace('__SET_BY_RELEASE_WORKFLOW_FROM_TAURI_UPDATER_PUBKEY__',process.env.TAURI_UPDATER_PUBKEY)))}
+            fs.writeFileSync('merged.conf.json',JSON.stringify(c));
+            console.log(sign?'updater signing: ON':'updater signing: OFF (key or public key not configured)');
+          "
+          [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$TAURI_UPDATER_PUBKEY" ] || { unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD; }
           npm --prefix apps/desktop run build
-          cd apps/desktop && npx tauri build --bundles ${{ matrix.bundles }}
+          cd apps/desktop && npx tauri build --bundles ${{ matrix.bundles }} --config ../../merged.conf.json
+      - name: stage website-ready files (checksums, signing status)
+        shell: bash
+        run: node tools/stage-release.mjs apps/desktop/src-tauri/target/release/bundle dist ${{ matrix.name }}
+      - name: installation test (Linux) - install the .deb, run the AppImage, check the bundled toolchains
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p evidence
+          sudo apt-get install -y ./dist/*.deb
+          xvfb-run -a lohit-studio --self-test "$PWD/evidence/self-test-deb.json" || true
+          chmod +x dist/*.AppImage; APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a ./dist/*.AppImage --self-test "$PWD/evidence/self-test-appimage.json" || true
+          cat evidence/*.json; node -e "for (const f of ['deb','appimage']) { const r=JSON.parse(require('fs').readFileSync('evidence/self-test-'+f+'.json','utf8')); if(!r.complete){console.error(f+': toolchains incomplete');process.exit(1)} }"
+      - name: installation test (Windows) - silent install, run self-test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          $setup = (Get-ChildItem dist -Filter *-setup.exe).FullName
+          Start-Process -FilePath $setup -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem -Path "$env:LOCALAPPDATA","$env:ProgramFiles" -Recurse -Filter 'lohit-studio.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw 'installed executable not found' }
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList '--self-test', "$PWD\evidence\self-test.json" -Wait -PassThru
+          Get-Content evidence\self-test.json
+          if ($p.ExitCode -ne 0) { throw "self-test reported incomplete toolchains (exit $($p.ExitCode))" }
+      - name: installation test (macOS) - mount the .dmg, run self-test from the app bundle
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p evidence; dmg=$(ls dist/*.dmg | head -1); mnt=$(hdiutil attach "$dmg" -nobrowse -readonly | awk -F'\t' '/\/Volumes\//{print $NF}' | head -1)
+          app=$(ls -d "$mnt"/*.app | head -1); cp -R "$app" "$RUNNER_TEMP/LES.app"; hdiutil detach "$mnt" -quiet || true
+          "$RUNNER_TEMP/LES.app/Contents/MacOS/lohit-studio" --self-test "$PWD/evidence/self-test.json" || true
+          cat evidence/self-test.json; node -e "const r=JSON.parse(require('fs').readFileSync('evidence/self-test.json','utf8')); if(!r.complete){console.error('toolchains incomplete');process.exit(1)}"
+          codesign -dv "$RUNNER_TEMP/LES.app" 2>&1 | head -3 || true
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: les-unsigned-${{ matrix.name }}
+          name: les-installers-${{ matrix.name }}
           path: |
-            apps/desktop/src-tauri/target/release/bundle/**/*.deb
-            apps/desktop/src-tauri/target/release/bundle/**/*.AppImage
-            apps/desktop/src-tauri/target/release/bundle/**/*.exe
-            apps/desktop/src-tauri/target/release/bundle/**/*.dmg
-            apps/desktop/src-tauri/target/release/bundle/macos/*.app
+            dist/
+            evidence/
+          if-no-files-found: warn
+
+  release-candidate:
+    needs: installers
+    runs-on: ubuntu-24.04
+    env:
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: les-installers-*, path: collected, merge-multiple: true }
+      - name: merge checksums and the website manifest
+        run: |
+          mkdir -p candidate; cp collected/dist/* candidate/ 2>/dev/null || cp collected/* candidate/
+          cd candidate; cat SHA256SUMS-* > SHA256SUMS; rm SHA256SUMS-*
+          node -e "const fs=require('fs');const all=fs.readdirSync('.').filter(f=>/^downloads-.*\.json$/.test(f)).map(f=>JSON.parse(fs.readFileSync(f,'utf8')));fs.writeFileSync('downloads.json',JSON.stringify({product:all[0].product,creditedTo:all[0].creditedTo,version:all[0].version,files:all.flatMap(a=>a.files)},null,2));for(const f of fs.readdirSync('.'))if(/^downloads-.*\.json$/.test(f))fs.unlinkSync(f)"
+          cat SIGNING-STATUS-*.txt > SIGNING-STATUS.txt; rm SIGNING-STATUS-*.txt; cat SIGNING-STATUS.txt
+      - name: GPG signatures (only when the owner's GPG key is configured)
+        if: env.GPG_PRIVATE_KEY != ''
+        run: |
+          printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          bash tools/sign-artifacts.sh candidate
+          node -e "const fs=require('fs');const m=JSON.parse(fs.readFileSync('candidate/downloads.json','utf8'));for(const f of m.files)f.signatures.gpg=fs.existsSync('candidate/'+f.name+'.asc');fs.writeFileSync('candidate/downloads.json',JSON.stringify(m,null,2))"
+      - name: no GPG key configured
+        if: env.GPG_PRIVATE_KEY == ''
+        run: echo 'GPG signatures NOT created because secret GPG_PRIVATE_KEY is not configured; SHA256SUMS only.' | tee -a candidate/SIGNING-STATUS.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: les-release-candidate, path: candidate/ }
