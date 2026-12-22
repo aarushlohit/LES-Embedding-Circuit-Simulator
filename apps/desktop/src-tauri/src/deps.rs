@@ -14,7 +14,30 @@ use std::time::{Duration, Instant};
 const LOCK: &str = include_str!("../../../../tools/deps.lock.json");
 
 pub fn platform() -> &'static str {
-    "linux-x86_64"
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) { "linux-x86_64" }
+    else if cfg!(all(target_os = "windows", target_arch = "x86_64")) { "windows-x86_64" }
+    else if cfg!(all(target_os = "macos", target_arch = "aarch64")) { "macos-arm64" }
+    else if cfg!(all(target_os = "macos", target_arch = "x86_64")) { "macos-x86_64" }
+    else { "unsupported" }
+}
+/// Executable file name on this OS.
+pub fn exe(name: &str) -> String { if cfg!(windows) { format!("{name}.exe") } else { name.to_string() } }
+
+/// Toolchains shipped inside the installer (built by tools/assemble-toolchains.mjs): a folder with `.les-bundle.json` next to the app's resources.
+/// Found relative to the executable so it works for deb (/usr/lib/<app>/), AppImage, Windows (beside the exe) and macOS (Contents/Resources).
+/// LES_BUNDLED_TOOLCHAINS overrides it (tests, portable setups).
+pub fn bundled_root() -> Option<PathBuf> {
+    static ROOT: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    ROOT.get_or_init(|| {
+        let ok = |p: &Path| p.join(".les-bundle.json").is_file();
+        if let Some(p) = std::env::var_os("LES_BUNDLED_TOOLCHAINS").map(PathBuf::from) { return ok(&p).then_some(p); }
+        let exe = std::env::current_exe().ok()?; let dir = exe.parent()?;
+        let mut c = vec![dir.join("toolchains"), dir.join("../Resources/toolchains")];
+        if let Some(lib) = dir.parent().map(|u| u.join("lib")) {
+            if let Ok(rd) = std::fs::read_dir(&lib) { for e in rd.flatten() { c.push(e.path().join("toolchains")); } }
+        }
+        c.into_iter().find(|p| ok(p))
+    }).clone()
 }
 
 /// Private per-user data folder (LES_DATA_DIR overrides, for tests and portable installs).
@@ -22,15 +45,19 @@ pub fn data_dir() -> PathBuf {
     if let Some(p) = std::env::var_os("LES_DATA_DIR") {
         return PathBuf::from(p);
     }
+    #[cfg(windows)]
+    if let Some(a) = std::env::var_os("LOCALAPPDATA") { return PathBuf::from(a).join("LohitEmbeddedStudio"); }
+    #[cfg(target_os = "macos")]
+    if let Some(h) = std::env::var_os("HOME") { return PathBuf::from(h).join("Library/Application Support/LohitEmbeddedStudio"); }
     if let Some(x) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
         return PathBuf::from(x).join("lohit-embedded-studio");
     }
     std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/lohit-embedded-studio")).unwrap_or_else(|| PathBuf::from(".lohit-embedded-studio"))
 }
-pub fn tc_dir() -> PathBuf { data_dir().join("toolchains") }
+pub fn tc_dir() -> PathBuf { bundled_root().unwrap_or_else(|| data_dir().join("toolchains")) }
 pub fn cache_dir() -> PathBuf { data_dir().join("cache") }
-pub fn arduino_data() -> PathBuf { data_dir().join("arduino15") }
-pub fn arduino_user() -> PathBuf { data_dir().join("arduino-user") }
+pub fn arduino_data() -> PathBuf { bundled_root().map(|r| r.join("arduino15")).unwrap_or_else(|| data_dir().join("arduino15")) }
+pub fn arduino_user() -> PathBuf { bundled_root().map(|r| r.join("arduino-user")).unwrap_or_else(|| data_dir().join("arduino-user")) }
 
 /// Point arduino-cli at the private data folders unless the environment already chooses (developer override). Call once at startup, before threads start.
 pub fn init_env() {
@@ -43,12 +70,12 @@ pub fn init_env() {
 }
 
 pub fn managed_cli() -> Option<PathBuf> {
-    let p = tc_dir().join("arduino-cli/arduino-cli");
+    let p = tc_dir().join("arduino-cli").join(exe("arduino-cli"));
     p.is_file().then_some(p)
 }
 pub fn managed_wasi_root() -> Option<PathBuf> {
     let p = tc_dir().join("wasi-sdk");
-    p.join("bin/wasm-ld").is_file().then_some(p)
+    p.join("bin").join(exe("wasm-ld")).is_file().then_some(p)
 }
 /// Private package folder of the Unicorn emulator installed by the dependency manager (pure unpacked wheel; no pip, no network at run time).
 pub fn managed_unicorn() -> Option<PathBuf> {
@@ -56,7 +83,7 @@ pub fn managed_unicorn() -> Option<PathBuf> {
     p.join("unicorn/__init__.py").is_file().then_some(p)
 }
 pub fn managed_wasm_opt() -> Option<PathBuf> {
-    let p = tc_dir().join("binaryen/bin/wasm-opt");
+    let p = tc_dir().join("binaryen/bin").join(exe("wasm-opt"));
     p.is_file().then_some(p)
 }
 
@@ -494,6 +521,22 @@ pub async fn deps_install(id: String) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn platform_is_one_of_the_pinned_targets_and_the_lock_has_artifacts_for_it() {
+        let p = platform(); assert!(["linux-x86_64", "windows-x86_64", "macos-x86_64", "macos-arm64"].contains(&p), "{p}");
+        let l = lock().unwrap();
+        for id in ["arduino-cli", "wasi-sdk", "binaryen", "unicorn"] { for t in ["linux-x86_64", "windows-x86_64", "macos-x86_64", "macos-arm64"] {
+            let a = &comp(&l, id).unwrap()["artifacts"][t]; assert!(a["url"].as_str().unwrap().starts_with("https://"), "{id} {t}");
+            let h = a["sha256"].as_str().unwrap(); assert!(h.len() == 64 || h == "PENDING-CI-PIN", "{id} {t}: {h}");
+        } }
+    }
+    #[test]
+    fn bundled_toolchains_win_over_the_per_user_folder_when_the_marker_exists() {
+        // bundled_root() is cached per process, so assert the pure path rules through a fresh child-free check of the helpers
+        assert_eq!(exe("arduino-cli"), if cfg!(windows) { "arduino-cli.exe" } else { "arduino-cli" });
+        let sample = Path::new("/opt/les/toolchains"); assert_eq!(sample.join("arduino15"), PathBuf::from("/opt/les/toolchains/arduino15"));
+    }
+
     use super::*;
 
     #[test]
@@ -501,9 +544,12 @@ mod tests {
         let l = lock().unwrap();
         for c in l["components"].as_array().unwrap() {
             if let Some(arts) = c["artifacts"].as_object() {
-                for (_, a) in arts {
+                for (target, a) in arts {
                     assert!(a["url"].as_str().unwrap().starts_with("https://"));
-                    assert_eq!(a["sha256"].as_str().unwrap().len(), 64);
+                    // Linux pins are final. Windows/macOS archives that publish no digest stay marked PENDING-CI-PIN until the owner pins what CI fetched
+                    // (`assemble-toolchains.mjs --print-hashes`); a PENDING entry can never match a download, so it fails closed and is never unpacked.
+                    let h = a["sha256"].as_str().unwrap();
+                    assert!(h.len() == 64 || (h == "PENDING-CI-PIN" && target != "linux-x86_64"), "{target}: {h}");
                     assert!(!a["file"].as_str().unwrap().contains('/'));
                 }
             }

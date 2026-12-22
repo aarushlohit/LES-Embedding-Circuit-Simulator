@@ -195,6 +195,8 @@ pub fn confine_args(c: &Confine, cwd: &Path, env: &[(String, std::ffi::OsString)
             }
         }
     }
+    // The private /tmp must be mounted BEFORE the read-only toolchain binds: an AppImage runs from /tmp/.mount_*, and a later tmpfs would hide the bundled toolchains.
+    a.extend(["--tmpfs".into(), "/tmp".into()]);
     for p in &c.ro {
         let canon = std::fs::canonicalize(p).map_err(|e| format!("{}: {e}", p.display()))?;
         // never expose the home directory itself, the filesystem root, or an ancestor of either
@@ -205,7 +207,7 @@ pub fn confine_args(c: &Confine, cwd: &Path, env: &[(String, std::ffi::OsString)
     }
     let rw = std::fs::canonicalize(c.rw).map_err(|e| e.to_string())?;
     let cwd = std::fs::canonicalize(cwd).map_err(|e| e.to_string())?;
-    a.extend(["--proc".into(), "/proc".into(), "--dev".into(), "/dev".into(), "--tmpfs".into(), "/tmp".into()]);
+    a.extend(["--proc".into(), "/proc".into(), "--dev".into(), "/dev".into()]);
     a.extend(["--bind".into(), rw.clone().into(), rw.into(), "--chdir".into(), cwd.into()]);
     for (k, v) in env {
         a.extend(["--setenv".into(), k.into(), v.clone()]);
@@ -462,6 +464,17 @@ pub fn unrun(test: &str, reason: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn private_tmp_is_mounted_before_toolchain_binds_so_an_appimage_mount_under_tmp_stays_visible() {
+        let d = std::env::temp_dir().join(format!("les-ro-{}", std::process::id())); std::fs::create_dir_all(&d).unwrap();
+        let rw = std::env::temp_dir().join(format!("les-rw-{}", std::process::id())); std::fs::create_dir_all(&rw).unwrap();
+        let a: Vec<String> = confine_args(&Confine { ro: vec![d.clone()], rw: &rw }, &rw, &[]).unwrap().iter().map(|x| x.to_string_lossy().into_owned()).collect();
+        let tmpfs = a.iter().position(|x| x == "--tmpfs").expect("tmpfs"); let canon = std::fs::canonicalize(&d).unwrap().to_string_lossy().into_owned();
+        let bind = a.iter().position(|x| *x == canon).expect("ro bind of the toolchain dir");
+        assert!(tmpfs < bind, "tmpfs /tmp must precede the toolchain bind: {a:?}"); assert_eq!(a.iter().filter(|x| *x == "--tmpfs").count(), 1);
+        let _ = std::fs::remove_dir_all(&d); let _ = std::fs::remove_dir_all(&rw);
+    }
+
     use super::*;
 
     fn sandbox_or_unrun(name: &str) -> bool {

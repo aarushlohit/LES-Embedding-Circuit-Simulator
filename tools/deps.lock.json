@@ -23,6 +23,33 @@
           ],
           "primary": "arduino-cli",
           "installedBytes": 62000000
+        },
+        "windows-x86_64": {
+          "url": "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Windows_64bit.zip",
+          "file": "arduino-cli_1.6.0_Windows_64bit.zip",
+          "sha256": "2769b9b282ce597db9679d8ec14d726d57004ca4205ef4d7a795bf36b6cdc9d8",
+          "size": 20404890,
+          "strip": 0,
+          "primary": "arduino-cli.exe",
+          "installedBytes": 62000000
+        },
+        "macos-x86_64": {
+          "url": "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_macOS_64bit.tar.gz",
+          "file": "arduino-cli_1.6.0_macOS_64bit.tar.gz",
+          "sha256": "af6a30cf5f57cc076b45fe55c6fd389440156f70706e7f8d3302a11a9fe32913",
+          "size": 21777120,
+          "strip": 0,
+          "primary": "arduino-cli",
+          "installedBytes": 62000000
+        },
+        "macos-arm64": {
+          "url": "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_macOS_ARM64.tar.gz",
+          "file": "arduino-cli_1.6.0_macOS_ARM64.tar.gz",
+          "sha256": "dc70f037fcbc8e7add892282bed5bab5eac317ff00bf0dd2f21e4a8e1d338a1c",
+          "size": 19333181,
+          "strip": 0,
+          "primary": "arduino-cli",
+          "installedBytes": 62000000
         }
       }
     },
@@ -97,6 +124,33 @@
           ],
           "primary": "bin/clang++",
           "installedBytes": 330000000
+        },
+        "windows-x86_64": {
+          "url": "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sdk-25.0-x86_64-windows.tar.gz",
+          "file": "wasi-sdk-25.0-x86_64-windows.tar.gz",
+          "sha256": "PENDING-CI-PIN",
+          "size": 520273336,
+          "strip": 1,
+          "primary": "bin/wasm-ld.exe",
+          "installedBytes": 1500000000
+        },
+        "macos-x86_64": {
+          "url": "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sdk-25.0-x86_64-macos.tar.gz",
+          "file": "wasi-sdk-25.0-x86_64-macos.tar.gz",
+          "sha256": "PENDING-CI-PIN",
+          "size": 105882293,
+          "strip": 1,
+          "primary": "bin/wasm-ld",
+          "installedBytes": 400000000
+        },
+        "macos-arm64": {
+          "url": "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sdk-25.0-arm64-macos.tar.gz",
+          "file": "wasi-sdk-25.0-arm64-macos.tar.gz",
+          "sha256": "PENDING-CI-PIN",
+          "size": 104133504,
+          "strip": 1,
+          "primary": "bin/wasm-ld",
+          "installedBytes": 400000000
         }
       }
     },
@@ -120,6 +174,33 @@
           ],
           "primary": "bin/wasm-opt",
           "installedBytes": 62000000
+        },
+        "windows-x86_64": {
+          "url": "https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-x86_64-windows.tar.gz",
+          "file": "binaryen-version_123-x86_64-windows.tar.gz",
+          "sha256": "PENDING-CI-PIN",
+          "size": 71669626,
+          "strip": 1,
+          "primary": "bin/wasm-opt.exe",
+          "installedBytes": 250000000
+        },
+        "macos-x86_64": {
+          "url": "https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-x86_64-macos.tar.gz",
+          "file": "binaryen-version_123-x86_64-macos.tar.gz",
+          "sha256": "PENDING-CI-PIN",
+          "size": 8221891,
+          "strip": 1,
+          "primary": "bin/wasm-opt",
+          "installedBytes": 40000000
+        },
+        "macos-arm64": {
+          "url": "https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-arm64-macos.tar.gz",
+          "file": "binaryen-version_123-arm64-macos.tar.gz",
+          "sha256": "PENDING-CI-PIN",
+          "size": 6869553,
+          "strip": 1,
+          "primary": "bin/wasm-opt",
+          "installedBytes": 40000000
         }
       }
     },
@@ -138,6 +219,33 @@
           "file": "unicorn-2.1.4-cp37-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
           "sha256": "9d6e6dea140560de4ebd8446661f7ef84a357d428c14a3ef09dacd306ec8c239",
           "size": 16436886,
+          "strip": 0,
+          "primary": "",
+          "installedBytes": 40000000
+        },
+        "windows-x86_64": {
+          "url": "https://files.pythonhosted.org/packages/70/3d/de7be9bd1addabe6d8a1369381f8a080400c349850e978689c5e18287957/unicorn-2.1.4-cp37-abi3-win_amd64.whl",
+          "file": "unicorn-2.1.4-cp37-abi3-win_amd64.whl",
+          "sha256": "d7107500c64ce5c168fbff6bef9485b5db1350050036f4cea568650cf8bdbdf5",
+          "size": 15943079,
+          "strip": 0,
+          "primary": "",
+          "installedBytes": 40000000
+        },
+        "macos-x86_64": {
+          "url": "https://files.pythonhosted.org/packages/c8/a7/92b47771e2107a201632a199cec91e8a81ee8a071ca6b7e7d600d8c61ac9/unicorn-2.1.4-cp37-abi3-macosx_10_9_x86_64.whl",
+          "file": "unicorn-2.1.4-cp37-abi3-macosx_10_9_x86_64.whl",
+          "sha256": "2a6f738fab5fabffa56af1e7bbf16ea1e91466c342f8dc64f125bd70f36c6b80",
+          "size": 12958220,
+          "strip": 0,
+          "primary": "",
+          "installedBytes": 40000000
+        },
+        "macos-arm64": {
+          "url": "https://files.pythonhosted.org/packages/6c/ae/4943c6f8524d729ec7d5e69df6407ea05d710fe77471d91cecf3fc64eb57/unicorn-2.1.4-cp37-abi3-macosx_11_0_arm64.whl",
+          "file": "unicorn-2.1.4-cp37-abi3-macosx_11_0_arm64.whl",
+          "sha256": "d6c93e0f60328d8f4a1792af3f834137a28050fcc2305f2ec01efe8558a9844e",
+          "size": 12142730,
           "strip": 0,
           "primary": "",
           "installedBytes": 40000000

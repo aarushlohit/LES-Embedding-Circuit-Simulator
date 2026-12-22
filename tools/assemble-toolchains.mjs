@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+// Assembles the offline toolchain tree that ships INSIDE an installer, natively on the target OS (CI). Created by AarushLohit.
+//   node tools/assemble-toolchains.mjs --platform linux-x86_64|windows-x86_64|macos-x86_64|macos-arm64 --out <dir> [--cache <dir>] [--print-hashes]
+// Every archive is verified against tools/deps.lock.json (sha256) BEFORE it is unpacked. Entries still marked PENDING-CI-PIN are refused, except with
+// --print-hashes, which only downloads and prints the sha256 of the exact bytes fetched so the owner can pin them (same trust model as the Linux pins).
+// The result is read by the app through deps.rs `bundled_root()`; nothing needs the network or a terminal after installation.
+import { readFileSync, writeFileSync, mkdirSync, existsSync, createWriteStream, rmSync, readdirSync, statSync, renameSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { join, basename } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
+
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const PLATFORM = arg('--platform'), OUT = arg('--out'), CACHE = arg('--cache', join(OUT ?? '.', '..', 'toolchain-cache')), PRINT = process.argv.includes('--print-hashes');
+if (!PLATFORM || !OUT) { console.error('usage: assemble-toolchains.mjs --platform <p> --out <dir> [--cache <dir>] [--print-hashes]'); process.exit(2); }
+const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const lockText = readFileSync(join(ROOT, 'tools/deps.lock.json'), 'utf8'); const lock = JSON.parse(lockText);
+const WIN = PLATFORM.startsWith('windows'); const exe = (n) => (WIN ? `${n}.exe` : n);
+const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
+const run = (cmd, args, opts = {}) => { const r = spawnSync(cmd, args, { stdio: 'inherit', ...opts }); if (r.status !== 0) throw new Error(`${cmd} ${args.slice(0, 3).join(' ')} failed (${r.status ?? r.error})`); };
+
+async function download(a) {
+  mkdirSync(CACHE, { recursive: true }); const dest = join(CACHE, a.file);
+  if (existsSync(dest) && (PRINT || sha(dest) === a.sha256)) return dest;
+  if (!a.url.startsWith('https://')) throw new Error('refusing non-https url');
+  console.log('download', a.url); const r = await fetch(a.url, { redirect: 'follow' }); if (!r.ok) throw new Error(`${a.url}: HTTP ${r.status}`);
+  await pipeline(Readable.fromWeb(r.body), createWriteStream(dest + '.part')); renameSync(dest + '.part', dest); return dest;
+}
+function extract(archive, into, strip) {
+  mkdirSync(into, { recursive: true });
+  if (/\.(zip|whl)$/.test(archive)) { const t = spawnSync('tar', ['-xf', archive, '-C', into]); if (t.status !== 0) run('unzip', ['-q', '-o', archive, '-d', into]); }
+  else run('tar', ['-xzf', archive, '-C', into, `--strip-components=${strip}`]);
+}
+/** Keep only what compiling needs from the big WASI SDK (clang, wasm-ld, runtime libraries, wasm32-wasi sysroot): the full SDK is >1 GB on Windows. */
+function pruneWasi(dir) {
+  const keepBin = /^(clang|clang\+\+|clang-\d+|wasm-ld|lld|ld\.lld)(\.exe)?$|\.(dll|dylib|so[\d.]*)$/;
+  const bin = join(dir, 'bin'); for (const f of existsSync(bin) ? readdirSync(bin) : []) if (!keepBin.test(f)) rmSync(join(bin, f), { recursive: true, force: true });
+  const lib = join(dir, 'lib'); for (const f of existsSync(lib) ? readdirSync(lib) : []) if (f !== 'clang' && !/\.(dll|dylib|so[\d.\-a-z]*)$/.test(f) && !/^wasm32-wasi$/.test(f)) rmSync(join(lib, f), { recursive: true, force: true });
+  const sys = join(dir, 'share/wasi-sysroot'); if (existsSync(sys)) { for (const g of ['include', 'lib']) { const d = join(sys, g); for (const f of existsSync(d) ? readdirSync(d) : []) if (f !== 'wasm32-wasi') rmSync(join(d, f), { recursive: true, force: true }); } }
+  for (const f of existsSync(join(dir, 'share')) ? readdirSync(join(dir, 'share')) : []) if (f !== 'wasi-sysroot') rmSync(join(dir, 'share', f), { recursive: true, force: true });
+}
+const du = (p) => { let n = 0; for (const f of readdirSync(p)) { const q = join(p, f); const s = statSync(q); n += s.isDirectory() ? du(q) : s.size; } return n; };
+
+const comps = lock.components.filter((c) => c.artifacts?.[PLATFORM]);
+if (PRINT) {
+  for (const c of comps) { const a = c.artifacts[PLATFORM]; const p = await download(a); console.log(`PIN ${c.id} ${PLATFORM} ${a.file} sha256=${sha(p)} size=${statSync(p).size} lock=${a.sha256 === sha(p) ? 'OK' : a.sha256}`); }
+  process.exit(0);
+}
+rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
+const done = [];
+for (const c of comps) {
+  const a = c.artifacts[PLATFORM];
+  if (/^PENDING/.test(a.sha256)) throw new Error(`${c.id} (${PLATFORM}) has no pinned sha256 yet: run with --print-hashes, review, and pin it in tools/deps.lock.json`);
+  const p = await download(a); const got = sha(p); if (got !== a.sha256) throw new Error(`checksum mismatch for ${a.file}: expected ${a.sha256}, got ${got}`);
+  const into = join(OUT, c.id === 'wasi-sdk' ? 'wasi-sdk' : c.id); extract(p, into, a.strip ?? 0);
+  if (c.id === 'wasi-sdk') pruneWasi(into);
+  if (a.primary && !existsSync(join(into, a.primary))) throw new Error(`${c.id}: ${a.primary} missing after unpacking`);
+  done.push({ id: c.id, version: c.version, file: a.file, sha256: a.sha256 });
+}
+// AVR core + approved libraries through the pinned arduino-cli, into the bundled data folders
+const cli = join(OUT, 'arduino-cli', exe('arduino-cli')); const env = { ...process.env, ARDUINO_DIRECTORIES_DATA: join(OUT, 'arduino15'), ARDUINO_DIRECTORIES_USER: join(OUT, 'arduino-user'), ARDUINO_DIRECTORIES_DOWNLOADS: join(CACHE, 'arduino-staging') };
+const core = lock.components.find((c) => c.installer === 'arduino-core'), libs = lock.components.find((c) => c.installer === 'arduino-libs');
+if (existsSync(cli) && core) {
+  run(cli, ['core', 'update-index'], { env }); run(cli, ['core', 'install', core.core], { env }); run(cli, ['lib', 'update-index'], { env });
+  for (const l of libs?.libs ?? []) run(cli, ['lib', 'install', l], { env });
+  rmSync(join(CACHE, 'arduino-staging'), { recursive: true, force: true }); done.push({ id: core.id, version: core.version }, { id: libs?.id, version: libs?.version });
+}
+writeFileSync(join(OUT, '.les-bundle.json'), JSON.stringify({ schema: 1, platform: PLATFORM, lockSha256: createHash('sha256').update(lockText).digest('hex'), components: done, builtAt: new Date().toISOString() }, null, 1));
+console.log(`assembled ${done.length} components for ${PLATFORM} into ${OUT} (${Math.round(du(OUT) / 1e6)} MB)`);
