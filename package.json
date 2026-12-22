@@ -20,7 +20,7 @@
     "test:e2e:matrix": "node tests/e2e/run-matrix.mjs 13",
     "license:check": "node tools/license-inventory.mjs --check",
     "test:release": "node tools/test-release.mjs",
-    "test:firebase": "cd firebase && firebase emulators:exec --only firestore --project demo-les 'node --test test/rules.test.mjs'",
+    "test:firebase": "cd firebase && firebase emulators:exec --only firestore --project demo-les 'node --test test/rules.test.mjs test/roles.test.mjs'",
     "release:check": "node tools/check-release-config.mjs"
   },
   "homepage": "https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator",
