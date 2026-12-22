@@ -66,3 +66,8 @@ No generative AI in AutoFix; never rewrite student firmware; never present mock 
 - Export record (`RecordExport.tsx`, `recordDoc.ts`, `zipStore.ts`, `record/template.json` packed by `tools/pack-record-template.mjs` from the faculty .docx; host command `export_record`). Register number must match `^URK[A-Z0-9]{4,12}$`.
 - Wires store the dragged path as Wokwi `h<n>/v<n>` route tokens (`wireRoute.ts`).
 - Open: faculty review of the 15 practicums' text; confirm CO text; desktop e2e for Export record not written/run.
+
+## Practicum codes (2026-12-22)
+- 15 practicums x 7 classes (A–G) = 105 secret codes. `tools/gen-practicum-codes.mjs` writes `apps/desktop/src/practicumCodes.json` (salt + SHA-256 hashes only, committed) and the plain codes to `~/LES-practicum-codes.csv` (mode 600, outside the repo; never commit or share). It refuses to overwrite without `--force` (that invalidates every code already handed out).
+- Locked: Home EXP 1–15 cards, the Practicum picker, lab examples (lab1…lab15), engine experiments (motor/traffic/counter/vibrms/vibalarm) and ARM programs. A code is bound to one practicum and one class; entering it stores an unlock (with an integrity token) in localStorage. The class of the code used is printed on the exported record ("Practicum No.3 (Class B)") so faculty can spot a student using another class's code. Wrong codes slow down (30 s doubling after 5).
+- Limits: offline deterrent, not tamper-proof; a code can still be shared by students. Desktop e2e (`tests/e2e`) was written before the lock and is not updated for it.

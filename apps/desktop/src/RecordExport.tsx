@@ -10,7 +10,7 @@ import tpl from './record/template.json';
 
 const today = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`; };
 
-export function RecordExport({ practicum, files, defaultName, onClose }: { practicum: number; files: { name: string; content: string }[]; defaultName: string; onClose: () => void }) {
+export function RecordExport({ practicum, cls, files, defaultName, onClose }: { practicum: number; cls?: string; files: { name: string; content: string }[]; defaultName: string; onClose: () => void }) {
   const [name, setName] = useState(defaultName); const [reg, setReg] = useState('');
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [touched, setTouched] = useState(false);
   const v = validateStudent(name, reg); const p = practicumByNumber(practicum);
@@ -19,7 +19,7 @@ export function RecordExport({ practicum, files, defaultName, onClose }: { pract
     try {
       const svg = document.querySelector<SVGSVGElement>('.wokwi-canvas svg[role="application"]'); const c = svg ? circuitSvgMarkup(svg) : null;
       const circuitPng = c ? await svgToPng(c.markup, c.bounds.w, c.bounds.h) : null;
-      const bytes = buildRecordDocx({ practicum: p, name: v.name, reg: v.reg, date: today(), files, circuitPng }, templateFromJson(tpl));
+      const bytes = buildRecordDocx({ practicum: p, name: v.name, reg: v.reg, date: today(), cls, files, circuitPng }, templateFromJson(tpl));
       setMsg(`Saved: ${await saveRecord(bytes)}`);
     } catch (e) { setMsg(`Export failed: ${e instanceof Error ? e.message : String(e)}`); } finally { setBusy(false); }
   };

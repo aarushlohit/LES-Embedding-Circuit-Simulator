@@ -59,6 +59,11 @@ test('practicum content, student identity and date are filled; nothing from the 
   assert.doesNotMatch(z.text('docProps/core.xml'), /wilson kenny/i); assert.match(z.text('docProps/core.xml'), /Asha K/);
 });
 
+test('the class whose code unlocked the practicum is printed on the record', () => {
+  assert.ok(plain(unzipAll(buildRecordDocx(input({ cls: 'C' }), template)).text('word/document.xml')).includes('Practicum No.7 (Class C)'));
+  assert.ok(plain(unzipAll(buildRecordDocx(input(), template)).text('word/document.xml')).includes('Practicum No.7'));
+});
+
 test('every practicum builds into a document without sample leftovers', () => {
   for (const p of PRACTICUMS) { const t = plain(unzipAll(buildRecordDocx(input({ practicum: p }), template)).text('word/document.xml')); assert.ok(t.includes(`Practicum No.${p.n}`)); assert.ok(t.includes(p.title)); assert.doesNotMatch(t, /BMI|ReactJS|useState/); }
 });

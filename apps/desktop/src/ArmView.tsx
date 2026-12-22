@@ -21,8 +21,9 @@ const regName = (i: number) => (i === 13 ? 'R13 (SP)' : i === 14 ? 'R14 (LR)' : 
 const MODES: Record<number, string> = { 0x10: 'User', 0x11: 'FIQ', 0x12: 'IRQ', 0x13: 'Supervisor (SVC)', 0x17: 'Abort', 0x1b: 'Undefined', 0x1f: 'System' };
 const mode = (psr: number) => MODES[psr & 0x1f] ?? `0x${(psr & 0x1f).toString(16)}`;
 
-export function ArmView({ available, initial, qemu }: { available?: Capability; initial?: string; qemu?: Capability }) {
-  const [fixture, setFixture] = useState<string>(FIXTURES.some((f) => f.id === initial) ? (initial as string) : 'exp07');
+export function ArmView({ available, initial, qemu, allowed = () => true }: { available?: Capability; initial?: string; qemu?: Capability; /** practicum lock: which programs may run */ allowed?: (fixtureId: string) => boolean }) {
+  const first = FIXTURES.find((f) => allowed(f.id))?.id ?? 'exp07';
+  const [fixture, setFixture] = useState<string>(FIXTURES.some((f) => f.id === initial && allowed(f.id)) ? (initial as string) : first);
   const [out, setOut] = useState<ArmOut | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,7 +32,7 @@ export function ArmView({ available, initial, qemu }: { available?: Capability; 
     try { setOut(fixture === 'exp09' ? await call<ArmOut>('arm_exceptions') : await call<ArmOut>('arm_run', { fixture })); } catch (e) { setOut(null); setErr(String(e)); } finally { setBusy(false); }
   };
   const isQ = fixture === 'exp09';
-  const ok = inTauri() && (isQ ? qemu : available)?.available === true;
+  const ok = inTauri() && allowed(fixture) && (isQ ? qemu : available)?.available === true;
   // Only the steps where the LED pins changed (the trace has one entry per GPIO write).
   const ledChanges = out?.leds?.filter((l, i, a) => i === 0 || a[i - 1].leds !== l.leds) ?? [];
   return (
@@ -39,7 +40,7 @@ export function ArmView({ available, initial, qemu }: { available?: Capability; 
       <div className={`card ${ok ? '' : 'unavailable'}`}>
         <div className="row">
           <select aria-label="Program" value={fixture} onChange={(e) => { setFixture(e.target.value); setOut(null); setErr(null); }}>
-            {FIXTURES.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            {FIXTURES.map((f) => <option key={f.id} value={f.id} disabled={!allowed(f.id)}>{allowed(f.id) ? '' : '🔒 '}{f.name}</option>)}
           </select>
           <button className="pill primary" onClick={run} disabled={!ok || busy}>{busy ? 'Running…' : 'Run'}</button>
           {out && out.steps > 0 && <span className="status num">{out.steps} steps</span>}

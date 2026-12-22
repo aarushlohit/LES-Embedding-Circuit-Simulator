@@ -19,6 +19,9 @@ import { EXAMPLES, exampleById } from './examples.ts';
 import { InfoTab } from './InfoTab.tsx';
 import { PRACTICUMS, BLANK_SKETCH } from './practicum.ts';
 import { RecordExport } from './RecordExport.tsx';
+import { CodeGate } from './CodeGate.tsx';
+import codeTable from './practicumCodes.json';
+import { loadUnlocks, saveUnlock, practicumOfExample, practicumOfExperiment, practicumOfFixture, type CodeTable } from './practicumLock.ts';
 import { infoKeyFor } from './experimentInfo.ts';
 import { LAB_LIST } from './labs.ts';
 import { SketchEditor } from './SketchEditor.tsx';
@@ -84,7 +87,13 @@ function Shell({ user }: { user: User }) {
   const [drawer, setDrawer] = useState<Drawer>('none');
   const toggleDrawer = (d: Drawer) => setDrawer((cur) => (cur === d ? 'none' : d));
   const [pane, setPane] = useState<string>('sim');
-  const openExp = (id: Exp) => { setPracticum(null); setExp(id); setPane('sim'); setView('workspace'); };
+  // Practicum codes: every practicum (Home EXP cards, the Practicum picker, lab examples, engine experiments) opens only after its class code was entered once on this computer.
+  const [unlocks, setUnlocks] = useState<Record<number, string>>({}); const unlocksRef = useRef<Record<number, string>>({});
+  useEffect(() => { void loadUnlocks(localStorage, codeTable as CodeTable).then((u) => { unlocksRef.current = { ...u, ...unlocksRef.current }; setUnlocks(unlocksRef.current); }); }, []);
+  const [gateFor, setGateFor] = useState<{ n: number; then: () => void } | null>(null);
+  const gate = (n: number | null, then: () => void) => { if (n === null || unlocksRef.current[n]) then(); else setGateFor({ n, then }); };
+  const locked = (n: number | null) => n !== null && !unlocks[n];
+  const openExp = (id: Exp) => gate(practicumOfExperiment(id), () => { setPracticum(null); setExp(id); setPane('sim'); setView('workspace'); });
   const [exp, setExp] = useState<Exp>(pref('experiment', 'blink') as Exp);
   const [moreGraphs, setMoreGraphs] = useState(false);
   useEffect(() => { try { localStorage.setItem('les.experiment', exp); } catch { /* preference only */ } }, [exp]);
@@ -166,7 +175,8 @@ function Shell({ user }: { user: User }) {
   /** Practicum mode: 1..15 while a practicum is open (empty circuit, empty sketch, procedure in Info); null otherwise. */
   const [practicum, setPracticum] = useState<number | null>(null);
   const [newOpen, setNewOpen] = useState(false); const [recordOpen, setRecordOpen] = useState(false);
-  const startPracticum = (n: number) => {
+  const startPracticum = (n: number) => gate(n, () => beginPracticum(n));
+  const beginPracticum = (n: number) => {
     const dirty = history.state.components.length > 0 || sketch.trim() !== BLANK_SKETCH.trim();
     if (dirty && practicum !== null && !window.confirm('Switch practicum? Your current circuit and code in the editor will be replaced (save the project first if you need it).')) return;
     const r = importWokwi('{"version":1,"parts":[],"connections":[]}'); if (!r.ok) return;
@@ -181,6 +191,7 @@ function Shell({ user }: { user: User }) {
     setExp('sandbox'); setPane('sketch'); setView('workspace');
   };
   const loadExample = (id: string) => {
+    const pn = practicumOfExample(id); if (pn !== null && !unlocksRef.current[pn]) { setGateFor({ n: pn, then: () => loadExample(id) }); return; }
     setPracticum(null);
     const ex = exampleById(id); const r = importWokwi(JSON.stringify(ex.circuit)); if (!r.ok) return; setLoadedExample(id);
     sim.stop(); sim.setNet({ wifi: true, broker: true }); history.apply(`Load example ${ex.name}`, () => r.circuit); bump(); setSketch(ex.sketch); setAux([]); setActiveFile(MAIN_FILE); setExtra(ex.sketches ?? {}); setExtraMode(ex.extraModes ?? {}); setExecPref('auto'); setProjectName(ex.id); setFitKey((k) => k + 1);
@@ -264,15 +275,15 @@ function Shell({ user }: { user: User }) {
                 </select></label>
               <label className="note" style={{ display: 'grid', gap: 4 }}>Practicum (nothing pre-built; step-by-step procedure in the Info tab)
                 <select className="field" aria-label="Practicum" value="" onChange={(e) => { if (e.target.value) startPracticum(Number(e.target.value)); }}>
-                  <option value="">Choose a practicum…</option>{PRACTICUMS.map((p) => <option key={p.n} value={p.n}>Practicum {p.n} — {p.title}</option>)}
+                  <option value="">Choose a practicum…</option>{PRACTICUMS.map((p) => <option key={p.n} value={p.n}>{locked(p.n) ? '🔒 ' : ''}Practicum {p.n} — {p.title}</option>)}
                 </select></label>
             </div>}
           </div>
           <h2 className="wokwi-section-title">Lab manual · 25CS211 Embedded Systems</h2>
           <div className="wokwi-grid" aria-label="Lab manual practicals">
             {LAB_LIST.map((l) => (
-              <button key={l.n} className="wokwi-card" disabled={!!l.needs && cap(l.needs)?.available !== true} title={l.needs && cap(l.needs)?.available !== true ? `Not available on this computer: ${cap(l.needs)?.detail ?? 'requires the desktop host'}` : undefined} style={l.needs && cap(l.needs)?.available !== true ? { opacity: 0.55, cursor: 'not-allowed' } : undefined} onClick={() => { setArmProg(l.prog); if (l.sim) { loadExample(l.sim); setExp('sandbox'); setPane('sim'); setView('workspace'); } else openExp(l.exp as Exp); }}>
-                <div className="wokwi-card-art"><span className="wokwi-chip">EXP {l.n}</span></div>
+              <button key={l.n} className="wokwi-card" disabled={!!l.needs && cap(l.needs)?.available !== true} title={l.needs && cap(l.needs)?.available !== true ? `Not available on this computer: ${cap(l.needs)?.detail ?? 'requires the desktop host'}` : undefined} style={l.needs && cap(l.needs)?.available !== true ? { opacity: 0.55, cursor: 'not-allowed' } : undefined} onClick={() => gate(parseInt(String(l.n), 10), () => { setArmProg(l.prog); if (l.sim) { loadExample(l.sim); setExp('sandbox'); setPane('sim'); setView('workspace'); } else openExp(l.exp as Exp); })}>
+                <div className="wokwi-card-art"><span className="wokwi-chip">EXP {l.n}{locked(parseInt(String(l.n), 10)) ? ' 🔒' : ''}</span></div>
                 <div className="wokwi-card-foot"><b>{l.name}</b><small>{l.sub}</small></div>
               </button>
             ))}
@@ -294,7 +305,8 @@ function Shell({ user }: { user: User }) {
         </main>
       )}
 
-      {recordOpen && practicum !== null && <RecordExport practicum={practicum} defaultName={user.name} files={[...files, ...Object.entries(extra).map(([id, content]) => ({ name: `${id}.ino`, content }))]} onClose={() => setRecordOpen(false)} />}
+      {gateFor && <CodeGate n={gateFor.n} table={codeTable as CodeTable} onClose={() => setGateFor(null)} onUnlocked={(cls) => { const g = gateFor; unlocksRef.current = { ...unlocksRef.current, [g.n]: cls }; setUnlocks(unlocksRef.current); void saveUnlock(localStorage, codeTable as CodeTable, g.n, cls); setGateFor(null); g.then(); }} />}
+      {recordOpen && practicum !== null && <RecordExport practicum={practicum} cls={unlocks[practicum]} defaultName={user.name} files={[...files, ...Object.entries(extra).map(([id, content]) => ({ name: `${id}.ino`, content }))]} onClose={() => setRecordOpen(false)} />}
       {view === 'workspace' && <main className="main wokwi-split">
           <section className="content wokwi-left" aria-label="Workspace">
             <div className="wokwi-subtabs">
@@ -306,8 +318,8 @@ function Shell({ user }: { user: User }) {
               <button className={`subtab ${pane === 'info' ? 'on' : ''}`} onClick={() => setPane('info')} title="What this experiment teaches, how to run it, how it is wired and what the simulator can claim">Info</button>
               <span className="spacer" />
               {practicum !== null && <button className="pill primary" onClick={() => setRecordOpen(true)} title="Fill the practicum record and append your circuit and code">Export record</button>}
-              <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Choose an experiment" value={exp} onChange={(e) => { setExp(e.target.value as Exp); setPane('sim'); }}>
-                {EXPERIMENTS.map((e) => <option key={e.id} value={e.id}>{e.name} — {e.sub}</option>)}
+              <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Choose an experiment" value={exp} onChange={(e) => { const id = e.target.value as Exp; gate(practicumOfExperiment(id), () => { setExp(id); setPane('sim'); }); }}>
+                {EXPERIMENTS.map((e) => <option key={e.id} value={e.id}>{locked(practicumOfExperiment(e.id)) ? '🔒 ' : ''}{e.name} — {e.sub}</option>)}
               </select>
             </div>
             {pane === 'sketch' && (() => {
@@ -428,7 +440,7 @@ function Shell({ user }: { user: User }) {
               <GraphPanel title="RC charging — capacitor voltage" run={rc.run} ids={rc.run ? [...rc.run.channels.keys()].filter((k) => k.includes('v_c')) : []} liveWindowS={1e9}
                 reference={rcReference(rc.params)} />
             </>}
-            {exp === 'arm' && <ArmView key={armProg ?? 'exp07'} initial={armProg} available={cap('arm')} qemu={cap('arm-qemu')} />}
+            {exp === 'arm' && <ArmView key={`${armProg ?? 'exp07'}:${Object.keys(unlocks).join(',')}`} allowed={(f) => !!unlocks[practicumOfFixture(f)]} initial={armProg} available={cap('arm')} qemu={cap('arm-qemu')} />}
             {(exp === 'traffic' || exp === 'counter') && <>
               <div className="section"><h3>{exp === 'traffic' ? 'Traffic light · VHDL' : '4-bit counter · VHDL'}</h3>
                 <div className={`card ${cap('ghdl')?.available === false || !inTauri() ? 'unavailable' : ''}`}>
