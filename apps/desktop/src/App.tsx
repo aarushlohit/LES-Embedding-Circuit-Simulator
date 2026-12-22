@@ -21,7 +21,8 @@ import { PRACTICUMS, BLANK_SKETCH } from './practicum.ts';
 import { RecordExport } from './RecordExport.tsx';
 import { CodeGate } from './CodeGate.tsx';
 import { AdminPanel } from './AdminPanel.tsx';
-import { logEvent, setActor } from './activityLog.ts';
+import { logEvent, setActor, onEventLogged } from './activityLog.ts';
+import { flush, telemetryStatus, hasConsent, syncError } from './activitySync.ts';
 import codeTable from './practicumCodes.json';
 import { loadUnlocks, saveUnlock, practicumOfExample, practicumOfExperiment, practicumOfFixture, type CodeTable } from './practicumLock.ts';
 import { infoKeyFor } from './experimentInfo.ts';
@@ -92,6 +93,15 @@ function Shell({ user }: { user: User }) {
   // Practicum codes: every practicum (Home EXP cards, the Practicum picker, lab examples, engine experiments) opens only after its class code was entered once on this computer.
   const [unlocks, setUnlocks] = useState<Record<number, string>>({}); const unlocksRef = useRef<Record<number, string>>({});
   useEffect(() => { void loadUnlocks(localStorage, codeTable as CodeTable).then((u) => { unlocksRef.current = { ...u, ...unlocksRef.current }; setUnlocks(unlocksRef.current); }); }, []);
+  // Class activity sync: only when this build has a server configured and the student agreed at onboarding (activitySync.ts). Footer says which.
+  const [sync, setSync] = useState('');
+  useEffect(() => {
+    let alive = true; let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = async () => { const st = await telemetryStatus(); if (!alive) return; if (!st.enabled || !hasConsent(localStorage)) { setSync(''); return; } const n = await flush(); if (alive) setSync(syncError() ? `Class activity sync to ${st.server}: waiting (${syncError().slice(0, 60)})` : `Class activity is shared with ${st.server}${n ? ` · ${n} sent` : ''}`); };
+    onEventLogged(() => { clearTimeout(timer); timer = setTimeout(() => void run(), 4000); });
+    void run(); const iv = setInterval(() => void run(), 60_000);
+    return () => { alive = false; clearTimeout(timer); clearInterval(iv); onEventLogged(() => {}); };
+  }, []);
   const [gateFor, setGateFor] = useState<{ n: number; then: () => void } | null>(null);
   const gate = (n: number | null, then: () => void) => { if (n === null || unlocksRef.current[n]) then(); else setGateFor({ n, then }); };
   const locked = (n: number | null) => n !== null && !unlocks[n];
@@ -479,7 +489,7 @@ function Shell({ user }: { user: User }) {
 
       <footer className="statusbar glass" role="contentinfo">
         <span className="credit">{PRODUCT.credit}</span><span>{PRODUCT.name} {PRODUCT.version}</span>
-        <span className="spacer" /><span>{inTauri() ? 'Desktop host connected' : 'Browser preview — host features unavailable'}</span><span>Offline · no telemetry is sent</span>
+        <span className="spacer" /><span>{inTauri() ? 'Desktop host connected' : 'Browser preview — host features unavailable'}</span><span>{sync || 'Offline · no telemetry is sent'}</span>
       </footer>
     </div>
   );

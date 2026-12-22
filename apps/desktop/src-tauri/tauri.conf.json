@@ -47,6 +47,7 @@
       "../../../docs/legal/license-texts": "legal/license-texts",
       "../../../packaging/CREDIT.txt": "legal/CREDIT.txt",
       "../../../packaging/offline-bundle.pub": "legal/offline-bundle.pub",
+      "../../../packaging/telemetry.json": "telemetry.json",
       "../../../engines/arm/fw/build": "arm-fw"
     },
     "publisher": "AarushLohit",

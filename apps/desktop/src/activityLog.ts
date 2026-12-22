@@ -15,10 +15,13 @@ export function appendEvent(s: Store, e: ActivityEvent): void {
 export const clearEvents = (s: Store): void => { try { s.setItem(KEY, '[]'); } catch { /* ignore */ } };
 
 let actor = { name: '', cls: '' };
+let onLogged: (() => void) | undefined;
+export const onEventLogged = (f: () => void): void => { onLogged = f; };
 export const setActor = (name: string, cls: string): void => { actor = { name, cls }; };
 /** Record an event for the signed-in student (no-op until sign-in). */
 export function logEvent(type: EventType, practicum?: number, detail?: string): void {
   try { appendEvent(localStorage, { t: Date.now(), type, name: actor.name, cls: actor.cls, practicum, detail }); } catch { /* no storage (tests, privacy mode) */ }
+  onLogged?.();
 }
 
 export type StudentRow = { name: string; cls: string; lastSeen: number; signins: number; unlocked: number[]; exports: number; wrong: number };

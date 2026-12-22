@@ -28,6 +28,8 @@
     "allow-export-text",
     "allow-export-png",
     "allow-export-record",
+    "allow-telemetry-config",
+    "allow-telemetry-send",
     "allow-export-context",
     "allow-project-list",
     "allow-project-load",

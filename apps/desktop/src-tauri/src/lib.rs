@@ -19,6 +19,7 @@ pub mod motor_run;
 pub mod lesproj;
 pub mod projects;
 mod exports;
+mod telemetry;
 pub mod tools;
 mod acl_test;
 
@@ -73,6 +74,8 @@ pub fn run() {
             projects::export_text,
             exports::export_png,
             exports::export_record,
+            telemetry::telemetry_config,
+            telemetry::telemetry_send,
             exports::export_context,
             projects::project_list,
             projects::project_load,

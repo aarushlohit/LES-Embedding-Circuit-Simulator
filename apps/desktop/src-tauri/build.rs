@@ -26,6 +26,8 @@ fn main() {
         "export_text",
         "export_png",
         "export_record",
+        "telemetry_config",
+        "telemetry_send",
         "export_context",
         "project_list",
         "project_load",
