@@ -27,6 +27,8 @@ fn main() {
         "export_png",
         "export_record",
         "telemetry_config",
+        "compile_policy",
+        "set_unsandboxed_compile",
         "telemetry_send",
         "export_context",
         "project_list",

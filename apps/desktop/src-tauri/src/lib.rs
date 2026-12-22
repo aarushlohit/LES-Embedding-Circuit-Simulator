@@ -75,6 +75,8 @@ pub fn run() {
             exports::export_png,
             exports::export_record,
             telemetry::telemetry_config,
+            tools::compile_policy,
+            tools::set_unsandboxed_compile,
             telemetry::telemetry_send,
             exports::export_context,
             projects::project_list,

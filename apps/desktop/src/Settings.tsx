@@ -1,6 +1,7 @@
 // Settings: signed updates. Nothing is downloaded or installed without an explicit click and a confirmation. Created by AarushLohit.
 import { useEffect, useReducer, useRef } from 'react';
 import { call, inTauri } from './host.ts';
+import { CompilePolicy } from './CompilePolicy.tsx';
 import { fmtBytes, initial, percent, reduce, type Check } from './updaterState.ts';
 
 export function Settings() {
@@ -44,6 +45,7 @@ export function Settings() {
       {s.error && <p className="note canvas-err" role="alert">{s.check?.state === 'offline' ? 'Offline: ' : ''}{s.error}</p>}
       {s.phase === 'available' && s.check?.notes && <><h3>Release notes</h3><pre className="notes">{s.check.notes}</pre></>}
       <p className="note">Updates are signed by the publisher; packages that fail verification, announce a different version than they were signed for, or are not newer than this version are rejected. Created by AarushLohit.</p>
+      <CompilePolicy />
     </section>
   );
 }

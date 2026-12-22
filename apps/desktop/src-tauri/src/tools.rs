@@ -86,7 +86,7 @@ impl Drop for JobSlot {
 }
 
 /// Environment passed to engines: nothing inherited except the variables an allowlisted tool needs to find its own files.
-const PASS_ENV: &[&str] = &["PATH", "LD_LIBRARY_PATH", "SPICE_LIB_DIR", "SPICE_SCRIPTS", "GHDL_PREFIX", "ARDUINO_DIRECTORIES_DATA", "ARDUINO_DIRECTORIES_USER", "ARDUINO_DIRECTORIES_DOWNLOADS"];
+const PASS_ENV: &[&str] = &["PATH", "LD_LIBRARY_PATH", "SPICE_LIB_DIR", "SPICE_SCRIPTS", "GHDL_PREFIX", "ARDUINO_DIRECTORIES_DATA", "ARDUINO_DIRECTORIES_USER", "ARDUINO_DIRECTORIES_DOWNLOADS", "SystemRoot", "SYSTEMROOT", "windir", "TEMP", "TMP", "PATHEXT"];
 
 fn drain<R: Read + Send + 'static>(r: R) -> std::thread::JoinHandle<(Vec<u8>, bool)> {
     std::thread::spawn(move || {
@@ -217,9 +217,30 @@ pub fn confine_args(c: &Confine, cwd: &Path, env: &[(String, std::ffi::OsString)
 }
 
 pub fn run_confined(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Option<&Path>, c: &Confine) -> Result<(bool, String), String> {
-    sandbox_available()?;
-    run_inner(bin, args, cwd, timeout, stdin, Some(c))
+    if cfg!(target_os = "linux") {
+        sandbox_available()?;
+        return run_inner(bin, args, cwd, timeout, stdin, Some(c));
+    }
+    // Windows and macOS have no OS-level sandbox for compilers in this release. Compiling a student's own code there is OFF by default; an explicit,
+    // warned opt-in (Settings) runs the compiler with a cleared environment, a private job folder and a timeout, but WITHOUT isolation from the user's files.
+    if unsandboxed_enabled() { return run_inner(bin, args, cwd, timeout, stdin, None); }
+    Err("SANDBOX_UNAVAILABLE: compiling your own code is turned off on this operating system because no OS-level sandbox is available here. The bundled examples and the circuit simulator work normally. You can enable unsandboxed compiling in Settings if you trust the code you compile.".into())
 }
+
+/// Windows/macOS only: explicit opt-in marker kept in the per-user data folder. Always false on Linux (which uses bubblewrap).
+pub fn unsandboxed_enabled() -> bool { !cfg!(target_os = "linux") && crate::deps::data_dir().join("allow-unsandboxed-compile").is_file() }
+pub fn set_unsandboxed(on: bool) -> Result<(), String> {
+    if cfg!(target_os = "linux") { return Err("this computer uses the bubblewrap sandbox; there is nothing to enable".into()); }
+    let p = crate::deps::data_dir().join("allow-unsandboxed-compile");
+    if on { std::fs::create_dir_all(crate::deps::data_dir()).map_err(|e| e.to_string())?; std::fs::write(&p, b"1\n").map_err(|e| e.to_string()) }
+    else { match std::fs::remove_file(&p) { Ok(()) => Ok(()), Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()), Err(e) => Err(e.to_string()) } }
+}
+#[derive(serde::Serialize)]
+pub struct CompilePolicy { pub os: &'static str, pub sandboxed: bool, pub unsandboxed_enabled: bool }
+#[tauri::command]
+pub fn compile_policy() -> CompilePolicy { CompilePolicy { os: std::env::consts::OS, sandboxed: cfg!(target_os = "linux") && sandbox_available().is_ok(), unsandboxed_enabled: unsandboxed_enabled() } }
+#[tauri::command]
+pub fn set_unsandboxed_compile(on: bool, confirmed: bool) -> Result<(), String> { if on && !confirmed { return Err("confirmation required".into()); } set_unsandboxed(on) }
 
 fn run_inner(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Option<&Path>, confine: Option<&Confine>) -> Result<(bool, String), String> {
     let input = match stdin {
@@ -669,3 +690,13 @@ mod tests {
     }
 }
 
+
+#[cfg(test)]
+mod policy_tests {
+    use super::*;
+    #[test]
+    fn linux_never_offers_the_unsandboxed_switch() {
+        if cfg!(target_os = "linux") { assert!(set_unsandboxed(true).is_err()); assert!(!unsandboxed_enabled()); }
+        assert!(set_unsandboxed_compile(true, false).is_err(), "enabling needs explicit confirmation");
+    }
+}

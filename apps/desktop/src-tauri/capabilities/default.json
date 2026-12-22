@@ -29,6 +29,8 @@
     "allow-export-png",
     "allow-export-record",
     "allow-telemetry-config",
+    "allow-compile-policy",
+    "allow-set-unsandboxed-compile",
     "allow-telemetry-send",
     "allow-export-context",
     "allow-project-list",
