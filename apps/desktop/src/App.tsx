@@ -20,6 +20,8 @@ import { InfoTab } from './InfoTab.tsx';
 import { PRACTICUMS, BLANK_SKETCH } from './practicum.ts';
 import { RecordExport } from './RecordExport.tsx';
 import { CodeGate } from './CodeGate.tsx';
+import { AdminPanel } from './AdminPanel.tsx';
+import { logEvent, setActor } from './activityLog.ts';
 import codeTable from './practicumCodes.json';
 import { loadUnlocks, saveUnlock, practicumOfExample, practicumOfExperiment, practicumOfFixture, type CodeTable } from './practicumLock.ts';
 import { infoKeyFor } from './experimentInfo.ts';
@@ -40,7 +42,7 @@ const LED_FIXTURE = { version: 1, author: 'AarushLohit', parts: [
   connections: [['uno:13', 'r1:1', 'green', []], ['r1:2', 'led1:A', 'green', []], ['led1:C', 'uno:GND.1', 'black', []]] };
 const initial = (() => { const r = importWokwi(JSON.stringify(LED_FIXTURE)); if (!r.ok) throw new Error('fixture invalid'); return r.circuit; })();
 
-type Drawer = 'none' | 'projects' | 'help' | 'about' | 'compilers' | 'settings';
+type Drawer = 'none' | 'projects' | 'help' | 'about' | 'compilers' | 'settings' | 'admin';
 type Exp = 'sandbox' | 'blink' | 'motor' | 'rc' | 'traffic' | 'counter' | 'vibrms' | 'vibalarm' | 'arm';
 /** Plain-language experiment list (one at a time keeps the screen simple). */
 const EXPERIMENTS: { id: Exp; name: string; sub: string }[] = [
@@ -74,7 +76,7 @@ export function App() {
   if (!user) return (
     <div className="app">
       <Suspense fallback={<main className="welcome" role="status" aria-live="polite"><div className="spinner" aria-hidden="true" /><p>Loading…</p></main>}>
-        <Welcome product={PRODUCT} onDone={setUser} />
+        <Welcome product={PRODUCT} onDone={(u) => { setActor(u.name, u.cls ?? ''); logEvent('signin'); setUser(u); }} />
       </Suspense>
       <footer className="statusbar glass" role="contentinfo"><span className="credit">{PRODUCT.credit}</span><span>{PRODUCT.name} {PRODUCT.version}</span><span className="spacer" /><span>{inTauri() ? 'Desktop host connected' : 'Browser preview — host features unavailable'}</span></footer>
     </div>);
@@ -177,6 +179,7 @@ function Shell({ user }: { user: User }) {
   const [newOpen, setNewOpen] = useState(false); const [recordOpen, setRecordOpen] = useState(false);
   const startPracticum = (n: number) => gate(n, () => beginPracticum(n));
   const beginPracticum = (n: number) => {
+    logEvent('practicum-start', n);
     const dirty = history.state.components.length > 0 || sketch.trim() !== BLANK_SKETCH.trim();
     if (dirty && practicum !== null && !window.confirm('Switch practicum? Your current circuit and code in the editor will be replaced (save the project first if you need it).')) return;
     const r = importWokwi('{"version":1,"parts":[],"connections":[]}'); if (!r.ok) return;
@@ -192,6 +195,7 @@ function Shell({ user }: { user: User }) {
   };
   const loadExample = (id: string) => {
     const pn = practicumOfExample(id); if (pn !== null && !unlocksRef.current[pn]) { setGateFor({ n: pn, then: () => loadExample(id) }); return; }
+    logEvent('example-open', pn ?? undefined, id);
     setPracticum(null);
     const ex = exampleById(id); const r = importWokwi(JSON.stringify(ex.circuit)); if (!r.ok) return; setLoadedExample(id);
     sim.stop(); sim.setNet({ wifi: true, broker: true }); history.apply(`Load example ${ex.name}`, () => r.circuit); bump(); setSketch(ex.sketch); setAux([]); setActiveFile(MAIN_FILE); setExtra(ex.sketches ?? {}); setExtraMode(ex.extraModes ?? {}); setExecPref('auto'); setProjectName(ex.id); setFitKey((k) => k + 1);
@@ -215,6 +219,7 @@ function Shell({ user }: { user: User }) {
           <button className={`pill ${drawer === 'help' ? 'primary' : ''}`} onClick={() => toggleDrawer('help')}>Help</button>
           <button className={`pill ${drawer === 'compilers' ? 'primary' : ''}`} onClick={() => toggleDrawer('compilers')}>Compilers{deps.some((d) => d.required && !d.installed) ? ' ●' : ''}</button>
           <button className={`pill ${drawer === 'settings' ? 'primary' : ''}`} onClick={() => toggleDrawer('settings')}>Settings</button>
+          <button className={`pill ${drawer === 'admin' ? 'primary' : ''}`} onClick={() => toggleDrawer('admin')}>Admin</button>
           <button className={`pill ${drawer === 'about' ? 'primary' : ''}`} onClick={() => toggleDrawer('about')}>About</button>
         </div>
         <span className="spacer" />
@@ -225,7 +230,7 @@ function Shell({ user }: { user: User }) {
         <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setDrawer('none')}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <strong>{{ projects: 'Projects', help: 'Help', about: 'About', compilers: 'Compilers', settings: 'Settings' }[drawer]}</strong>
+              <strong>{{ projects: 'Projects', help: 'Help', about: 'About', compilers: 'Compilers', settings: 'Settings', admin: 'Admin' }[drawer]}</strong>
               <button className="pill" onClick={() => setDrawer('none')}>Close</button>
             </div>
             {drawer === 'projects' && <>
@@ -240,6 +245,7 @@ function Shell({ user }: { user: User }) {
             {drawer === 'help' && <Help />}
             {drawer === 'compilers' && <Compilers deps={deps} refresh={refreshDeps} />}
             {drawer === 'settings' && <Settings />}
+            {drawer === 'admin' && <AdminPanel />}
             {drawer === 'about' && <About caps={caps} rt={rt} setRt={setRt} rm={rm} setRm={setRm} />}
           </div>
         </div>
@@ -305,7 +311,7 @@ function Shell({ user }: { user: User }) {
         </main>
       )}
 
-      {gateFor && <CodeGate n={gateFor.n} cls={user.cls} table={codeTable as CodeTable} onClose={() => setGateFor(null)} onUnlocked={(cls) => { const g = gateFor; unlocksRef.current = { ...unlocksRef.current, [g.n]: cls }; setUnlocks(unlocksRef.current); void saveUnlock(localStorage, codeTable as CodeTable, g.n, cls); setGateFor(null); g.then(); }} />}
+      {gateFor && <CodeGate n={gateFor.n} cls={user.cls} table={codeTable as CodeTable} onClose={() => setGateFor(null)} onUnlocked={(cls) => { const g = gateFor; unlocksRef.current = { ...unlocksRef.current, [g.n]: cls }; setUnlocks(unlocksRef.current); void saveUnlock(localStorage, codeTable as CodeTable, g.n, cls); setGateFor(null); logEvent('unlock', g.n); g.then(); }} />}
       {recordOpen && practicum !== null && <RecordExport practicum={practicum} cls={unlocks[practicum]} defaultName={user.name} files={[...files, ...Object.entries(extra).map(([id, content]) => ({ name: `${id}.ino`, content }))]} onClose={() => setRecordOpen(false)} />}
       {view === 'workspace' && <main className="main wokwi-split">
           <section className="content wokwi-left" aria-label="Workspace">

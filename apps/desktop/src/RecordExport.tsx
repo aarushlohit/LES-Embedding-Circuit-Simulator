@@ -6,6 +6,7 @@ import { validateStudent } from './studentId.ts';
 import { buildRecordDocx, templateFromJson } from './recordDoc.ts';
 import { circuitSvgMarkup, svgToPng } from './circuitImage.ts';
 import { saveRecord } from './host.ts';
+import { logEvent } from './activityLog.ts';
 import tpl from './record/template.json';
 
 const today = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`; };
@@ -20,7 +21,7 @@ export function RecordExport({ practicum, cls, files, defaultName, onClose }: { 
       const svg = document.querySelector<SVGSVGElement>('.wokwi-canvas svg[role="application"]'); const c = svg ? circuitSvgMarkup(svg) : null;
       const circuitPng = c ? await svgToPng(c.markup, c.bounds.w, c.bounds.h) : null;
       const bytes = buildRecordDocx({ practicum: p, name: v.name, reg: v.reg, date: today(), cls, files, circuitPng }, templateFromJson(tpl));
-      setMsg(`Saved: ${await saveRecord(bytes)}`);
+      const where = await saveRecord(bytes); logEvent('record-export', practicum, v.reg); setMsg(`Saved: ${where}`);
     } catch (e) { setMsg(`Export failed: ${e instanceof Error ? e.message : String(e)}`); } finally { setBusy(false); }
   };
   return (

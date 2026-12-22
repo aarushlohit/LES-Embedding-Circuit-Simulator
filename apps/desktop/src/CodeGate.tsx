@@ -1,6 +1,7 @@
 // Asks for the class's secret code for one practicum. Wrong codes slow down; the message never reveals whether the code belongs to another class.
 // Created by AarushLohit.
 import { useEffect, useState } from 'react';
+import { logEvent } from './activityLog.ts';
 import { verifyCode, retryDelayMs, type CodeTable } from './practicumLock.ts';
 
 let fails = 0, blockedUntil = 0; // per session; survives closing and re-opening the dialog
@@ -14,7 +15,7 @@ export function CodeGate({ n, table, cls, onUnlocked, onClose }: { n: number; cl
     try {
       const r = await verifyCode(table, n, code, cls);
       if (r.ok) { fails = 0; blockedUntil = 0; onUnlocked(r.cls); return; }
-      fails++; const d = retryDelayMs(fails); if (d) blockedUntil = Date.now() + d;
+      logEvent('wrong-code', n); fails++; const d = retryDelayMs(fails); if (d) blockedUntil = Date.now() + d;
       setMsg(`That code is not valid for Practicum ${n}${cls ? ` (Class ${cls})` : ''}. Ask your teacher for your class's code for this practicum.`); setCode('');
     } finally { setBusy(false); }
   };
