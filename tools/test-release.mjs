@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { evidenceKey } from './test-evidence.mjs';
+import { distHasTestCodeTable } from './check-release-config.mjs';
 const initialKey = evidenceKey();
 const ROOT = new URL('..', import.meta.url).pathname;
 // One node process per test file: node's junit reporter has no per-test file attribute, and the probe maps
@@ -60,9 +61,12 @@ const rust = [
 ];
 const e2e = [];
 if (FULL) {
-  e2e.push(step('build desktop (debug, no bundle)', 'bash', ['-c', 'cd apps/desktop && npm run build && cargo tauri build --debug --no-bundle']));
+  e2e.push(step('build desktop (production config, debug, no bundle)', 'bash', ['-c', 'cd apps/desktop && npm run build && cargo tauri build --debug --no-bundle']));
+  e2e.push({ name: 'production dist has no E2E test code table', ok: !distHasTestCodeTable(join(ROOT, 'apps/desktop/dist')) });
+  e2e.push(step('build E2E app (generated test codes, separate target)', 'node', ['tests/e2e/build-e2e-app.mjs']));
   const out = mkdtempSync(join(tmpdir(), 'les-e2e-gate-'));
   e2e.push(step('desktop E2E (Xvfb)', 'node', ['tests/e2e/run-matrix.mjs', '1', out]));
+  e2e.push(step('desktop lock + Word export E2E (Xvfb)', 'xvfb-run', ['-a', '-s', '-screen 0 1600x1000x24', 'env', '-u', 'WAYLAND_DISPLAY', 'GDK_BACKEND=x11', `LES_E2E_OUT=${join(out, 'lock-export')}`, 'node', 'tests/e2e/lock-export.e2e.mjs']));
   e2e.push({ ...step('locale matrix x3', 'node', ['tests/e2e/run-matrix.mjs', '3']), locale: true });
 }
 const unchanged = initialKey === evidenceKey();

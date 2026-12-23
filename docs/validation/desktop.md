@@ -6,6 +6,7 @@ Windows and macOS: **not built, not tested, no claims.** Linux build uses a dev 
   RC deck validation, timeout kill, project name/path refusal, atomic save/load and failed-save non-corruption).
 - Browser (headless Chromium via vite preview): AVR firmware runs in a Web Worker at ~real time (4.08 s sim in ~4 s host),
   D13 mean 2.517 V ≈ 50% duty; JSON apply, invalid-JSON diagnostics (E_UNKNOWN_PIN), undo/redo restoring canvas and JSON; 0 console errors.
+- **Build first:** the E2E suites run against `node tests/e2e/build-e2e-app.mjs` (production code, generated test practicum codes, own cargo target); see HANDOFF.md "E2E and the practicum lock" and the last section of capability-matrix.md. Lock and Word export are covered by `tests/e2e/lock-export.e2e.mjs`.
 - **Real app end-to-end** (`tests/e2e/desktop.e2e.mjs`, tauri-driver 2.2.0 + WebKitWebDriver 2.54.3, real `lohit-studio` binary):
   12 checks — attribution, host capabilities, live motor samples, parameter ACK with simulation time, pause freezes sim clock,
   stop, ngspice RC max = 4.966 V (= 5(1−e⁻⁵)), GHDL testbench + waveform channels with "HDL simulation" provenance,

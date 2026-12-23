@@ -35,7 +35,7 @@ for (let i = 0; i < PER; i++) {
   }
 }
 const by = CONFIGS.map((c) => { const r = runs.filter((x) => x.config === c.name); return { config: c.name, runs: r.length, passed: r.filter((x) => x.ok).length, langs: [...new Set(r.map((x) => x.navigatorLanguage))] }; });
-const summary = { when: new Date().toISOString(), app: process.env.LES_APP ?? 'apps/desktop/src-tauri/target/debug/lohit-studio', perConfig: PER, total: runs.length, passed: runs.filter((r) => r.ok).length, by, runs };
+const summary = { when: new Date().toISOString(), app: process.env.LES_APP ?? 'apps/desktop/src-tauri/target/e2e-build/debug/lohit-studio', perConfig: PER, total: runs.length, passed: runs.filter((r) => r.ok).length, by, runs };
 writeFileSync(join(OUT, 'matrix.json'), JSON.stringify(summary, null, 2));
 console.log(`\n| locale config | runs | passed | navigator.language |\n|---|---|---|---|`);
 for (const b of by) console.log(`| ${b.config} | ${b.runs} | ${b.passed} | ${b.langs.join(', ')} |`);

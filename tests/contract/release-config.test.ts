@@ -42,3 +42,15 @@ test('the Tauri CLI binds the app version into the signature (needed by requireS
     const sig = Buffer.from(readFileSync(join(d, 'p.bin.sig'), 'utf8'), 'base64').toString(); assert.match(sig, /\tversion:0\.2\.0/);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
+
+import { distHasTestCodeTable } from '../../tools/check-release-config.mjs';
+test('a frontend build containing the E2E test code table is detected; a clean one and a missing folder are not', () => {
+  const d = mkdtempSync(join(tmpdir(), 'les-dist-')); try {
+    assert.equal(distHasTestCodeTable(join(d, 'nope')), false);
+    writeFileSync(join(d, 'index.js'), 'const t={salt:"0123456789abcdef"}'); assert.equal(distHasTestCodeTable(d), false);
+    writeFileSync(join(d, 'index.js'), 'const t={salt:"e2e-test-salt-0123"}'); assert.equal(distHasTestCodeTable(d), true);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+test('the E2E build never writes into the production dist: gitignored, separate out dir', () => {
+  assert.ok(readFileSync('.gitignore', 'utf8').includes('apps/desktop/dist-e2e/')); assert.ok(readFileSync('apps/desktop/vite.config.ts', 'utf8').includes('codeTableBuild'));
+});

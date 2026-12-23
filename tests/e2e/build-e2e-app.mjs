@@ -1,0 +1,24 @@
+// Builds the desktop app for E2E with a freshly generated test code table. Created by AarushLohit.
+// usage: source tools/les-dev-env.sh && node tests/e2e/build-e2e-app.mjs
+// Output (all under the git-ignored src-tauri/target/e2e-build): the app, codes.json (plain TEST codes, mode 600), table.json (hashes).
+// The production `dist` and the normal debug build are not touched: the frontend goes to dist-e2e and cargo uses its own target dir.
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { generateE2eCodes } from './e2e-codes.mjs';
+
+const ROOT = new URL('../..', import.meta.url).pathname;
+const DESKTOP = join(ROOT, 'apps/desktop'), TARGET = join(DESKTOP, 'src-tauri/target/e2e-build');
+export const E2E_APP = join(TARGET, 'debug/lohit-studio'), E2E_CODES = join(TARGET, 'codes.json');
+if (import.meta.url === `file://${process.argv[1]}`) {
+  mkdirSync(TARGET, { recursive: true });
+  const { table, codes } = await generateE2eCodes();
+  const tablePath = join(TARGET, 'table.json');
+  writeFileSync(tablePath, JSON.stringify(table)); writeFileSync(E2E_CODES, JSON.stringify(codes), { mode: 0o600 }); chmodSync(E2E_CODES, 0o600);
+  const run = (cmd, args, opts) => { const r = spawnSync(cmd, args, { stdio: 'inherit', ...opts }); if (r.status !== 0) { console.error(`${cmd} ${args.join(' ')} failed (${r.status})`); process.exit(1); } };
+  rmSync(join(DESKTOP, 'dist-e2e'), { recursive: true, force: true });
+  run('npm', ['run', 'build'], { cwd: DESKTOP, env: { ...process.env, LES_E2E_CODE_TABLE: tablePath } });
+  run('cargo', ['tauri', 'build', '--debug', '--no-bundle', '--config', JSON.stringify({ build: { frontendDist: '../dist-e2e', beforeBuildCommand: '' } })],
+    { cwd: DESKTOP, env: { ...process.env, CARGO_TARGET_DIR: TARGET } });
+  console.log(`E2E app: ${E2E_APP}\nTest codes (generated for this build only): ${E2E_CODES}`);
+}

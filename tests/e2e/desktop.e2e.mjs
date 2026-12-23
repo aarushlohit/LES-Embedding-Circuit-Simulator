@@ -12,7 +12,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
-const APP = process.env.LES_APP ?? new URL('../../apps/desktop/src-tauri/target/debug/lohit-studio', import.meta.url).pathname;
+// The app under test is the E2E build (tests/e2e/build-e2e-app.mjs): the production code with a freshly generated TEST code table, so the
+// practicum lock is exercised, never bypassed. LES_APP / LES_E2E_CODES override the paths.
+const APP = process.env.LES_APP ?? new URL('../../apps/desktop/src-tauri/target/e2e-build/debug/lohit-studio', import.meta.url).pathname;
+const CODES_FILE = process.env.LES_E2E_CODES ?? new URL('../../apps/desktop/src-tauri/target/e2e-build/codes.json', import.meta.url).pathname;
+if (!existsSync(APP) || !existsSync(CODES_FILE)) throw new Error(`E2E app or its generated test codes missing (${APP}, ${CODES_FILE}). Run: source tools/les-dev-env.sh && node tests/e2e/build-e2e-app.mjs`);
+const TEST_CODES = JSON.parse(readFileSync(CODES_FILE, 'utf8'));
 const OUT = resolve(process.env.LES_E2E_OUT ?? mkdtempSync(join(tmpdir(), 'les-e2e-')));
 const HOME = join(OUT, 'home'), DATA = join(HOME, '.local/share'), CONF = join(HOME, '.config'), CACHE = join(HOME, '.cache'), DL = join(HOME, 'Downloads');
 for (const d of [DATA, CONF, CACHE, DL]) mkdirSync(d, { recursive: true, mode: 0o700 });
@@ -99,6 +104,22 @@ try {
     await js(`const s=document.querySelector('select[aria-label="Class code"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'B'); s.dispatchEvent(new Event('change',{bubbles:true}));`);
     assert.ok(await click('Continue as guest (offline)'));
     await until('greeting', `return document.querySelector('.greeting')?.textContent`, (t) => t === 'Welcome, Asha!');
+  });
+  await check('practicum lock: every practicum starts locked and unlocks through the real code gate with this build\'s test codes (guest class B)', async () => {
+    const home = async () => { await js(`const c=[...document.querySelectorAll('.modal-head button')].find(x=>x.textContent.trim()==='Close'); if(c) c.click(); [...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Home')?.click()`); await until('home', `return !!document.querySelector('.greeting')`); };
+    const lockedNow = async () => { await home(); if (!(await js(`return !!document.querySelector('select[aria-label="Practicum"]')`))) assert.ok(await click('+ New project')); return js(`return [...document.querySelectorAll('select[aria-label="Practicum"] option')].slice(1).filter(o=>o.textContent.startsWith('🔒')).length`); };
+    assert.equal(await lockedNow(), 15, 'all 15 practicums start locked');
+    for (let n = 1; n <= 15; n++) {
+      await home(); if (!(await js(`return !!document.querySelector('select[aria-label="Practicum"]')`))) assert.ok(await click('+ New project'));
+      await js(`const s=document.querySelector('select[aria-label="Practicum"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,arguments[0]); s.dispatchEvent(new Event('change',{bubbles:true}));`, String(n));
+      const G = `[aria-label="Unlock practicum ${n}"]`; await until(`gate ${n}`, `return !!document.querySelector('${G}')`);
+      await setValue(`${G} input[aria-label="Practicum code"]`, TEST_CODES[n].B); await until('Unlock enabled', `return [...document.querySelectorAll('${G} button')].some(b=>b.textContent.trim()==='Unlock'&&!b.disabled)`);
+      assert.ok(await click('Unlock', `document.querySelector('${G}')`));
+      await until(`practicum ${n} opens`, `return !document.querySelector('${G}') && !!document.querySelector('.wokwi-split')`, Boolean, 8000);
+    }
+    assert.equal(await lockedNow(), 0, 'all 15 unlocked');
+    // the practicum workspaces replaced the circuit with an empty one; put the default example back so the checks below start from the state they always did
+    await home(); assert.ok(await click('Arduino UNO')); await until('default example loaded', `return document.querySelectorAll('svg[role=application] [aria-label^="Pin "]').length > 10`); await home();
   });
   await check('locale: navigator.language is a valid tag for Intl (T01)', async () => {
     const l = await js('let e=null; try { new Intl.NumberFormat(navigator.language); new Intl.NumberFormat(navigator.languages) } catch(x) { e=String(x) } return { lang: navigator.language, langs: navigator.languages, e }');
@@ -496,6 +517,8 @@ try {
   const confirmPending = async (newName) => { if (newName) assert.ok(await setValue('input[aria-label="New project name"]', newName)); assert.ok(await click('Confirm')); await until('manage done', `return !document.querySelector('input[aria-label="New project name"]') && ![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Confirm')`); };
   await check('projects: duplicate, rename, trash and restore work through the GUI and on disk', async () => {
     await openProjects();
+    // the drawer shows its name field before the project list has loaded: wait for the row (a one-shot lookup failed in 1 of 16 gate runs)
+    await until('project list loaded', `return [...document.querySelectorAll('tr')].some(r=>r.children[0]?.textContent==='multi-file-proj')`);
     assert.ok(await rowAct('multi-file-proj', 'Duplicate')); await confirmPending('copy-of-multi');
     await until('duplicate listed', `return [...document.querySelectorAll('td')].some(t=>t.textContent==='copy-of-multi')`);
     assert.ok(existsSync(join(PROJECTS, 'copy-of-multi', 'current')) && existsSync(join(PROJECTS, 'multi-file-proj', 'current')), 'duplicate must leave the original intact');

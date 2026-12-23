@@ -1,5 +1,6 @@
 # Capability matrix (host: Linux x64, Parrot 7.5 / Debian 13; updated 2026-12-16 after the corrective sprint)
 All "automated-verified" entries were produced by the implementer (Claude). Independent verification is pending (docs/review/HANDOFF_FOR_CODEX.md). Tool presence is listed separately in `capability-probe.json`, under `inventory`; only `verified` reflects executed tests.
+**Reading the counts:** every test count in a dated section below is the record of that run at that time, not the current state. The current verified numbers are in the last section (2026-12-23 desktop lock and export gate).
 Status vocabulary: planned < implemented < automated-verified < independently-reviewed < faculty-reviewed.
 An [independent engineering review](independent-engineering-review.md) assessed commits `2f03872`, `0e7f3be`, and `3ee4b4c`. Verified results are limited to the fixtures and host described in that report. No faculty review was performed. Windows and macOS remain untested. The original tolerances are recorded in the test headers.
 
@@ -184,4 +185,34 @@ Lohit Embedded Studio — Created by AarushLohit. Not production-ready. Nothing 
 |Firebase|Default-deny Firestore rules (announcements, opt-in telemetry), 6 tests on the local emulator.|No cloud project, auth or functions.|
 |UI additions (this session)|Motor `speedOverride` (flagged manual); +/- and arrow keys for numeric attributes, E12 steps for resistors; edits of live quantities drive the running simulation so graphs follow; part names on hover; lazy sign-in page, dashboard only after continuing, greeting `Welcome, <name>!`.|Google sign-in is NOT available (needs the owner's OAuth client): the button says so; guest name stays local.|
 
-**Final local gate on this tree** (`npm run test:release -- --full`, exit 0): Node 416/416 across 56 files, 0 skipped; les-motor 14; desktop host 97; license check ok; desktop E2E 44/44; locale matrix 12/12 runs at 44/44 (en_US.UTF-8, LANG=C, LC_ALL=C.UTF-8, LC_ALL=C). Unrun: 2 network-lane Rust tests. Firebase emulator suite 6/6 was run separately (`npm run test:firebase`), not part of the gate. The gate states "NOT RELEASE-ELIGIBLE": no signed installer/updater, network lane unrun, AppImage not produced.
+**Final local gate on this tree (superseded by the 2026-12-23 gate in the last section)** (`npm run test:release -- --full`, exit 0): Node 416/416 across 56 files, 0 skipped; les-motor 14; desktop host 97; license check ok; desktop E2E 44/44; locale matrix 12/12 runs at 44/44 (en_US.UTF-8, LANG=C, LC_ALL=C.UTF-8, LC_ALL=C). Unrun: 2 network-lane Rust tests. Firebase emulator suite 6/6 was run separately (`npm run test:firebase`), not part of the gate. The gate states "NOT RELEASE-ELIGIBLE": no signed installer/updater, network lane unrun, AppImage not produced.
+
+## Desktop practicum lock and Word export: regression tests and gate (2026-12-23, Linux)
+
+**What changed in the tests.** The old desktop E2E predated the practicum lock and stopped at "Pump motor" (Practicum 1). It now runs against an E2E build of the app (`node tests/e2e/build-e2e-app.mjs`, also `npm run build:e2e`): the production code, gate and hashing, with a freshly generated, random test code table (`tests/e2e/e2e-codes.mjs`, salt `e2e-test-salt-…`). The build switch is `apps/desktop/codeTableAlias.ts`: it refuses any table without the marker, forces the output to `dist-e2e` (never the production `dist`) and uses its own cargo target dir (`target/e2e-build`). The university's codes are never read or used by tests. The lock is not bypassed: every test unlocks through the real dialog. Guards: unit tests for the switch and the generator, a contract test, and a gate step that fails if the production `dist` contains the test marker (checked: `dist` holds only the real salt, `dist-e2e` only the test salt).
+
+**Gate result** (`npm run test:release -- --full`, exit 0, base f2707bf plus this change set):
+
+| Step | Result |
+|---|---|
+| Node | 502/502 passed, 0 skipped, 0 failed (75 files) |
+| les-motor (release) | 14 |
+| Desktop host (Rust) | 124 |
+| License check | ok |
+| Production build; production `dist` has no test table | ok |
+| Desktop E2E (4 locale configs, 1 run each) | 4/4 runs, 47/47 checks each. The 47 include every pre-existing simulation assertion (UNO/AVR, ESP32, motor, ngspice, GHDL, Graph Studio, ARM, Exp 15, projects, crash recovery) plus the new "all 15 practicums unlock through the real gate" check |
+| Lock + Word export E2E (`tests/e2e/lock-export.e2e.mjs`) | 19/19 |
+| Locale matrix ×3 | 12/12 runs, 47/47 each |
+| Not run | 2 online-provisioning tests (`LES_TEST_NETWORK=1` lane; last run 2026-12-23 earlier, see the provisioning row above) |
+
+An earlier attempt of the same gate failed one desktop run in 16 ("projects: duplicate, rename, trash and restore"): the drawer shows its name field before the project list has loaded and the check looked the row up once. A readiness wait was added (the assertion is unchanged) and the whole gate was re-run from scratch; the result above is that second run.
+
+**Lock + export suite, what it asserts** (real app, isolated HOME and Downloads): all 15 practicums locked at start (picker, 15 home cards, a lab example, 5 engine experiments); wrong code refused with a neutral message; another class's code refused; another practicum's code refused; the right code accepted typed in lower case with spaces and padding, unlocking only that practicum, with a stored integrity token; five wrong codes in a row impose a 30 s delay (none before the fifth), Unlock is disabled with a countdown, the right code is not accepted during the delay, the delay survives closing the dialog and ends; unlocks, class and name persist across a restart; a class change on the same computer needs the new class's code for new practicums; each record prints the class whose code unlocked it and the current guest's name. Circuit (three real pointer-drag wires), code (real avr-gcc, serial output, Stop), Check circuit. Word export: eight malformed register numbers and an empty name are refused and write nothing; a valid export writes `practicum-record.docx` under Downloads and a second one does not overwrite it; the package passes `unzip -t`, has the required OOXML parts, every XML part is well-formed (`xmllint`), relationships and content types resolve, the picture is embedded and is a real PNG (1077×894 in the run); the text has name, register number, "Practicum No.1 (Class B)", date, practicum title, section headings in order and every sketch line exactly (including `<`, `&` and quotes).
+
+**Behaviour the tests record (not changed):**
+- Unlocks belong to the computer, not to the guest: the next guest on the same computer (even another class) finds practicums already unlocked by an earlier class open, and the record prints the class whose code unlocked it. New practicums need the signed-in class's own code.
+- The wrong-code counter and delay are per app session: restarting the app clears them.
+- Choosing a locked lab example from the New-project chooser switches to the workspace behind the code dialog; Cancel leaves an unmodified workspace (no example content is loaded).
+- Switching from a practicum that has circuit or code to another asks for confirmation (native dialog) after the code is accepted.
+
+**Still not verified:** Google sign-in (needs the owner's OAuth client; only the button's presence is checked). Microsoft Word compatibility (the document was rendered by LibreOffice once by hand, 5 pages, circuit and code on page 2; it was never opened in Word). There is currently no E2E against an installed or extracted installer build: installers carry the real code table, which tests must not use, so the suite refuses to run without the E2E build. The earlier 43/43 on an extracted `.deb` predates the lock. Installer verification is the `--self-test` run plus the install tests under `tests/installer`. Windows and macOS: not run.

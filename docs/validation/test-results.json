@@ -1,14 +1,14 @@
 {
-  "evidenceKey": "2eb8e3f0649481913d52778e205b4b8c1dd1d870d919b0d2bf3742986fb9a855",
-  "generatedAt": "2026-12-18T15:55:09.682Z",
-  "commit": "2594377",
+  "evidenceKey": "d7dd35bbe99c08b7aeadce56f127ff62288b1a6ce538b8712f561b00141fc25c",
+  "generatedAt": "2026-12-23T13:25:59.825Z",
+  "commit": "f2707bf",
   "dirty": true,
-  "durationS": 985,
-  "files": 60,
+  "durationS": 1184,
+  "files": 75,
   "node": {
     "exit": 0,
-    "total": 435,
-    "passed": 435,
+    "total": 502,
+    "passed": 502,
     "failed": 0,
     "skipped": 0,
     "todo": 0
@@ -24,7 +24,7 @@
       "name": "cargo test desktop host",
       "ok": true,
       "exit": 0,
-      "passed": 117
+      "passed": 124
     },
     {
       "name": "license check",
@@ -32,12 +32,26 @@
       "exit": 0
     },
     {
-      "name": "build desktop (debug, no bundle)",
+      "name": "build desktop (production config, debug, no bundle)",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "name": "production dist has no E2E test code table",
+      "ok": true
+    },
+    {
+      "name": "build E2E app (generated test codes, separate target)",
       "ok": true,
       "exit": 0
     },
     {
       "name": "desktop E2E (Xvfb)",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "name": "desktop lock + Word export E2E (Xvfb)",
       "ok": true,
       "exit": 0
     },
@@ -62,6 +76,61 @@
   ],
   "full": true,
   "tests": [
+    {
+      "file": "apps/desktop/test/activitySync.test.ts",
+      "name": "nothing is shared until the student agrees; consent can be withdrawn",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/activitySync.test.ts",
+      "name": "device id is random, stable and hex",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/activitySync.test.ts",
+      "name": "only events newer than the cursor are pending, capped at 100",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/activitySync.test.ts",
+      "name": "the batch carries only whitelisted fields: no source, circuits or measurements",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/activitySync.test.ts",
+      "name": "the web view cannot choose where data goes: the upload is a host command with a packaged endpoint, and CSP stays closed",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/admin.test.ts",
+      "name": "events persist, survive corrupt storage, and are capped",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/admin.test.ts",
+      "name": "per-student summary counts sign-ins, unlocks (unique, sorted), exports and wrong codes",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/admin.test.ts",
+      "name": "CSV escapes quotes/commas and neutralises spreadsheet formulas",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/admin.test.ts",
+      "name": "the admin is created by the user, stored only as a salted hash, and verified",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/admin.test.ts",
+      "name": "new-admin validation rejects weak or mismatched input",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/admin.test.ts",
+      "name": "no credentials are built into the source, and the log never takes source code or circuits",
+      "outcome": "passed"
+    },
     {
       "file": "apps/desktop/test/agentPrompt.test.ts",
       "name": "prompt contains the blueprint §16 sentence verbatim and the attribution",
@@ -208,6 +277,36 @@
       "outcome": "passed"
     },
     {
+      "file": "apps/desktop/test/circuitImage.test.ts",
+      "name": "output is a sized standalone SVG with a white background",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/circuitImage.test.ts",
+      "name": "transparent hit-test shapes and interaction attributes are removed; visible shapes and text are kept",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/circuitImage.test.ts",
+      "name": "grid-pattern background rect is dropped",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/codeTableAlias.test.ts",
+      "name": "no environment switch: production table, production output directory",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/codeTableAlias.test.ts",
+      "name": "a generated test table is aliased over practicumCodes.json and forces the dist-e2e output",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/codeTableAlias.test.ts",
+      "name": "the real shipped table (or any table without the marker) is refused",
+      "outcome": "passed"
+    },
+    {
       "file": "apps/desktop/test/derived.test.ts",
       "name": "expression precedence and associativity match standard arithmetic",
       "outcome": "passed"
@@ -268,6 +367,26 @@
       "outcome": "passed"
     },
     {
+      "file": "apps/desktop/test/experimentInfo.test.ts",
+      "name": "every shipped example has a detailed Info entry with every section filled",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/experimentInfo.test.ts",
+      "name": "every Info entry is well formed and lab entries point at real manifests",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/experimentInfo.test.ts",
+      "name": "lab manual numbers all have Info (the 15 practicals)",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/experimentInfo.test.ts",
+      "name": "infoKeyFor resolves every on-screen experiment to an existing entry",
+      "outcome": "passed"
+    },
+    {
       "file": "apps/desktop/test/locale-guard.test.ts",
       "name": "\"C\", \"C.UTF-8\" and empty are invalid BCP 47 tags (\"posix\" is syntactically valid and harmless); normal tags are valid",
       "outcome": "passed"
@@ -308,6 +427,131 @@
       "outcome": "passed"
     },
     {
+      "file": "apps/desktop/test/practicum.test.ts",
+      "name": "15 practicums numbered 1..15 whose titles equal their manifests",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicum.test.ts",
+      "name": "every field is filled and substantial",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicum.test.ts",
+      "name": "no leftovers from the React sample template",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicum.test.ts",
+      "name": "procedure uses the manifest facts and gives no ready-made wiring or code",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicum.test.ts",
+      "name": "BLANK_SKETCH is the empty setup/loop stub",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicumInfo.test.ts",
+      "name": "sections for practicum 7 carry its procedure and title",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicumInfo.test.ts",
+      "name": "out-of-range numbers give null; no loaded-circuit sections and no ready-made code",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicumLock.test.ts",
+      "name": "codes are case-, space- and hyphen-insensitive; look-alike letters are folded (Crockford)",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicumLock.test.ts",
+      "name": "the right class code for the right practicum unlocks and names the class",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicumLock.test.ts",
+      "name": "a student onboarded in one class cannot unlock with another class's code, even for the right practicum",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicumLock.test.ts",
+      "name": "a code never works for another practicum, nor with a wrong or empty value",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicumLock.test.ts",
+      "name": "unlocks persist per practicum with their class; tampered or foreign entries are ignored",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicumLock.test.ts",
+      "name": "every practicum route maps to its number: lab examples, engine experiments, ARM programs",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicumLock.test.ts",
+      "name": "wrong attempts slow down: free for 4, then 30 s doubling up to 10 minutes",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/practicumLock.test.ts",
+      "name": "shipped table: 15 practicums x 7 classes, unique 64-hex hashes, and no plain code anywhere in the file",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/recordDoc.test.ts",
+      "name": "the template splits into the expected top-level blocks",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/recordDoc.test.ts",
+      "name": "package has every template part (+ circuit PNG), well-formed XML, header/footer untouched except the course code",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/recordDoc.test.ts",
+      "name": "practicum content, student identity and date are filled; nothing from the React sample or its author remains",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/recordDoc.test.ts",
+      "name": "the class whose code unlocked the practicum is printed on the record",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/recordDoc.test.ts",
+      "name": "every practicum builds into a document without sample leftovers",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/recordDoc.test.ts",
+      "name": "student code is appended verbatim (special characters, tabs, indentation) under each file name; diagram embedded",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/recordDoc.test.ts",
+      "name": "empty circuit: a note instead of an image; no body drawing left over from the sample",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/recordDoc.test.ts",
+      "name": "results sections stay for the student; assessment marks keep their totals",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/recordDoc.test.ts",
+      "name": "escapeXml handles & < > and strips characters XML forbids",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/recordDoc.test.ts",
+      "name": "a mismatching template is refused",
+      "outcome": "passed"
+    },
+    {
       "file": "apps/desktop/test/spiceTable.test.ts",
       "name": "1 ps time constant: collapsing timestamps are refused with a diagnostic",
       "outcome": "passed"
@@ -325,6 +569,31 @@
     {
       "file": "apps/desktop/test/spiceTable.test.ts",
       "name": "malformed tables are rejected",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/stageRelease.test.ts",
+      "name": "download names are release-safe and identify OS and architecture",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/stageRelease.test.ts",
+      "name": "stage copies, hashes and never claims a signature that does not exist",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/studentId.test.ts",
+      "name": "valid student",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/studentId.test.ts",
+      "name": "register number must start with upper-case URK, no spaces, enough characters",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/studentId.test.ts",
+      "name": "name is required and cleaned",
       "outcome": "passed"
     },
     {
@@ -428,6 +697,26 @@
       "outcome": "passed"
     },
     {
+      "file": "apps/desktop/test/telemetryServer.test.ts",
+      "name": "cleanBatch keeps valid events, drops bad ones and unknown fields, and rejects a bad device id",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/telemetryServer.test.ts",
+      "name": "password hashing verifies only the right password",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/telemetryServer.test.ts",
+      "name": "duplicate uploads of the same event are ignored",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/telemetryServer.test.ts",
+      "name": "ingest needs the key; the dashboard needs a login; wrong passwords are refused; names are HTML-escaped",
+      "outcome": "passed"
+    },
+    {
       "file": "apps/desktop/test/timefmt.test.ts",
       "name": "time ticks choose a unit from the spacing, so nanosecond runs are not all \"0\"",
       "outcome": "passed"
@@ -500,6 +789,41 @@
     {
       "file": "apps/desktop/test/vibration.test.ts",
       "name": "config is validated: frequency above Nyquist (50 Hz) and bad amplitude are refused",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/wireRoute.test.ts",
+      "name": "a straight drag records no route (keeps the normal wire)",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/wireRoute.test.ts",
+      "name": "a snake drag keeps its bends: right, down, back left",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/wireRoute.test.ts",
+      "name": "route tokens are valid Wokwi tokens and never exceed 64, even for a noisy long drag",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/wireRoute.test.ts",
+      "name": "routePoints finishes at the end pin with an orthogonal elbow and rejects \"*\" routes",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/wireRoute.test.ts",
+      "name": "polylinePath draws every point with rounded corners",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/zipStore.test.ts",
+      "name": "crc32 of \"hello\" is 0x3610a686 and of empty is 0",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/zipStore.test.ts",
+      "name": "zip has the entries, signature and end record; unzip -t accepts it and contents round-trip",
       "outcome": "passed"
     },
     {
@@ -1503,6 +1827,11 @@
       "outcome": "passed"
     },
     {
+      "file": "packages/sim/test/sim.test.ts",
+      "name": "manual intensity overrides: LED % and RGB channels are labelled manual; blank follows the circuit",
+      "outcome": "passed"
+    },
+    {
       "file": "packages/sim/test/unseen/esp32.test.ts",
       "name": "01 blink on D4 with 300 ms delays: edges are 0.6 s apart, LED follows",
       "outcome": "passed"
@@ -2018,6 +2347,16 @@
       "outcome": "passed"
     },
     {
+      "file": "tests/contract/release-config.test.ts",
+      "name": "a frontend build containing the E2E test code table is detected; a clean one and a missing folder are not",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/contract/release-config.test.ts",
+      "name": "the E2E build never writes into the production dist: gitignored, separate out dir",
+      "outcome": "passed"
+    },
+    {
       "file": "tests/contract/release-gate.test.ts",
       "name": "IV-02 discovery includes the nested simulator tests that the old gate dropped",
       "outcome": "passed"
@@ -2055,6 +2394,16 @@
     {
       "file": "tests/contract/sign-artifacts.test.ts",
       "name": "the script refuses an empty directory",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/e2e/e2e-codes.test.ts",
+      "name": "15 x 7 unique codes; every one unlocks only its own practicum and class through the production verifier",
+      "outcome": "passed"
+    },
+    {
+      "file": "tests/e2e/e2e-codes.test.ts",
+      "name": "two generations differ, and none of the codes opens the shipped production table",
       "outcome": "passed"
     },
     {

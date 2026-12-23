@@ -17,3 +17,4 @@ apps/desktop/src-tauri/oauth.config.json
 *.key.pem
 *.p12
 *.pfx
+apps/desktop/dist-e2e/
