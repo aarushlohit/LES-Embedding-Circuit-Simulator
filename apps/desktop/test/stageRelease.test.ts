@@ -26,3 +26,11 @@ test('stage copies, hashes and never claims a signature that does not exist', ()
   assert.equal(stage(b, o, 'windows-x64', '0.1.0', { LES_MACOS_CODE_SIGNED: 'true' })[0].signatures.codeSigned, false, 'a macOS flag never marks a Windows file signed');
   assert.throws(() => stage(mkdtempSync(join(tmpdir(), 'e-')), o, 'windows-x64', '0.1.0', {}));
 });
+
+test('a stale build next to a fresh one is refused instead of silently replacing it', () => {
+  const b = mkdtempSync(join(tmpdir(), 'b-')), o = mkdtempSync(join(tmpdir(), 'o-'));
+  mkdirSync(join(b, 'old'), { recursive: true }); mkdirSync(join(b, 'new'), { recursive: true });
+  writeFileSync(join(b, 'old', 'LES_0.1.0_amd64.AppImage'), 'old'); writeFileSync(join(b, 'old', 'LES_0.1.0_amd64.AppImage.sig'), 'old-sig');
+  writeFileSync(join(b, 'new', 'Lohit Embedded Studio_0.1.0_amd64.AppImage'), 'new');
+  assert.throws(() => stage(b, o, 'linux-x86_64', '0.1.0', {}), /would both be released as LES-0\.1\.0-linux-x86_64\.AppImage/);
+});

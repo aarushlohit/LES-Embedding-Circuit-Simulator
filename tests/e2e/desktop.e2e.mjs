@@ -3,7 +3,7 @@
 // under LES_E2E_OUT, dedicated free ports) so tests never touch real projects or Downloads; observations are asserted;
 // failures capture a screenshot and page state into LES_E2E_OUT/result.json.
 // Run: source tools/les-dev-env.sh && node tests/e2e/desktop.e2e.mjs        (locale is taken from LANG / LC_ALL)
-// Needs a display, tauri-driver on PATH and the app built with `cargo tauri build --debug --no-bundle` (or LES_APP).
+// Needs a display, tauri-driver on PATH and the E2E app: `node tests/e2e/build-e2e-app.mjs` (production code + generated test practicum codes; or LES_APP + LES_E2E_CODES).
 // ngspice/GHDL checks FAIL (never skip) when those engines are unavailable.
 import { spawn } from 'node:child_process';
 import { writeFileSync, existsSync, readFileSync, mkdirSync, mkdtempSync, realpathSync } from 'node:fs';

@@ -22,9 +22,12 @@ export function releaseName(file, version, platform) {
 }
 
 export function stage(bundleDir, outDir, platform, version, env = process.env) {
-  mkdirSync(outDir, { recursive: true }); const files = [];
+  mkdirSync(outDir, { recursive: true }); const files = []; const from = new Map();
   for (const f of walk(bundleDir)) {
     const r = releaseName(f, version, platform); if (!r) continue;
+    // two bundle files with one release name means a stale build is still in the folder: never let one silently replace the other
+    if (from.has(r.name)) throw new Error(`two bundle files would both be released as ${r.name}: ${from.get(r.name)} and ${f}; clean the bundle folder and build again`);
+    from.set(r.name, f);
     copyFileSync(f, join(outDir, r.name)); let updaterSig = false;
     if (existsSync(f + '.sig')) { copyFileSync(f + '.sig', join(outDir, r.name + '.sig')); updaterSig = true; }
     const codeSigned = (r.os === 'windows' && env.LES_WINDOWS_CODE_SIGNED === 'true') || (r.os === 'macos' && env.LES_MACOS_CODE_SIGNED === 'true');

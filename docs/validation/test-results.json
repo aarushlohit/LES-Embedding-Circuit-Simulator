@@ -1,14 +1,14 @@
 {
-  "evidenceKey": "d7dd35bbe99c08b7aeadce56f127ff62288b1a6ce538b8712f561b00141fc25c",
-  "generatedAt": "2026-12-23T13:25:59.825Z",
-  "commit": "f2707bf",
+  "evidenceKey": "1632e290df37b9cb6a01f204822b1835f2902552331cc155af7527d2671d8abe",
+  "generatedAt": "2026-12-23T14:07:17.668Z",
+  "commit": "ff51da6",
   "dirty": true,
-  "durationS": 1184,
+  "durationS": 1186,
   "files": 75,
   "node": {
     "exit": 0,
-    "total": 502,
-    "passed": 502,
+    "total": 503,
+    "passed": 503,
     "failed": 0,
     "skipped": 0,
     "todo": 0
@@ -579,6 +579,11 @@
     {
       "file": "apps/desktop/test/stageRelease.test.ts",
       "name": "stage copies, hashes and never claims a signature that does not exist",
+      "outcome": "passed"
+    },
+    {
+      "file": "apps/desktop/test/stageRelease.test.ts",
+      "name": "a stale build next to a fresh one is refused instead of silently replacing it",
       "outcome": "passed"
     },
     {
