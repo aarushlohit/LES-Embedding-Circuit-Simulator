@@ -10,6 +10,8 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 export const TYPES = ['signin', 'unlock', 'wrong-code', 'practicum-start', 'record-export', 'example-open'];
 export const CLASSES = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+/** Shown to people as Batch 1–7; the letter stays the stored key. */
+const batchLabel = (c) => (CLASSES.includes(c) ? `Batch ${CLASSES.indexOf(c) + 1}` : '');
 const MAX_BODY = 64 * 1024, MAX_EVENTS = 100, WEEK = 7 * 864e5;
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -62,13 +64,13 @@ export function dashboardHtml(db, cls) {
   const tot = one(`SELECT COUNT(*) n, COUNT(DISTINCT cls||'|'||name) s, SUM(type='unlock') u, SUM(type='record-export') r, SUM(type='wrong-code') x FROM events @W`);
   const students = db.prepare(`SELECT cls, name, SUM(type='signin') si, SUM(type='record-export') ex, SUM(type='wrong-code') wr, MAX(t) last, COUNT(DISTINCT device) dev, GROUP_CONCAT(DISTINCT CASE WHEN type='unlock' THEN practicum END) un FROM events ${w} GROUP BY cls, name ORDER BY cls, name`).all(...a);
   const recent = db.prepare(`SELECT * FROM events ${w} ORDER BY t DESC LIMIT 300`).all(...a);
-  const opts = ['', ...CLASSES].map((c) => `<option value="${c}"${c === (cls || '') ? ' selected' : ''}>${c || 'All classes'}</option>`).join('');
+  const opts = ['', ...CLASSES].map((c) => `<option value="${c}"${c === (cls || '') ? ' selected' : ''}>${batchLabel(c) || 'All batches'}</option>`).join('');
   const when = (t) => new Date(t).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
   return page('LES class activity', `<h1>LES class activity</h1>
 <form method=get action=/><select name=cls onchange=this.form.submit()>${opts}</select> <a href="/export.csv${w ? `?cls=${esc(cls)}` : ''}">Download CSV</a></form>
 <div class=cards><div class=card><b>${tot.s ?? 0}</b><br>students</div><div class=card><b>${tot.n ?? 0}</b><br>events</div><div class=card><b>${tot.u ?? 0}</b><br>unlocks</div><div class=card><b>${tot.r ?? 0}</b><br>records exported</div><div class=card><b>${tot.x ?? 0}</b><br>wrong codes</div></div>
-<h2>Students</h2><table><tr><th>Class<th>Name<th>Sign-ins<th>Practicums unlocked<th>Records<th>Wrong codes<th>Devices<th>Last seen</tr>${students.map((s) => `<tr><td>${esc(s.cls || '—')}<td>${esc(s.name)}<td>${s.si}<td>${esc([...new Set(String(s.un ?? '').split(',').filter(Boolean).map(Number))].sort((x, y) => x - y).join(', ') || '—')}<td>${s.ex}<td>${s.wr}<td>${s.dev}<td>${when(s.last)}</tr>`).join('') || '<tr><td colspan=8>No activity received yet.</tr>'}</table>
-<h2>Recent events</h2><table><tr><th>When<th>Class<th>Name<th>Event<th>Practicum<th>Detail</tr>${recent.map((e) => `<tr><td>${when(e.t)}<td>${esc(e.cls || '—')}<td>${esc(e.name)}<td>${esc(LABEL[e.type])}<td>${e.practicum ?? ''}<td>${esc(e.detail)}</tr>`).join('')}</table>
+<h2>Students</h2><table><tr><th>Batch<th>Name<th>Sign-ins<th>Practicums unlocked<th>Records<th>Wrong codes<th>Devices<th>Last seen</tr>${students.map((s) => `<tr><td>${esc(batchLabel(s.cls) || '—')}<td>${esc(s.name)}<td>${s.si}<td>${esc([...new Set(String(s.un ?? '').split(',').filter(Boolean).map(Number))].sort((x, y) => x - y).join(', ') || '—')}<td>${s.ex}<td>${s.wr}<td>${s.dev}<td>${when(s.last)}</tr>`).join('') || '<tr><td colspan=8>No activity received yet.</tr>'}</table>
+<h2>Recent events</h2><table><tr><th>When<th>Batch<th>Name<th>Event<th>Practicum<th>Detail</tr>${recent.map((e) => `<tr><td>${when(e.t)}<td>${esc(batchLabel(e.cls) || '—')}<td>${esc(e.name)}<td>${esc(LABEL[e.type])}<td>${e.practicum ?? ''}<td>${esc(e.detail)}</tr>`).join('')}</table>
 <form method=post action=/logout><button>Sign out</button></form>`);
 }
 
@@ -104,7 +106,7 @@ export function createApp({ db, ingestKey, secureCookie = false, now = () => Dat
         if (url.pathname === '/') return send(res, 200, dashboardHtml(db, cls));
         const w = CLASSES.includes(cls) ? 'WHERE cls = ?' : '';
         const rows = db.prepare(`SELECT * FROM events ${w} ORDER BY t`).all(...(w ? [cls] : []));
-        return send(res, 200, ['time,type,name,class,practicum,detail,device', ...rows.map((e) => [new Date(e.t).toISOString(), e.type, e.name, e.cls, e.practicum ?? '', e.detail, e.device].map(csvCell).join(','))].join('\n') + '\n', 'text/csv; charset=utf-8', { 'Content-Disposition': 'attachment; filename="les-activity.csv"' });
+        return send(res, 200, ['time,type,name,batch,practicum,detail,device', ...rows.map((e) => [new Date(e.t).toISOString(), e.type, e.name, batchLabel(e.cls), e.practicum ?? '', e.detail, e.device].map(csvCell).join(','))].join('\n') + '\n', 'text/csv; charset=utf-8', { 'Content-Disposition': 'attachment; filename="les-activity.csv"' });
       }
       send(res, 404, 'not found', 'text/plain');
     } catch (e) { send(res, 500, 'server error', 'text/plain'); console.error(e); }

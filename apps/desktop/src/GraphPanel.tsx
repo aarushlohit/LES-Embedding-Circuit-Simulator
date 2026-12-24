@@ -50,14 +50,14 @@ export function GraphPanel({ run, ids, title, stepped, reference, height = 220, 
     const series: uPlot.Series[] = [{ label: 'time (s)', value: (_u, v) => fmt(v, 6) }];
     ids.forEach((id, k) => {
       const m = run?.channels.get(id)?.meta;
-      series.push({ label: `${m?.label ?? id} (${m?.unit ?? '?'})`, scale: m?.unit ?? unitList[0], stroke: PALETTE[k % PALETTE.length], width: 2.25, dash: DASH[k % DASH.length],
+      series.push({ label: m?.unit === '' ? m.label : `${m?.label ?? id} (${m?.unit ?? '?'})`, scale: m?.unit ?? unitList[0], stroke: PALETTE[k % PALETTE.length], width: 2.25, dash: DASH[k % DASH.length],
         points: { show: false }, paths: stepped ? uPlot.paths.stepped!({ align: 1 }) : undefined, value: (_u, v) => fmt(v) });
     });
     if (reference) series.push({ label: `${reference.label} (${reference.unit}) — analytic reference, not simulation data`, scale: reference.unit, stroke: fg3, width: 1, dash: [3, 4], points: { show: false } });
     const axes: uPlot.Axis[] = [{ label: 'Simulation time', stroke: fg, grid: { stroke: grid }, ticks: { stroke: grid }, values: (_u, splits) => timeTicks(splits) }];
     unitList.slice(0, 2).forEach((u, i) => {
       const names = metas.filter((m) => m!.unit === u).map((m) => m!.label).join(', ');
-      axes.push({ scale: u, label: `${names || u} (${u})`, stroke: fg, side: i === 0 ? 3 : 1, grid: { show: i === 0, stroke: grid }, ticks: { stroke: grid }, size: 64 });
+      axes.push({ scale: u, label: names && !names.includes(', ') ? (u ? `${names} (${u})` : names) : u, stroke: fg, side: i === 0 ? 3 : 1, grid: { show: i === 0, stroke: grid }, ticks: { stroke: grid }, size: 64 });
     });
     let u: uPlot;
     try {

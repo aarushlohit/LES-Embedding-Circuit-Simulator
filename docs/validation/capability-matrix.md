@@ -234,3 +234,44 @@ Built on this host with the CI recipe, no network at run time, nothing pushed or
 
 **Not verified:** the `.deb` was never installed with dpkg/apt (needs root); the AppImage could not be built here (`linuxdeploy` fails: this host's WebKit libraries are in a private sysroot, not system paths), so the AppImage and its self-test are CI-only; the Windows and macOS installers and their install tests; `build-installers.yml` has still never run in CI; the Windows/macOS wasi-sdk and binaryen hashes are still `PENDING-CI-PIN`; GPG, Windows and Apple signing are not configured, and the updater signature was not produced locally.
 
+
+## Admin panel sign-in (2026-12-24, uncommitted tree)
+- The Admin panel now requires a Firebase account with the `admin` claim; local admin creation was removed.
+- Ran: `npm test` 502/502; desktop typecheck clean; host Rust `cargo test --release` 129 passed, 1 ignored (includes admin claim checks against a mock endpoint).
+- Not run: E2E; a sign-in through the running app window. The admin account was checked against live Firebase with a direct sign-in request (claim present).
+
+## Persistent sign-in (2026-12-24, uncommitted tree)
+- Sign-in and class are saved locally and asked once; Sign out clears them. Admin password is still asked each time.
+- Ran on this tree: `npm test` 503/503; desktop typecheck clean; E2E lock/export 19/19 and desktop 47/47 (test build rebuilt, fresh profile per suite). Locale matrix not run.
+
+## Practicum lock covers pre-filled content only (2026-12-24, uncommitted tree)
+- Home EXP cards, lab examples, engine experiments and ARM programs ask for the class code. The blank practicum from New project does not; its exported record prints the student's own class. Replaces the earlier same-day change that switched all codes off.
+- Ran: `npm test` 503/503; desktop typecheck clean; E2E lock/export 21/21 and desktop 47/47. The E2E app was built with `cargo build` directly because `cargo tauri build` failed on this machine (OS file watch limit reached). Host Rust tests and locale matrix not run.
+
+## Parts sidebar with drag and drop (2026-12-24, uncommitted tree)
+- "+ Add Part" replaced by a collapsible sidebar: animated part artwork (decorative demo state, not simulation), pointer-event drag onto the canvas, tap for a "how to use" card with "Add to circuit" (keyboard path).
+- Ran: `npm test` 507/507; desktop typecheck clean; E2E lock/export 21/21 (drags UNO, resistor and LED from the sidebar with a real mouse pointer) and desktop 47/47. Touch-screen drag not tested. Guide text not reviewed by faculty.
+
+## Export record only after a successful run (2026-12-24, uncommitted tree)
+- "Export record" is disabled until the sketch (not the empty stub) and a wired circuit have run without error in this practicum; editing either disables it until the next run. Moving parts does not.
+- Resources table now lists "Lohit Embedded Studio (Opensource)".
+- Limit: ARM, VHDL and ML practicums (7-12, 14) also need an Arduino/ESP32 sketch run to export; their ARM/VHDL source is not part of the record.
+- Ran: `npm test` 511/511; desktop typecheck clean; E2E lock/export 22/22 and desktop 47/47 (app built with `cargo build`; see file-watch note above).
+
+## Batch 1–7 naming (2026-12-25, uncommitted tree)
+- Classes A–G are shown as Batch 1–7 in the app, exported records, admin table and CSV, and the activity server dashboard and CSV. The stored key is still the letter, so issued practicum codes and saved unlocks are unchanged.
+- Export record is unchanged: available for practicums 1–15, locked until the student's own code and circuit ran. A unit test builds a record for each of the 15.
+- Ran: `npm test` 513/513; desktop typecheck clean; E2E lock/export 22/22 and desktop 47/47 on a rebuilt test app. Host Rust tests (no Rust change), Firebase rules tests and locale matrix not run.
+
+## Export record in code-unlocked practicums (2026-12-25, uncommitted tree)
+- Fixed: practicums opened with a class code (Home EXP cards, lab examples) had no "Export record"; only blank practicums did. All 15 now have it, locked until the work has run.
+- ESP32 labs (1-6, 12-15) export circuit + code. ARM (7, 8, 9, 11) and VHDL (10) export the bundled program source after a clean run / passing testbench; the record says it is a bundled reference program and has no circuit picture.
+- Engine demos without code (motor, vibration models) show the button disabled and point to the EXP card.
+- Limit: after an app restart, reopen the EXP card to get the button back (this reloads the lab's original circuit and code).
+- Ran: all Node test files 515/515 (three parallel shards); desktop typecheck clean; E2E lock/export 23/23 (exports 1, 7 and 10 through the real app) and desktop 47/47. Host Rust tests (no Rust change), Firebase rules tests and locale matrix not run.
+
+## UI redesign and simulator graphs (2026-12-25, uncommitted tree)
+- Simulator graphs: the buzzer Hz graph is removed; mA, V and set inputs are behind "Show more graphs"; %, servo angle and the Practicum 12 counter count are always shown (`partGraphs` in `partInfo.ts`).
+- UI: top bar follows the theme, main navigation separate from tools, work bar for the experiment picker and Export record, one control style, left-aligned Home and sign-in, dialogs without nested boxes. Still monochrome with system fonts (blueprint section 2). The drawings on the practicum cards are illustrations, not simulation data.
+- Ran: all Node test files 518/518 (three parallel shards, after the hand-drawn pass below); desktop typecheck clean; E2E lock/export 23/23 and desktop 47/47; screens reviewed by screenshot at 1440x900 in dark and light (not every screen in both). Not run: narrow windows, Windows/macOS, screen reader, host Rust tests, locale matrix.
+- Hand-drawn pass: card drawings are pencil-style (`sketchLine.ts`, repeatable), grey page with floating cards, segmented main navigation, blurred dialog backdrop (off with Reduce transparency).

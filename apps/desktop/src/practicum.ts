@@ -10,7 +10,7 @@ export type Practicum = {
 export const BLANK_SKETCH = 'void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n';
 
 const PC = { name: 'Laptop / PC', spec: 'Intel Core i5 or better, 8 GB RAM, Linux / Windows / macOS', qty: '1' };
-const LES = { name: 'Lohit Embedded Studio (LES)', spec: 'Circuit simulator with code editor, graphs and Info tab (offline)', qty: '1' };
+const LES = { name: 'Lohit Embedded Studio (Opensource)', spec: 'Circuit simulator with code editor, graphs and Info tab (offline)', qty: '1' };
 const ESP = { name: 'ESP32 DevKit V1 (simulated)', spec: 'Dual-core 32-bit MCU, 12-bit ADC, PWM, GPIO interrupts, 3.3 V logic', qty: '1' };
 const wires = { name: 'Jumper wires', spec: 'Male–male, assorted colours (drawn in the LES circuit editor)', qty: 'As required' };
 const SAFE_PC = ['Keep the laptop charged or on mains power before starting, and save your sketch and circuit often.', 'Use undamaged chargers and cables; keep food and liquids away from the laptop.', 'Sit with good posture and take short breaks during long simulation runs.'];

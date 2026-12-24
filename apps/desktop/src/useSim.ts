@@ -10,6 +10,7 @@ import { partSamples } from './partInfo.ts';
 import type { Sample } from '../../../packages/protocol/index.ts';
 import { SketchError } from '../../../packages/sim/arduino.ts';
 import { call } from './host.ts';
+import { runKey } from './exportGate.ts';
 import { BuildGuard, StaleBuild, guarded } from './buildGuard.ts';
 import { buildSketchCpp } from '../../../packages/sim/inopre.ts';
 import type { ExecMode, ProjectFile } from './projectSrc.ts';
@@ -39,6 +40,9 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   const flash = useRef<Record<string, Map<string, unknown>>>({}).current;
   const [mqtt, setMqtt] = useState<MqttEvent[]>([]); const [net, setNetState] = useState({ wifi: true, broker: true });
   const [status, setStatus] = useState<SimStatus>('idle');
+  /** Code + circuit of the last run that produced frames without an error (gates "Export record"). */
+  const [ranKey, setRanKey] = useState<string | null>(null); const started = useRef<{ files: ProjectFile[]; extra: Record<string, string> } | null>(null);
+  useEffect(() => { if (status === 'error') setRanKey(null); }, [status]);
   const [error, setError] = useState<{ message: string; line: number; file?: string } | null>(null);
   const [view, setView] = useState<SimView | null>(null);
   const [serial, setSerial] = useState(''); const [timeS, setTimeS] = useState(0);
@@ -82,6 +86,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
       out.sort((a, b) => Number(BigInt(a.timeNs) - BigInt(b.timeNs))); pr.ingest(out, (id) => names[Number(id.split('.')[1])] ?? id); setPlotChannels([...pr.channels.keys()]);
     }
     if (f.error) { setError({ message: f.error.message, line: f.error.line }); setStatus('error'); }
+    else if (started.current && circuitRef.current) setRanKey(runKey(started.current.files, started.current.extra, circuitRef.current));
   }, [flash]);
 
   const fail = useCallback((e: unknown) => { const se = e instanceof SketchError ? e : new SketchError(String((e as Error)?.message ?? e), 0); setError({ message: se.message, line: se.line }); setStatus('error'); }, []);
@@ -92,7 +97,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   const start = useCallback(() => {
     if (statusRef.current === 'paused' && worker.current) { send({ t: 'resume' }); setStatus('running'); return; }
     const launch = (eng: Engine, hex: Record<string, string> = {}, wasm: Record<string, WebAssembly.Module> = {}) => {
-      killWorker(); setError(null);
+      killWorker(); setError(null); setRanKey(null); started.current = { files, extra };
       try {
         const w = new Worker(new URL('./simWorker.ts', import.meta.url), { type: 'module' }); worker.current = w; mqttAll.current = []; setMqtt([]);
         w.onmessage = (e: MessageEvent<FromWorker>) => {
@@ -163,5 +168,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   const setNet = useCallback((n: Partial<{ wifi: boolean; broker: boolean }>) => { controls.net = { ...(controls.net ?? { wifi: true, broker: true }), ...n }; setNetState(controls.net); send({ t: 'controls', controls: ctl() }); }, [controls, send, ctl]);
   const mqttInject = useCallback((topic: string, payload: string) => { send({ t: 'mqttInject', topic, payload }); }, [send]);
   const eraseFlash = useCallback(() => { for (const k of Object.keys(flash)) delete flash[k]; setUsedFlash(false); send({ t: 'eraseFlash' }); }, [flash, send]);
-  return { partRun, partChannels, usedNet, usedFlash, plotRun, plotChannels, building, engine, notes, mqtt, net, setNet, serialIn, mqttInject, eraseFlash, status, error, view, serial, timeS, run, channels, controls, speed, setSpeed, start, pause, stop, press, setValue, clearSerial: () => { send({ t: 'clearSerial' }); setSerial(''); } };
+  /** A run belongs to the practicum it happened in: called when another one is started. */
+  const forgetRun = useCallback(() => { started.current = null; setRanKey(null); }, []);
+  return { ranKey, forgetRun, partRun, partChannels, usedNet, usedFlash, plotRun, plotChannels, building, engine, notes, mqtt, net, setNet, serialIn, mqttInject, eraseFlash, status, error, view, serial, timeS, run, channels, controls, speed, setSpeed, start, pause, stop, press, setValue, clearSerial: () => { send({ t: 'clearSerial' }); setSerial(''); } };
 }

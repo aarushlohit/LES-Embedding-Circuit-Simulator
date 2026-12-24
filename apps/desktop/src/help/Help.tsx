@@ -22,7 +22,6 @@ export function Help() {
 
   return (
     <div className="card about">
-      <h2 style={{ margin: 0 }}>Help</h2>
 
       <h3>Make a project with a chatbot</h3>
       <p>Copy the prompt and paste it into a chatbot. Paste the diagram.json it gives you into the diagram.json tab and press Apply; LES checks it before using it. LES itself has no AI and sends nothing online.</p>

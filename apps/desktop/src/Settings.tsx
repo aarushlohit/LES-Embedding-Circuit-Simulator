@@ -27,7 +27,7 @@ export function Settings() {
   const pct = percent(s); const disabled = s.check?.state === 'disabled';
   return (
     <section aria-labelledby="upd-h" className="settings">
-      <h2 id="upd-h">Settings · Updates</h2>
+      <h2 id="upd-h">Updates</h2>
       <p>Current version: <strong>{s.check?.current ?? '…'}</strong>{s.phase === 'available' || s.phase === 'downloading' || s.phase === 'ready' ? <> · Available: <strong>{s.check?.version}</strong></> : null}</p>
       {!inTauri() && <p className="note" role="status">Updates are available only in the desktop app.</p>}
       {disabled && <p className="note" role="status">{s.check?.message}</p>}

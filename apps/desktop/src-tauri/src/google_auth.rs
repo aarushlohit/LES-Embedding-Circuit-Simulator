@@ -4,6 +4,7 @@
 //! (or compiled in by the owner's release build). No refresh token is requested or stored, so nothing sensitive persists after sign-in.
 //! The ID token comes straight from Google's token endpoint over TLS, so its claims (issuer, audience, expiry, nonce) are checked
 //! without re-verifying the signature (OpenID Connect Core §3.1.3.7).
+use tauri::Manager;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -52,7 +53,7 @@ pub fn check_id_token(id_token: &str, client_id: &str, nonce: &str, now_s: u64) 
 pub const FIREBASE_IDP_URL: &str = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp";
 pub struct Endpoints { pub auth: String, pub token: String, pub firebase: String, pub firebase_api_key: Option<String> }
 impl Default for Endpoints { fn default() -> Self { Self { auth: AUTH_URL.into(), token: TOKEN_URL.into(), firebase: FIREBASE_IDP_URL.into(), firebase_api_key: firebase_api_key() } } }
-fn firebase_api_key() -> Option<String> { serde_json::from_str::<serde_json::Value>(include_str!("../../../../firebase/firebase-config.json")).ok()?["apiKey"].as_str().map(String::from) }
+pub(crate) fn firebase_api_key() -> Option<String> { serde_json::from_str::<serde_json::Value>(include_str!("../../../../firebase/firebase-config.json")).ok()?["apiKey"].as_str().map(String::from) }
 
 /// Exchanges the Google ID token for a Firebase identity (Firebase Auth must have the Google provider enabled and this client ID safelisted).
 /// Only the Firebase user id is kept; no Firebase token is stored. Failure is reported, never fatal: Google sign-in itself stays valid.
@@ -101,14 +102,44 @@ pub async fn sign_in(ep: Endpoints, client_id: &str, scopes: &str, secret: Optio
 
 fn launch(url: &str) { let _ = if cfg!(target_os = "macos") { std::process::Command::new("open").arg(url).spawn() } else if cfg!(windows) { std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn() } else { std::process::Command::new("xdg-open").arg(url).spawn() }; }
 
+/// Where the owner can put the client secret so a menu or icon launch (no shell environment) still finds it.
+/// That is the app's own data folder (where projects live, and what the setup guide names), not the toolchain folder; LES_DATA_DIR overrides it.
+pub fn secret_file(override_dir: Option<std::ffi::OsString>, app_data: std::path::PathBuf) -> std::path::PathBuf { override_dir.map(std::path::PathBuf::from).unwrap_or(app_data).join("google-client-secret") }
+
+/// Secret lookup order: environment, then the owner's release build, then a private file (Unix: readable by its owner only, else ignored and
+/// reported). The value is never logged or returned to the page.
+pub fn resolve_secret(env: Option<String>, built_in: Option<&str>, file: &std::path::Path) -> Result<Option<String>, String> {
+    let clean = |s: &str| { let t = s.trim(); (!t.is_empty()).then(|| t.to_string()) };
+    if let Some(v) = env.as_deref().and_then(clean) { return Ok(Some(v)); }
+    if let Some(v) = built_in.and_then(clean) { return Ok(Some(v)); }
+    let Ok(meta) = std::fs::metadata(file) else { return Ok(None) };
+    #[cfg(unix)] { use std::os::unix::fs::PermissionsExt; if meta.permissions().mode() & 0o077 != 0 { return Err(format!("{} is readable by other users; run: chmod 600 \"{}\"", file.display(), file.display())); } }
+    if !meta.is_file() || meta.len() > 512 { return Err(format!("{} is not a small text file", file.display())); }
+    Ok(std::fs::read_to_string(file).ok().and_then(|t| clean(&t)))
+}
+
+/// Google's own wording plus what to do about it, when this copy was sent without a secret.
+fn explain(err: String, had_secret: bool, file: &std::path::Path) -> String {
+    if !had_secret && err.contains("client_secret is missing") {
+        format!("{err} This copy of LES has no Google client secret configured. The owner can set the LES_GOOGLE_CLIENT_SECRET environment variable, or save the secret in {} (readable only by you). Guest mode works without it.", file.display())
+    } else { err }
+}
+
 #[tauri::command]
-pub async fn google_sign_in() -> Result<Profile, String> {
-    let c = conf(); let secret = std::env::var("LES_GOOGLE_CLIENT_SECRET").ok().or(option_env!("LES_GOOGLE_CLIENT_SECRET").map(String::from));
-    sign_in(Endpoints::default(), &c.client_id, &c.scopes, secret, Duration::from_secs(300), launch).await
+pub async fn google_sign_in(app: tauri::AppHandle) -> Result<Profile, String> {
+    let file = secret_file(std::env::var_os("LES_DATA_DIR"), app.path().app_data_dir().map_err(|e| e.to_string())?);
+    let c = conf();
+    let secret = resolve_secret(std::env::var("LES_GOOGLE_CLIENT_SECRET").ok(), option_env!("LES_GOOGLE_CLIENT_SECRET"), &file)?;
+    let had = secret.is_some();
+    sign_in(Endpoints::default(), &c.client_id, &c.scopes, secret, Duration::from_secs(300), launch).await.map_err(|e| explain(e, had, &file))
 }
 
 #[cfg(test)]
 mod tests {
+    #[test] fn secret_file_is_in_the_app_data_folder_unless_overridden() {
+        assert_eq!(secret_file(None, "/app".into()), std::path::Path::new("/app/google-client-secret"));
+        assert_eq!(secret_file(Some("/override".into()), "/app".into()), std::path::Path::new("/override/google-client-secret"));
+    }
     use super::*;
     const CID: &str = "test-client.apps.googleusercontent.com";
     fn token(iss: &str, aud: &str, exp: u64, nonce: &str) -> String { let p = serde_json::json!({ "iss": iss, "aud": aud, "exp": exp, "nonce": nonce, "name": "Asha Rao", "email": "asha@example.invalid" }); format!("{}.{}.sig", B64.encode("{}"), B64.encode(p.to_string())) }
@@ -163,6 +194,25 @@ mod tests {
         assert_eq!(tauri::async_runtime::block_on(firebase_uid(&u, "KEY", "GOOGLE.ID.TOKEN")).unwrap(), "uid-42"); let b = rx.recv().unwrap(); assert!(b.contains("providerId=google.com") && b.contains("GOOGLE.ID.TOKEN"));
         let (u2, _r) = mock_token(400, |_| "{\"error\":{\"message\":\"INVALID_IDP_RESPONSE\"}}".into()); assert!(tauri::async_runtime::block_on(firebase_uid(&u2, "KEY", "x")).unwrap_err().contains("INVALID_IDP_RESPONSE"));
         assert!(tauri::async_runtime::block_on(firebase_uid("http://127.0.0.1:9/idp", "KEY", "x")).unwrap_err().contains("unreachable"));
+    }
+    #[test] fn secret_sources_are_ordered_trimmed_and_the_file_must_be_private() {
+        let d = std::env::temp_dir().join(format!("les-gsec-{}", std::process::id())); std::fs::create_dir_all(&d).unwrap(); let f = d.join("google-client-secret");
+        assert_eq!(resolve_secret(None, None, &f).unwrap(), None, "no source: nothing, not an error");
+        std::fs::write(&f, "  FILE-SECRET\n").unwrap();
+        #[cfg(unix)] { use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap(); let e = resolve_secret(None, None, &f).unwrap_err(); assert!(e.contains("chmod 600") && !e.contains("FILE-SECRET"), "{e}");
+            std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).unwrap(); }
+        assert_eq!(resolve_secret(None, None, &f).unwrap().as_deref(), Some("FILE-SECRET"));
+        assert_eq!(resolve_secret(None, Some("BUILT"), &f).unwrap().as_deref(), Some("BUILT"), "release build beats the file");
+        assert_eq!(resolve_secret(Some(" ENV ".into()), Some("BUILT"), &f).unwrap().as_deref(), Some("ENV"), "environment wins");
+        assert_eq!(resolve_secret(Some("  ".into()), None, &f).unwrap().as_deref(), Some("FILE-SECRET"), "a blank variable is ignored");
+        std::fs::write(&f, "x".repeat(600)).unwrap(); #[cfg(unix)] { use std::os::unix::fs::PermissionsExt; std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).unwrap(); }
+        assert!(resolve_secret(None, None, &f).is_err(), "oversized file refused"); std::fs::remove_dir_all(&d).ok();
+    }
+    #[test] fn a_missing_secret_error_says_how_to_configure_it_without_hiding_googles_text() {
+        let e = explain("Google refused the sign-in: client_secret is missing.".into(), false, std::path::Path::new("/d/google-client-secret")); assert!(e.contains("client_secret is missing") && e.contains("LES_GOOGLE_CLIENT_SECRET") && e.contains("google-client-secret"), "{e}");
+        assert_eq!(explain("Google refused the sign-in: client_secret is missing.".into(), true, std::path::Path::new("/d/google-client-secret")), "Google refused the sign-in: client_secret is missing.", "a configured secret that Google still rejects is not our hint to give");
+        assert_eq!(explain("timed out".into(), false, std::path::Path::new("/d/google-client-secret")), "timed out");
     }
     #[test] fn the_repository_holds_no_client_secret() { let t = include_str!("../google-oauth.json"); assert!(!t.contains("GOCSPX") && !t.to_lowercase().contains("secret")); assert!(conf().client_id.ends_with(".apps.googleusercontent.com")); }
 }

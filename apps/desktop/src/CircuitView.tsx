@@ -11,14 +11,9 @@ import { REGISTRY } from '../../../packages/circuit/registry.ts';
 import type { History } from '../../../packages/circuit/history.ts';
 import { solve, emptyDrive, isMcu, type Controls, type PartState } from '../../../packages/sim/world.ts';
 import { geometry, PartArt, SLIDER, sliderY, type Dir } from './parts.tsx';
+import { PartsDrawer } from './PartsDrawer.tsx';
+import { dropAt } from './partGuide.ts';
 
-const PALETTE: { type: string; label: string }[] = [
-  { type: 'wokwi-arduino-uno', label: 'Arduino UNO' }, { type: 'wokwi-esp32-devkit-v1', label: 'ESP32' }, { type: 'wokwi-led', label: 'LED' }, { type: 'wokwi-rgb-led', label: 'RGB LED' }, { type: 'wokwi-7segment', label: '7-Segment' }, { type: 'wokwi-lcd1602', label: 'LCD 16x2' },
-  { type: 'wokwi-resistor', label: 'Resistor' }, { type: 'wokwi-pushbutton', label: 'Button' }, { type: 'wokwi-potentiometer', label: 'Potentiometer' },
-  { type: 'wokwi-buzzer', label: 'Buzzer' }, { type: 'wokwi-servo', label: 'Servo' }, { type: 'les-dc-motor', label: 'DC Motor' }, { type: 'les-npn', label: 'NPN Transistor' },
-  { type: 'les-diode', label: 'Diode' }, { type: 'les-capacitor', label: 'Capacitor' }, { type: 'les-soil-moisture', label: 'Soil Sensor' }, { type: 'wokwi-ntc-temperature-sensor', label: 'Temp Sensor' },
-  { type: 'les-nmos', label: 'N-MOSFET' }, { type: 'les-tmp36', label: 'TMP36' }, { type: 'les-vibration', label: 'Vibration' }, { type: 'les-bmp280', label: 'BMP280 (I2C)' }, { type: 'les-sht31', label: 'SHT31 (I2C)' }, { type: 'les-counter4', label: 'FPGA Counter' }, { type: 'les-signal-gen', label: 'Signal Gen' },
-];
 const WIRE_COLORS: Record<string, string> = { green: '#2fb344', red: '#e5484d', black: '#3a3a3c', blue: '#2f7bff', yellow: '#e6b800' };
 const OX = 200, OY = 220, SNAP = 13, GRID = 10;
 type View = { x: number; y: number; w: number; h: number };
@@ -52,7 +47,7 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
   const [armed, setArmed] = useState<PinRef | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [selPart, setSelPart] = useState<string | null>(null);
-  const [showAdd, setShowAdd] = useState(false);
+  const [partsOpen, setPartsOpen] = useState(() => c.components.length === 0);
   const [wireColor, setWireColor] = useState('green');
   const [cursor, setCursor] = useState<[number, number] | null>(null);
   const [hover, setHover] = useState<PinRef | null>(null); const [hoverPart, setHoverPart] = useState<string | null>(null);
@@ -119,7 +114,7 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
     const el = svg.current; const ar = el && el.clientHeight ? el.clientWidth / el.clientHeight : 1.5; let w = Math.max(x1 - x0, 300), h = Math.max(y1 - y0, 200);
     if (w / h < ar) w = h * ar; else h = w / ar; setView({ x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2, w, h });
   };
-  useEffect(() => { fit(); }, [fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { fit(); if (!history.state.components.length) setPartsOpen(true); }, [fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- electrical state for display: the simulation's, or a static solve of the circuit with the board's pin 13 as driven by firmware (blink experiment)
   const mcu = c.components.find((x) => isMcu(x.externalType));
@@ -134,7 +129,7 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); if (!dirty) { history.redo(); bump(); } }
       if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { tx(`Delete wire ${sel}`, (s) => removeWire(s, sel)); setSel(null); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && selPart) { tx(`Delete ${selPart}`, (s) => removeComponent(s, selPart)); setSelPart(null); }
-      if (e.key === 'Escape') { setArmed(null); setSel(null); setSelPart(null); setShowAdd(false); setWiring(null); gesture.current = null; }
+      if (e.key === 'Escape') { setArmed(null); setSel(null); setSelPart(null); setWiring(null); gesture.current = null; }
     };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   });
@@ -164,6 +159,15 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
     setView({ x: x - (x - view.x) * s, y: y - (y - view.y) * s, w, h: view.h * s });
   };
 
+  const refit = (type: string) => { if (type === 'wokwi-arduino-uno' || type === 'wokwi-esp32-devkit-v1') setTimeout(fit, 30); /* a new board is big: re-fit so all of it is visible */ };
+  const addPart = (type: string) => { const [fx, fy] = freeSpot(type); tx(`Add ${type}`, (s) => addComponent(s, type, fx, fy)); refit(type); };
+  /** A tile released over the drawing lands there; released anywhere else (toolbar, drawer, outside) it is discarded. */
+  const dropPart = (type: string, x: number, y: number) => {
+    const hit = document.elementFromPoint(x, y); if (!svg.current || !hit || !svg.current.parentElement!.contains(hit) || hit.closest('.bar-wrap')) return;
+    const [sx, sy] = toSvg({ clientX: x, clientY: y }); const g = geometry(type); const [l, t] = dropAt(sx, sy, g.w, g.h, OX, OY);
+    tx(`Add ${type}`, (s) => addComponent(s, type, l, t));
+  };
+
   const stepOf = (sc: StepSpec, k?: string) => hasStep(sc) || (k === 'value' && selComp?.externalType === 'wokwi-resistor');
   /** Edits of a part's live quantity (pot position, temperature, moisture, vibration level) also update the running simulation: its runtime control value would otherwise shadow the attribute. */
   const commitAttr = (c0: { id: string; externalType: string }, k: string, value: string) => {
@@ -176,17 +180,13 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
 
   return (
     <div className={mode === 'both' ? 'circuit' : 'circuit-single'}>
-      {mode !== 'editor' && <div className="canvas" aria-label="Circuit canvas"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault(); const type = e.dataTransfer.getData('text/les-part'); if (!type || !svg.current) return;
-          const [sx, sy] = toSvg(e); tx(`Add ${type}`, (s) => addComponent(s, type, Math.round((sx - OX - 30) / GRID) * GRID, Math.round((sy - OY - 20) / GRID) * GRID));
-        }}>
+      {mode !== 'editor' && <div className="parts-dock">
+      <PartsDrawer open={partsOpen} onToggle={() => setPartsOpen((v) => !v)} onAdd={addPart} onDrop={dropPart} />
+      <div className="canvas" aria-label="Circuit canvas">
         <div className="bar-wrap">
         <div className="toolbar canvas-bar">
           {toolbarLeft}
-          <button className="pill primary" onClick={() => setShowAdd((v) => !v)} title="Add parts (click, or drag onto the canvas)">+ Add Part</button>
-          <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Wire color" value={wireColor} onChange={(e) => setWireColor(e.target.value)}>
+          <select className="field" data-auto="" aria-label="Wire color" value={wireColor} onChange={(e) => setWireColor(e.target.value)}>
             {Object.keys(WIRE_COLORS).map((col) => <option key={col} value={col}>Wire: {col}</option>)}
           </select>
           <button className="pill" onClick={() => { history.undo(); bump(); }} disabled={!history.canUndo || dirty} title={`Undo ${history.undoLabel ?? ''} (Ctrl+Z)`}>Undo</button>
@@ -197,14 +197,6 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
           }}>Delete</button>}
           {warnings.length > 0 && <span className="badge warn" title={warnings.join('\n')} role="status">⚠ {warnings.length} warning{warnings.length > 1 ? 's' : ''}</span>}
         </div>
-        {showAdd && (
-          <div className="palette-bar" role="region" aria-label="Component palette">
-            {PALETTE.map((p) => (
-              <button key={p.type} className="pill" draggable onDragStart={(e) => e.dataTransfer.setData('text/les-part', p.type)}
-                onClick={() => { const [fx, fy] = freeSpot(p.type); tx(`Add ${p.type}`, (s) => addComponent(s, p.type, fx, fy)); setShowAdd(false); if (p.type === 'wokwi-arduino-uno' || p.type === 'wokwi-esp32-devkit-v1') setTimeout(fit, 30); /* a new board is big: re-fit so all of it is visible */ }}>{p.label}</button>
-            ))}
-          </div>
-        )}
         </div>
         {selComp && selDef?.attrSchema && (
           <div className="props-bar" role="region" aria-label={`Properties of ${selComp.id}`}>
@@ -273,8 +265,9 @@ export function CircuitView({ history, rev, bump, d13High, mode = 'both', sim, c
           {hover && (() => { const p = pinAt(hover); if (!p) return null; const t = `${hover.component}:${hover.pin}${hoverVolts(hover)}`; const w = t.length * 5.6 + 10;
             return <g pointerEvents="none"><rect x={p[0] - w / 2} y={p[1] - 26} width={w} height={16} rx={4} fill="#111c" /><text x={p[0]} y={p[1] - 14.5} textAnchor="middle" fontSize={10} fill="#fff">{t}</text></g>; })()}
         </svg>
-        {c.components.length === 0 && <p className="canvas-empty">Empty circuit — click <b>+ Add Part</b> or load an example.</p>}
+        {c.components.length === 0 && <p className="canvas-empty"><span>Empty circuit — drag a part from the <b>Parts</b> sidebar or load an example.</span></p>}
         <p className="canvas-hint">Drag from a pin to another pin to wire · scroll to zoom · drag background to pan · click &amp; hold buttons · turn knobs</p>
+      </div>
       </div>}
       {mode !== 'canvas' && <div className="editor">
         <div className="toolbar">

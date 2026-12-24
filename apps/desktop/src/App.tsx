@@ -25,12 +25,17 @@ import { logEvent, setActor, onEventLogged } from './activityLog.ts';
 import { flush, telemetryStatus, hasConsent, syncError } from './activitySync.ts';
 import codeTable from './practicumCodes.json';
 import { loadUnlocks, saveUnlock, practicumOfExample, practicumOfExperiment, practicumOfFixture, type CodeTable } from './practicumLock.ts';
+import { exportBlocker, recordTarget } from './exportGate.ts';
+import { PROGRAM_SOURCE, PROGRAM_NOTE } from './programSource.ts';
 import { infoKeyFor } from './experimentInfo.ts';
 import { LAB_LIST } from './labs.ts';
+import { SignalTrace, PenStroke } from './SignalTrace.tsx';
+import { partGraphs, type PartGraph } from './partInfo.ts';
 import { SketchEditor } from './SketchEditor.tsx';
 import { call, inTauri, type Capability } from './host.ts';
 import { Settings } from './Settings.tsx';
-import { greeting, type User } from './user.ts';
+import { greeting, batchLabel, type User } from './user.ts';
+import { loadSession, saveSession, clearSession } from './user.ts';
 import { DraftStore, type Draft } from './drafts.ts';
 import { History } from '../../../packages/circuit/history.ts';
 import { importWokwi, exportWokwi, type Circuit } from '../../../packages/circuit/index.ts';
@@ -68,29 +73,25 @@ const pref = (k: string, d: string) => { try { return localStorage.getItem(`les.
 const Welcome = lazy(() => import('./Welcome.tsx'));
 /** First screen: a lazily loaded sign-in page. The dashboard (and every engine hook) mounts only after the user continues. */
 /** One graph per unit: channels with different units on shared axes squash each other flat and hide lines. */
-function partGroups(run: { channels: Map<string, { meta: { unit?: string } }> } | null, ids: string[]): [string, string[]][] {
-  const m = new Map<string, string[]>(); for (const id of ids) { const u = run?.channels.get(id)?.meta.unit ?? ''; m.set(u, [...(m.get(u) ?? []), id]); } return [...m.entries()];
-}
-
 export function App() {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(() => { const u = loadSession(localStorage); if (u) setActor(u.name, u.cls ?? ''); return u; });
   if (!user) return (
-    <div className="app">
+    <div className="app start-page">
       <Suspense fallback={<main className="welcome" role="status" aria-live="polite"><div className="spinner" aria-hidden="true" /><p>Loading…</p></main>}>
-        <Welcome product={PRODUCT} onDone={(u) => { setActor(u.name, u.cls ?? ''); logEvent('signin'); setUser(u); }} />
+        <Welcome product={PRODUCT} onDone={(u) => { setActor(u.name, u.cls ?? ''); logEvent('signin'); saveSession(localStorage, u); setUser(u); }} />
       </Suspense>
       <footer className="statusbar glass" role="contentinfo"><span className="credit">{PRODUCT.credit}</span><span>{PRODUCT.name} {PRODUCT.version}</span><span className="spacer" /><span>{inTauri() ? 'Desktop host connected' : 'Browser preview — host features unavailable'}</span></footer>
     </div>);
-  return <Shell user={user} />;
+  return <Shell user={user} onSignOut={() => { clearSession(localStorage); setUser(null); }} />;
 }
 
-function Shell({ user }: { user: User }) {
+function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [projectName, setProjectName] = useState('experiment-01');
   const [view, setView] = useState<'home' | 'workspace'>('home');
   const [drawer, setDrawer] = useState<Drawer>('none');
   const toggleDrawer = (d: Drawer) => setDrawer((cur) => (cur === d ? 'none' : d));
   const [pane, setPane] = useState<string>('sim');
-  // Practicum codes: every practicum (Home EXP cards, the Practicum picker, lab examples, engine experiments) opens only after its class code was entered once on this computer.
+  // Practicum codes: pre-filled practicum work (Home EXP cards, lab examples, engine experiments, ARM programs) opens only after its class code was entered once on this computer. The blank practicum in New project needs no code.
   const [unlocks, setUnlocks] = useState<Record<number, string>>({}); const unlocksRef = useRef<Record<number, string>>({});
   useEffect(() => { void loadUnlocks(localStorage, codeTable as CodeTable).then((u) => { unlocksRef.current = { ...u, ...unlocksRef.current }; setUnlocks(unlocksRef.current); }); }, []);
   // Class activity sync: only when this build has a server configured and the student agreed at onboarding (activitySync.ts). Footer says which.
@@ -186,18 +187,24 @@ function Shell({ user }: { user: User }) {
   const [loadedExample, setLoadedExample] = useState<string | null>(null);
   /** Practicum mode: 1..15 while a practicum is open (empty circuit, empty sketch, procedure in Info); null otherwise. */
   const [practicum, setPracticum] = useState<number | null>(null);
+  const [armRun, setArmRun] = useState<{ id: string; ran: boolean } | null>(null);
+  /** The practicum whose record can be exported now: a blank one, or a pre-filled one opened with its code. */
+  const target = (() => { const t = recordTarget({ practicum, exp, loadedExample, armFixture: armRun?.id ?? null }); return t && (practicum !== null || unlocks[t.n]) ? t : null; })();
+  const exportWhy = !target ? null : target.kind === 'sketch' ? exportBlocker({ files, extra, circuit: history.state, ranKey: sim.ranKey })
+    : target.kind === 'model' ? `This is a model with no code. Open EXP ${target.n} from Home to export its record.`
+    : exp === 'arm' ? (armRun?.ran ? null : 'Press Run: the program must finish without errors.')
+    : vhdl.state === 'completed' && vhdl.design === (exp === 'traffic' ? 'traffic' : 'counter4') ? null : 'Press Run testbench: it must pass.';
   const [newOpen, setNewOpen] = useState(false); const [recordOpen, setRecordOpen] = useState(false);
-  const startPracticum = (n: number) => gate(n, () => beginPracticum(n));
-  const beginPracticum = (n: number) => {
+  const startPracticum = (n: number) => {
     logEvent('practicum-start', n);
     const dirty = history.state.components.length > 0 || sketch.trim() !== BLANK_SKETCH.trim();
     if (dirty && practicum !== null && !window.confirm('Switch practicum? Your current circuit and code in the editor will be replaced (save the project first if you need it).')) return;
     const r = importWokwi('{"version":1,"parts":[],"connections":[]}'); if (!r.ok) return;
-    sim.stop(); history.apply(`New practicum ${n}`, () => r.circuit); bump(); setSketch(BLANK_SKETCH); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto');
+    sim.stop(); sim.forgetRun(); history.apply(`New practicum ${n}`, () => r.circuit); bump(); setSketch(BLANK_SKETCH); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto');
     setLoadedExample(null); setProjectName(`practicum-${n}`); setFitKey((k) => k + 1); setPracticum(n); setExp('sandbox'); setPane('info'); setView('workspace'); setNewOpen(false);
   };
   const newBlank = () => {
-    setPracticum(null); setNewOpen(false);
+    setPracticum(null); setLoadedExample(null); setNewOpen(false);
                 const r = importWokwi('{"version":1,"parts":[],"connections":[]}');
     if (r.ok) { history.apply('New blank circuit', () => r.circuit); bump(); }
     setProjectName('untitled-project'); sim.stop(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto'); setFitKey((k) => k + 1);
@@ -208,12 +215,14 @@ function Shell({ user }: { user: User }) {
     logEvent('example-open', pn ?? undefined, id);
     setPracticum(null);
     const ex = exampleById(id); const r = importWokwi(JSON.stringify(ex.circuit)); if (!r.ok) return; setLoadedExample(id);
-    sim.stop(); sim.setNet({ wifi: true, broker: true }); history.apply(`Load example ${ex.name}`, () => r.circuit); bump(); setSketch(ex.sketch); setAux([]); setActiveFile(MAIN_FILE); setExtra(ex.sketches ?? {}); setExtraMode(ex.extraModes ?? {}); setExecPref('auto'); setProjectName(ex.id); setFitKey((k) => k + 1);
+    sim.stop(); sim.forgetRun(); sim.setNet({ wifi: true, broker: true }); history.apply(`Load example ${ex.name}`, () => r.circuit); bump(); setSketch(ex.sketch); setAux([]); setActiveFile(MAIN_FILE); setExtra(ex.sketches ?? {}); setExtraMode(ex.extraModes ?? {}); setExecPref('auto'); setProjectName(ex.id); setFitKey((k) => k + 1);
   };
   const d13 = useMemo(() => {
     if (exp === 'sandbox') return null;
     const c = avr.run?.channels.get('gpio.D13'); return c && c.s.n && !c.s.missingAt(c.s.n - 1) ? c.s.v[c.s.n - 1] > 2.5 : null;
   }, [exp, avr.run, avr.simNs]);
+  const parts = partGraphs(sim.partChannels, (id) => sim.partRun?.channels.get(id)?.meta.unit ?? '');
+  const partGraph = (g: PartGraph) => <GraphPanel key={`part-${g.key}`} title={g.title} run={sim.partRun} ids={g.ids} liveWindowS={20} height={170} />;
   const simS = Number(BigInt(avr.simNs)) / 1e9;
 
   return (
@@ -222,17 +231,19 @@ function Shell({ user }: { user: User }) {
         <button className="brand" style={{ background: 'none', border: 0, cursor: 'pointer', padding: 0 }} onClick={() => setView('home')}>
           <img src="/icon.png" alt="" /><span>{PRODUCT.name} <small>{PRODUCT.version}</small></span>
         </button>
-        <div className="row" style={{ gap: 6 }}>
-          <button className={`pill ${view === 'home' ? 'primary' : ''}`} onClick={() => setView('home')}>Home</button>
-          <button className={`pill ${view === 'workspace' && drawer === 'none' ? 'primary' : ''}`} onClick={() => { setView('workspace'); setDrawer('none'); }}>Simulator</button>
-          <button className={`pill ${drawer === 'projects' ? 'primary' : ''}`} onClick={() => toggleDrawer('projects')}>Projects</button>
-          <button className={`pill ${drawer === 'help' ? 'primary' : ''}`} onClick={() => toggleDrawer('help')}>Help</button>
-          <button className={`pill ${drawer === 'compilers' ? 'primary' : ''}`} onClick={() => toggleDrawer('compilers')}>Compilers{deps.some((d) => d.required && !d.installed) ? ' ●' : ''}</button>
-          <button className={`pill ${drawer === 'settings' ? 'primary' : ''}`} onClick={() => toggleDrawer('settings')}>Settings</button>
-          <button className={`pill ${drawer === 'admin' ? 'primary' : ''}`} onClick={() => toggleDrawer('admin')}>Admin</button>
-          <button className={`pill ${drawer === 'about' ? 'primary' : ''}`} onClick={() => toggleDrawer('about')}>About</button>
-        </div>
+        <nav className="nav-main" aria-label="Main">
+          <button className={`pill ${view === 'home' ? 'primary' : ''}`} aria-current={view === 'home' ? 'page' : undefined} onClick={() => setView('home')}>Home</button>
+          <button className={`pill ${view === 'workspace' ? 'primary' : ''}`} aria-current={view === 'workspace' ? 'page' : undefined} onClick={() => { setView('workspace'); setDrawer('none'); }}>Simulator</button>
+          <button className="pill" aria-expanded={drawer === 'projects'} onClick={() => toggleDrawer('projects')}>Projects</button>
+        </nav>
         <span className="spacer" />
+        <nav className="nav-tools" aria-label="Tools">
+          <button className="pill" aria-expanded={drawer === 'help'} onClick={() => toggleDrawer('help')}>Help</button>
+          <button className="pill" aria-expanded={drawer === 'compilers'} onClick={() => toggleDrawer('compilers')}>Compilers{deps.some((d) => d.required && !d.installed) ? ' ●' : ''}</button>
+          <button className="pill" aria-expanded={drawer === 'settings'} onClick={() => toggleDrawer('settings')}>Settings</button>
+          <button className="pill" aria-expanded={drawer === 'admin'} onClick={() => toggleDrawer('admin')}>Admin</button>
+          <button className="pill" aria-expanded={drawer === 'about'} onClick={() => toggleDrawer('about')}>About</button>
+        </nav>
         <button className="pill" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Theme: ${theme}. Switch to ${theme === 'dark' ? 'light' : 'dark'}`}>Theme: {theme === 'dark' ? 'Dark' : 'Light'}</button>
       </header>
 
@@ -250,7 +261,7 @@ function Shell({ user }: { user: User }) {
                 <button className="pill" onClick={() => resolveDraft(false)}>Discard draft</button>
               </div>}
               {draftError && <p role="alert">{draftError}</p>}
-              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} onOpened={() => { sim.stop(); setPracticum(null); setFitKey((k) => k + 1); resolveDraft(false); setPane('sim'); setView('workspace'); setDrawer('none'); }} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); }} />
+              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} onOpened={() => { sim.stop(); setPracticum(null); setLoadedExample(null); setFitKey((k) => k + 1); resolveDraft(false); setPane('sim'); setView('workspace'); setDrawer('none'); }} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); }} />
             </>}
             {drawer === 'help' && <Help />}
             {drawer === 'compilers' && <Compilers deps={deps} refresh={refreshDeps} />}
@@ -264,53 +275,55 @@ function Shell({ user }: { user: User }) {
       {view === 'home' && (
         <main className="wokwi-home">
           <div className="wokwi-hero">
-            <h2 className="greeting">{greeting(user)}</h2>
-            <h1>{PRODUCT.name}</h1>
-            <p>{PRODUCT.tagline} · <strong>{PRODUCT.credit}</strong></p>
-            <div style={{ marginTop: 14, display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <div className="home-who">
+              <div className="greeting-wrap"><h1 className="greeting">{greeting(user)}</h1><PenStroke /></div>
+              <p className="note">{batchLabel(user.cls)}<button type="button" className="link" onClick={() => { if (confirm('Sign out? The next sign-in asks for name and batch again.')) onSignOut(); }}>Sign out</button></p>
+            </div>
+            <div className="home-actions">
               <button className="pill primary" aria-expanded={newOpen} onClick={() => setNewOpen((v) => !v)}>+ New project</button>
-              {(['uno', 'esp32'] as const).map((k) => <button key={k} className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} aria-label={`Blank project with ${k === 'uno' ? 'Arduino UNO R3' : 'ESP32 DevKit V1'}`} onClick={() => {
+              <button className="pill" onClick={() => toggleDrawer('projects')}>Open saved project</button>
+              <span className="home-group" role="group" aria-label="Start with a board"><span className="note">Start with a board</span>
+              {(['uno', 'esp32'] as const).map((k) => <button key={k} className="pill" aria-label={`Blank project with ${k === 'uno' ? 'Arduino UNO R3' : 'ESP32 DevKit V1'}`} onClick={() => {
                 const part = k === 'uno' ? { type: 'wokwi-arduino-uno', id: 'uno', left: 0, top: 0, attrs: {} } : { type: 'wokwi-esp32-devkit-v1', id: 'esp1', left: 0, top: 0, attrs: {} };
                 const r = importWokwi(JSON.stringify({ version: 1, parts: [part], connections: [] })); if (!r.ok) return;
                 sim.stop(); history.apply(`New blank ${k} project`, () => r.circuit); bump(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto'); setProjectName('untitled-project'); setFitKey((n) => n + 1);
-                setPracticum(null); setExp('sandbox'); setPane('sketch'); setView('workspace');
+                setPracticum(null); setLoadedExample(null); setExp('sandbox'); setPane('sketch'); setView('workspace');
               }}>Blank · {k === 'uno' ? 'Arduino UNO R3' : 'ESP32 DevKit V1'}</button>)}
-              <button className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} onClick={() => {
+              </span>
+              <span className="home-group" role="group" aria-label="Open a blink example"><span className="note">Open a blink example</span>
+              <button className="pill" onClick={() => {
                 loadExample('blink'); setExp('sandbox'); setPane('sketch'); setView('workspace');
               }}>Arduino UNO</button>
-              <button className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} onClick={() => {
+              <button className="pill" onClick={() => {
                 loadExample('esp32'); setExp('sandbox'); setPane('sketch'); setView('workspace');
               }}>ESP32 DevKit V1</button>
-              <button className="pill" style={{ background: '#252526', color: '#f5f5f5', borderColor: '#3e3e3e' }} onClick={() => toggleDrawer('projects')}>Open saved project</button>
+              </span>
             </div>
-            {newOpen && <div className="card" role="group" aria-label="New project" style={{ margin: '12px auto 0', maxWidth: 560, textAlign: 'left', display: 'grid', gap: 10, padding: 14 }}>
+            {newOpen && <div className="card new-project" role="group" aria-label="New project">
               <button className="pill" onClick={newBlank}>Blank project (empty circuit and code)</button>
-              <label className="note" style={{ display: 'grid', gap: 4 }}>Load an example
+              <label className="note">Load an example
                 <select className="field" aria-label="Load an example" value="" onChange={(e) => { if (e.target.value) { loadExample(e.target.value); setNewOpen(false); setExp('sandbox'); setPane('sketch'); setView('workspace'); } }}>
                   <option value="">Choose an example…</option>{EXAMPLES.map((x) => <option key={x.id} value={x.id}>{x.name} — {x.sub}</option>)}
                 </select></label>
-              <label className="note" style={{ display: 'grid', gap: 4 }}>Practicum (nothing pre-built; step-by-step procedure in the Info tab)
+              <label className="note">Practicum (nothing pre-built; step-by-step procedure in the Info tab)
                 <select className="field" aria-label="Practicum" value="" onChange={(e) => { if (e.target.value) startPracticum(Number(e.target.value)); }}>
-                  <option value="">Choose a practicum…</option>{PRACTICUMS.map((p) => <option key={p.n} value={p.n}>{locked(p.n) ? '🔒 ' : ''}Practicum {p.n} — {p.title}</option>)}
+                  <option value="">Choose a practicum…</option>{PRACTICUMS.map((p) => <option key={p.n} value={p.n}>Practicum {p.n} — {p.title}</option>)}
                 </select></label>
             </div>}
           </div>
-          <h2 className="wokwi-section-title">Lab manual · 25CS211 Embedded Systems</h2>
+          <h2 className="wokwi-section-title">Practicums for 25CS211 Embedded Systems</h2>
           <div className="wokwi-grid" aria-label="Lab manual practicals">
             {LAB_LIST.map((l) => (
               <button key={l.n} className="wokwi-card" disabled={!!l.needs && cap(l.needs)?.available !== true} title={l.needs && cap(l.needs)?.available !== true ? `Not available on this computer: ${cap(l.needs)?.detail ?? 'requires the desktop host'}` : undefined} style={l.needs && cap(l.needs)?.available !== true ? { opacity: 0.55, cursor: 'not-allowed' } : undefined} onClick={() => gate(parseInt(String(l.n), 10), () => { setArmProg(l.prog); if (l.sim) { loadExample(l.sim); setExp('sandbox'); setPane('sim'); setView('workspace'); } else openExp(l.exp as Exp); })}>
-                <div className="wokwi-card-art"><span className="wokwi-chip">EXP {l.n}{locked(parseInt(String(l.n), 10)) ? ' 🔒' : ''}</span></div>
-                <div className="wokwi-card-foot"><b>{l.name}</b><small>{l.sub}</small></div>
+                <div className="wokwi-card-art"><span className="wokwi-chip">EXP {l.n}{locked(parseInt(String(l.n), 10)) && <><span className="sr-only"> 🔒</span><LockIcon /></>}</span><SignalTrace id={String(l.n)} /></div>
+                <div className="wokwi-card-foot"><b>{l.name}</b><small>{l.sub.replace(/ · simulator$/, '')}</small></div>
               </button>
             ))}
           </div>
-          <h2 className="wokwi-section-title">Other experiments (engines and models)</h2>
-          <div className="wokwi-grid">
+          <h2 className="wokwi-section-title">Engines and models</h2>
+          <div className="wokwi-grid compact">
             {EXPERIMENTS.map((e) => (
               <button key={e.id} className="wokwi-card" onClick={() => openExp(e.id)}>
-                <div className="wokwi-card-art">
-                  <span className="wokwi-chip">{e.id.toUpperCase()}</span>
-                </div>
                 <div className="wokwi-card-foot">
                   <b>{e.name}</b>
                   <small>{e.sub}</small>
@@ -322,7 +335,7 @@ function Shell({ user }: { user: User }) {
       )}
 
       {gateFor && <CodeGate n={gateFor.n} cls={user.cls} table={codeTable as CodeTable} onClose={() => setGateFor(null)} onUnlocked={(cls) => { const g = gateFor; unlocksRef.current = { ...unlocksRef.current, [g.n]: cls }; setUnlocks(unlocksRef.current); void saveUnlock(localStorage, codeTable as CodeTable, g.n, cls); setGateFor(null); logEvent('unlock', g.n); g.then(); }} />}
-      {recordOpen && practicum !== null && <RecordExport practicum={practicum} cls={unlocks[practicum]} defaultName={user.name} files={[...files, ...Object.entries(extra).map(([id, content]) => ({ name: `${id}.ino`, content }))]} onClose={() => setRecordOpen(false)} />}
+      {recordOpen && target && exportWhy === null && <RecordExport practicum={target.n} circuitNote={target.kind === 'program' ? PROGRAM_NOTE : undefined} cls={user.cls} defaultName={user.name} files={target.kind === 'program' ? PROGRAM_SOURCE[exp === 'arm' ? armRun!.id : exp] : [...files, ...Object.entries(extra).map(([id, content]) => ({ name: `${id}.ino`, content }))]} onClose={() => setRecordOpen(false)} />}
       {view === 'workspace' && <main className="main wokwi-split">
           <section className="content wokwi-left" aria-label="Workspace">
             <div className="wokwi-subtabs">
@@ -332,11 +345,16 @@ function Shell({ user }: { user: User }) {
               <button className={`subtab ${pane === 'diagram' ? 'on' : ''}`} onClick={() => setPane('diagram')}>diagram.json</button>
               <button className={`subtab ${pane === 'autofix' ? 'on' : ''}`} onClick={() => setPane('autofix')}>Check circuit</button>
               <button className={`subtab ${pane === 'info' ? 'on' : ''}`} onClick={() => setPane('info')} title="What this experiment teaches, how to run it, how it is wired and what the simulator can claim">Info</button>
-              <span className="spacer" />
-              {practicum !== null && <button className="pill primary" onClick={() => setRecordOpen(true)} title="Fill the practicum record and append your circuit and code">Export record</button>}
-              <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Choose an experiment" value={exp} onChange={(e) => { const id = e.target.value as Exp; gate(practicumOfExperiment(id), () => { setExp(id); setPane('sim'); }); }}>
+            </div>
+            <div className="workbar">
+              <select className="field" aria-label="Choose an experiment" value={exp} onChange={(e) => { const id = e.target.value as Exp; gate(practicumOfExperiment(id), () => { setExp(id); setPane('sim'); }); }}>
                 {EXPERIMENTS.map((e) => <option key={e.id} value={e.id}>{locked(practicumOfExperiment(e.id)) ? '🔒 ' : ''}{e.name} — {e.sub}</option>)}
               </select>
+              <span className="spacer" />
+              {target && <>
+                {exportWhy && <span className="note export-why">{exportWhy}</span>}
+                <button className="pill primary" disabled={exportWhy !== null} onClick={() => setRecordOpen(true)} title={exportWhy ?? 'Fill the practicum record and append your circuit and code'}>Export record</button>
+              </>}
             </div>
             {pane === 'sketch' && (() => {
               const cur = activeFile === MAIN_FILE ? { name: MAIN_FILE, content: sketch } : aux.find((f) => f.name === activeFile) ?? { name: MAIN_FILE, content: sketch };
@@ -346,14 +364,14 @@ function Shell({ user }: { user: User }) {
               return (
               <div className="editor sketch-pane">
                 <div className="toolbar">
-                  <label className="note" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>Execution
-                    <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Execution mode" value={execPref} onChange={(e) => setExecPref(e.target.value as ExecMode | 'auto')}>
+                  <label className="note exec">Execution
+                    <select className="field" data-auto="" aria-label="Execution mode" value={execPref} onChange={(e) => setExecPref(e.target.value as ExecMode | 'auto')}>
                       <option value="auto">Automatic — the real compiler when installed</option>
                       <option value={primaryBoard === 'uno' ? 'avr' : 'wasm'}>{MODE_LABEL[primaryBoard === 'uno' ? 'avr' : 'wasm']}</option>
                       <option value="interp">{MODE_LABEL.interp}</option>
                     </select></label>
                   <span className="spacer" />
-                  <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label="Load an example" value="" onChange={(e) => { if (e.target.value) { loadExample(e.target.value); setExp('sandbox'); } }}>
+                  <select className="field" data-auto="" aria-label="Load an example" value="" onChange={(e) => { if (e.target.value) { loadExample(e.target.value); setExp('sandbox'); } }}>
                     <option value="">Load example…</option>{EXAMPLES.map((x) => <option key={x.id} value={x.id}>{x.name} — {x.sub}</option>)}
                   </select>
                 </div>
@@ -377,8 +395,8 @@ function Shell({ user }: { user: User }) {
             {pane.startsWith('sketch:') && Object.hasOwn(extra, pane.slice(7)) && (() => { const id = pane.slice(7); const mf = modeFor(id); const kind = kindOf(id); const e2 = mf.mode === 'interp' ? checkSketch(extra[id], boardOf(id)) : null; return (
               <div className="editor sketch-pane">
                 <div className="toolbar"><strong>{id}.ino</strong><span className="note">Runs on board “{id}” ({kind === 'uno' ? 'Arduino UNO' : 'ESP32'})</span><span className="spacer" />
-                  <label className="note" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>Execution
-                    <select className="field" style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }} aria-label={`Execution mode of ${id}`} value={extraMode[id] ?? 'auto'} onChange={(e) => setExtraMode((m) => ({ ...m, [id]: e.target.value as ExecMode | 'auto' }))}>
+                  <label className="note exec">Execution
+                    <select className="field" data-auto="" aria-label={`Execution mode of ${id}`} value={extraMode[id] ?? 'auto'} onChange={(e) => setExtraMode((m) => ({ ...m, [id]: e.target.value as ExecMode | 'auto' }))}>
                       <option value="auto">Automatic — the real compiler when installed</option>
                       <option value={kind === 'uno' ? 'avr' : 'wasm'}>{MODE_LABEL[kind === 'uno' ? 'avr' : 'wasm']}</option>
                       <option value="interp">{MODE_LABEL.interp}</option>
@@ -424,8 +442,11 @@ function Shell({ user }: { user: User }) {
                 </div>
               </div>
               {sim.plotChannels.length > 0 && <GraphPanel title="Serial Plotter (numbers printed on Serial, per line)" run={sim.plotRun} ids={sim.plotChannels.slice(0, 8)} liveWindowS={20} height={170} />}
-              {sim.partChannels.length > 0 && partGroups(sim.partRun, sim.partChannels.slice(0, 16)).map(([unit, ids]) => <GraphPanel key={`part-${unit}`} title={`Part measurements — ${unit || 'value'} (simulated; “(manual)” channels are user overrides, not measurements)`} run={sim.partRun} ids={ids} liveWindowS={20} height={170} />)}
               <GraphPanel title="GPIO voltages (simulated)" run={sim.run} ids={sim.channels.slice(0, 8)} stepped liveWindowS={10} height={190} />
+              {parts.main.map(partGraph)}
+              {parts.more.length > 0 && <button className="pill more-graphs" onClick={() => setMoreGraphs(!moreGraphs)} aria-expanded={moreGraphs}>{moreGraphs ? 'Show fewer graphs' : 'Show more graphs'}</button>}
+              {moreGraphs && parts.more.map(partGraph)}
+              {sim.partChannels.length > 0 && <p className="note">Part measurements are simulated. Channels marked “(manual)” are values you set, not measurements.</p>}
             </>}
             {exp === 'blink' && <>
               <div className="section"><h3>Blink LED · Arduino UNO</h3>
@@ -456,7 +477,7 @@ function Shell({ user }: { user: User }) {
               <GraphPanel title="RC charging — capacitor voltage" run={rc.run} ids={rc.run ? [...rc.run.channels.keys()].filter((k) => k.includes('v_c')) : []} liveWindowS={1e9}
                 reference={rcReference(rc.params)} />
             </>}
-            {exp === 'arm' && <ArmView key={`${armProg ?? 'exp07'}:${Object.keys(unlocks).join(',')}`} allowed={(f) => !!unlocks[practicumOfFixture(f)]} initial={armProg} available={cap('arm')} qemu={cap('arm-qemu')} />}
+            {exp === 'arm' && <ArmView onProgram={(id, ran) => setArmRun({ id, ran })} key={`${armProg ?? 'exp07'}:${Object.keys(unlocks).join(',')}`} allowed={(f) => !locked(practicumOfFixture(f))} initial={armProg} available={cap('arm')} qemu={cap('arm-qemu')} />}
             {(exp === 'traffic' || exp === 'counter') && <>
               <div className="section"><h3>{exp === 'traffic' ? 'Traffic light · VHDL' : '4-bit counter · VHDL'}</h3>
                 <div className={`card ${cap('ghdl')?.available === false || !inTauri() ? 'unavailable' : ''}`}>
@@ -480,7 +501,7 @@ function Shell({ user }: { user: User }) {
                   : <button className="pill start" onClick={() => { if (sim.status === 'error') sim.stop(); sim.start(); }} aria-label="Start simulation" disabled={((!!sketchErr || !chosen.available) || sim.building) && sim.status !== 'paused'} title={!chosen.available ? (chosen.note ?? 'This execution mode is not available') : sketchErr ? sketchErr.message : `Compile and run (${MODE_SHORT[mode]})`}>{sim.building ? 'Compiling…' : `▶ ${sim.status === 'paused' ? 'Resume' : 'Start'}`}</button>}
                 <button className="pill" onClick={sim.stop} disabled={sim.status === 'idle' && !sim.building} aria-label="Stop simulation">Stop</button>
                 <span className={`badge sim-state ${sim.status}`} role="status">{sim.status === 'running' ? `● ${sim.timeS.toFixed(1)} s` : sim.status === 'paused' ? 'paused' : sim.status === 'error' ? 'error' : 'stopped'}</span>
-                <select className="field" style={{ width: 'auto', padding: '3px 6px', fontSize: 12 }} aria-label="Simulation speed" value={sim.speed} onChange={(e) => sim.setSpeed(Number(e.target.value))}>
+                <select className="field" data-auto="" aria-label="Simulation speed" value={sim.speed} onChange={(e) => sim.setSpeed(Number(e.target.value))}>
                   {[0.25, 0.5, 1, 2, 5, 10].map((v) => <option key={v} value={v}>{v}×</option>)}
                 </select>
               </> : null} />
@@ -494,6 +515,8 @@ function Shell({ user }: { user: User }) {
     </div>
   );
 }
+
+const LockIcon = () => <svg className="lock" viewBox="0 0 16 16" width={14} height={14} aria-hidden="true"><path d="M3.2 7.3C6 6.8 10 7 12.9 7.2c.3 2.200.2 4.500-.1 6.500-3 .4-6.600.4-9.500.1-.3-2.100-.3-4.500-.1-6.500Z" /><path d="M5.300 7C5 4.300 6 2.300 8.100 2.300S11 4.200 10.700 6.900" /></svg>;
 
 function rcReference(p: { r: number; c: number; v: number }): Reference {
   const tau = p.r * p.c; return { label: `V·(1−e^(−t/RC)), τ=${tau.toExponential(3)} s`, unit: 'V', f: (t) => p.v * (1 - Math.exp(-t / tau)) };

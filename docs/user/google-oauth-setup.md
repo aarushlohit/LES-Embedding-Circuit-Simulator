@@ -2,7 +2,15 @@
 
 Lohit Embedded Studio — Created by AarushLohit.
 
-**Status: NOT implemented in this build.** The start page shows "Continue with Google" and says it is unavailable (`GOOGLE_AVAILABLE = false` in `apps/desktop/src/user.ts`). Nothing below is configured, and no credential of any kind is in the repository. Guest mode works fully offline.
+**Status:** the host-side flow (system browser, PKCE, state, nonce, loopback redirect, ID-token checks) is implemented and tested against a mock Google (`src-tauri/src/google_auth.rs`). The public client ID is in `src-tauri/google-oauth.json`. A live sign-in has **not** been verified: it needs the owner's client secret, which is never committed.
+
+## Supplying the client secret (owner)
+Google's token endpoint requires the secret for a "Desktop app" client ("client_secret is missing" otherwise). Google documents it as non-confidential for desktop clients, but this repository never contains it. The app looks, in order, at:
+1. the `LES_GOOGLE_CLIENT_SECRET` environment variable;
+2. a value compiled in by the owner's release build (`LES_GOOGLE_CLIENT_SECRET` set when building);
+3. a private file in the app's data folder, so a menu or icon launch works: on Linux `~/.local/share/studio.lohit.embedded/google-client-secret` (the secret on one line). On Linux and macOS the file must be readable by its owner only (`chmod 600`), otherwise it is ignored and the sign-in message says so. The value is never logged or sent to the page.
+
+If none is set, the sign-in message says how to configure it and guest mode keeps working. Rotate any secret that was ever pasted into a chat or a log.
 
 ## What the owner must create (nobody else can)
 1. A Google Cloud / Firebase project owned by the institution.

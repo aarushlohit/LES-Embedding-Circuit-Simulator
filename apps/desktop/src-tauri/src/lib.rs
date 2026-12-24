@@ -8,6 +8,7 @@
 //! - Project files are restricted to fixed names under the app's projects root, written atomically.
 //! - .lesproj archives are untrusted: validated fully in memory before a new project is committed; never executed.
 
+pub mod admin_auth;
 pub mod arm_run;
 pub mod avr_compile;
 mod updater;
@@ -70,6 +71,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             about,
             google_auth::google_sign_in,
+            admin_auth::admin_sign_in,
             updater::updater_status,
             updater::updater_check,
             updater::updater_download,

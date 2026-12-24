@@ -3,9 +3,10 @@
 // Pure functions over strings and bytes; no DOM. Created by AarushLohit.
 import { zipStore } from './zipStore.ts';
 import type { Practicum } from './practicum.ts';
+import { batchLabel } from './user.ts';
 
 export type Template = Record<string, string | Uint8Array>;
-export type RecordInput = { practicum: Practicum; name: string; reg: string; date: string; /** class whose code unlocked this practicum (printed on the record) */ cls?: string; files: { name: string; content: string }[]; circuitPng: Uint8Array | null; circuitNote?: string };
+export type RecordInput = { practicum: Practicum; name: string; reg: string; date: string; /** the student's class key (printed as its batch) */ cls?: string; files: { name: string; content: string }[]; circuitPng: Uint8Array | null; circuitNote?: string };
 
 export const escapeXml = (s: string): string => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const STUDENT = 'To be filled by the student.';
@@ -66,7 +67,7 @@ export function buildRecordDocx(inp: RecordInput, template: Template): Uint8Arra
   const copy = (a: number, b: number) => { for (let i = a; i <= b; i++) push(B[i]); };
   const placeholder = (i: number) => para(B[i], STUDENT, { noNum: true });
 
-  push(B[0].replace('Practicum No.2', `Practicum No.${p.n}${inp.cls ? ` (Class ${escapeXml(inp.cls)})` : ''}`).replace(/Date: 15\.12\.2026/, `Date: ${escapeXml(inp.date)}`), B[1], para(B[2], p.title), B[3], B[4], B[5], para(B[6], p.significance));
+  push(B[0].replace('Practicum No.2', `Practicum No.${p.n}${batchLabel(inp.cls) ? ` (${escapeXml(batchLabel(inp.cls))})` : ''}`).replace(/Date: 15\.12\.2026/, `Date: ${escapeXml(inp.date)}`), B[1], para(B[2], p.title), B[3], B[4], B[5], para(B[6], p.significance));
   for (const o of p.outcomes) push(para(B[7], o));
   copy(11, 14); push(para(B[15], COMPETENCY), B[16]);
   ['a)', 'b)', 'c)'].forEach((l, i) => { if (p.outcomes[i]) push(para(B[17 + i], `${l} ${p.outcomes[i]} (PDO)`)); });

@@ -6,6 +6,7 @@
   "permissions": [
     "allow-about",
     "allow-google-sign-in",
+    "allow-admin-sign-in",
     "allow-updater-status",
     "allow-updater-check",
     "allow-updater-download",

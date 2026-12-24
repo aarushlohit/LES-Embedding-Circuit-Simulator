@@ -34,7 +34,7 @@ test('ingest needs the key; the dashboard needs a login; wrong passwords are ref
     assert.equal(good.status, 303); const cookie = good.headers.get('set-cookie')!; assert.match(cookie, /HttpOnly/); assert.match(cookie, /SameSite=Strict/);
     const html = await (await fetch(`${base}/`, { headers: { cookie: cookie.split(';')[0] } })).text();
     assert.match(html, /Asha/); assert.doesNotMatch(html, /<script>alert/); assert.match(html, /&lt;script&gt;/);
-    const csv = await fetch(`${base}/export.csv?cls=B`, { headers: { cookie: cookie.split(';')[0] } }); assert.match(await csv.text(), /time,type,name,class,practicum,detail,device/);
+    const csv = await fetch(`${base}/export.csv?cls=B`, { headers: { cookie: cookie.split(';')[0] } }); assert.match(await csv.text(), /time,type,name,batch,practicum,detail,device/);
     assert.equal(esc(`<>&"'`), '&lt;&gt;&amp;&quot;&#39;');
   } finally { srv.close(); }
 });

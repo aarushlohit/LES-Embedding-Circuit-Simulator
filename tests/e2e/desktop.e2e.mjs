@@ -51,6 +51,9 @@ async function until(what, script, pred = Boolean, timeoutMs = 20_000, ...args) 
 }
 const SECTION = (name) => `[...document.querySelectorAll(".section")].find(s=>s.querySelector("h3")?.textContent.includes(${JSON.stringify(name)}))`;
 const click = (text, scope = 'document') => js(`const b=[...${scope}.querySelectorAll('button')].find(x=>x.textContent.trim()===arguments[0]&&!x.disabled); if(!b) return false; b.click(); return true;`, text);
+/** Onboarding question shown after sign-in: wait for it, optionally pick a class (a returning student has theirs preselected), press Continue. */
+const answerClass = async (cls) => { await until('class question', `return !!document.querySelector('#class-title')`);
+  if (cls) assert.ok(await click(`Batch ${'ABCDEFG'.indexOf(cls) + 1}`)); assert.ok(await click('Continue')); };
 // The statistics table lives behind each panel's "More" toggle (simple UI): open it when needed, then read.
 const READOUT = `const g=[...document.querySelectorAll('.graph')].find(x=>x.querySelector('h4')?.textContent.startsWith(arguments[0]));
   if (!g) return null; const t=g.querySelector('table.readout'); if (!t) { const m=g.querySelector('[data-more]'); if (m && m.getAttribute('aria-expanded')!=='true') m.click(); return null; }
@@ -99,26 +102,29 @@ try {
     assert.ok(await click('Continue as guest (offline)')); // empty name: refused
     await until('name required', `return document.querySelector('#welcome-note')?.textContent`, (t) => /Type your name/.test(t));
     await js(`const i=document.querySelector('main.welcome input'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(i,'Asha'); i.dispatchEvent(new Event('input',{bubbles:true}))`);
-    assert.ok(await click('Continue as guest (offline)')); // name but no class: refused
-    await until('class required', `return document.querySelector('#welcome-note')?.textContent`, (t) => /Choose your class/.test(t));
-    await js(`const s=document.querySelector('select[aria-label="Class code"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'B'); s.dispatchEvent(new Event('change',{bubbles:true}));`);
-    assert.ok(await click('Continue as guest (offline)'));
+    assert.ok(await click('Continue as guest (offline)')); // name accepted: the class is asked as an onboarding question, not a field on this page
+    await until('class question', `return document.querySelector('#class-title')?.textContent`, (t) => /Which batch are you in/.test(t));
+    assert.equal(await js(`return !!document.querySelector('select[aria-label="Class code"]')`), false, 'class is no longer a dropdown on the start page');
+    assert.ok(await click('Continue')); // no class chosen: refused
+    await until('class required', `return document.querySelector('#welcome-note')?.textContent`, (t) => /Choose your batch/.test(t));
+    assert.ok(await click('Batch 2')); assert.equal(await js(`return [...document.querySelectorAll('[role=radio]')].filter(b=>b.getAttribute('aria-checked')==='true').map(b=>b.textContent)`).then(String), 'Batch 2');
+    assert.ok(await click('Continue'));
     await until('greeting', `return document.querySelector('.greeting')?.textContent`, (t) => t === 'Welcome, Asha!');
   });
   await check('practicum lock: every practicum starts locked and unlocks through the real code gate with this build\'s test codes (guest class B)', async () => {
     const home = async () => { await js(`const c=[...document.querySelectorAll('.modal-head button')].find(x=>x.textContent.trim()==='Close'); if(c) c.click(); [...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Home')?.click()`); await until('home', `return !!document.querySelector('.greeting')`); };
-    const lockedNow = async () => { await home(); if (!(await js(`return !!document.querySelector('select[aria-label="Practicum"]')`))) assert.ok(await click('+ New project')); return js(`return [...document.querySelectorAll('select[aria-label="Practicum"] option')].slice(1).filter(o=>o.textContent.startsWith('🔒')).length`); };
+    const CHIPS = '[aria-label="Lab manual practicals"] .wokwi-chip';
+    const lockedNow = async () => { await home(); return js(`return new Set([...document.querySelectorAll('${CHIPS}')].filter(c=>c.textContent.includes('🔒')).map(c=>parseInt(c.textContent.slice(4),10))).size`); };
     assert.equal(await lockedNow(), 15, 'all 15 practicums start locked');
     for (let n = 1; n <= 15; n++) {
-      await home(); if (!(await js(`return !!document.querySelector('select[aria-label="Practicum"]')`))) assert.ok(await click('+ New project'));
-      await js(`const s=document.querySelector('select[aria-label="Practicum"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,arguments[0]); s.dispatchEvent(new Event('change',{bubbles:true}));`, String(n));
+      await home(); assert.ok(await js(`const c=[...document.querySelectorAll('${CHIPS}')].find(x=>parseInt(x.textContent.slice(4),10)===arguments[0]); if(!c) return false; c.closest('button').click(); return true`, n), `EXP ${n} card`);
       const G = `[aria-label="Unlock practicum ${n}"]`; await until(`gate ${n}`, `return !!document.querySelector('${G}')`);
       await setValue(`${G} input[aria-label="Practicum code"]`, TEST_CODES[n].B); await until('Unlock enabled', `return [...document.querySelectorAll('${G} button')].some(b=>b.textContent.trim()==='Unlock'&&!b.disabled)`);
       assert.ok(await click('Unlock', `document.querySelector('${G}')`));
       await until(`practicum ${n} opens`, `return !document.querySelector('${G}') && !!document.querySelector('.wokwi-split')`, Boolean, 8000);
     }
     assert.equal(await lockedNow(), 0, 'all 15 unlocked');
-    // the practicum workspaces replaced the circuit with an empty one; put the default example back so the checks below start from the state they always did
+    // the practicum cards replaced the circuit; put the default example back so the checks below start from the state they always did
     await home(); assert.ok(await click('Arduino UNO')); await until('default example loaded', `return document.querySelectorAll('svg[role=application] [aria-label^="Pin "]').length > 10`); await home();
   });
   await check('locale: navigator.language is a valid tag for Intl (T01)', async () => {
@@ -391,8 +397,7 @@ try {
     await until('blank autosave', `const rs=Object.keys(localStorage).filter(k=>k.startsWith('les.draft.v2.')&&k.endsWith('.cur')).map(k=>JSON.parse(localStorage.getItem(k))).sort((a,b)=>b.savedAt-a.savedAt); return rs[0] ? JSON.parse(JSON.parse(rs[0].body).circuit)?.parts.length : undefined`, n => n === 0, 3000);
     await wd('POST', `/session/${sid}/refresh`, {});
     await until('reloaded', `return document.querySelector('.statusbar .credit')?.textContent`, t => t === 'Created by AarushLohit');
-    await until('saved name prefilled', `return document.querySelector('main.welcome input')?.value`, v => v === 'Asha'); // the guest name is remembered locally
-    assert.ok(await click('Continue as guest (offline)'));
+    await until('still signed in', `return document.querySelector('.topbar') && !document.querySelector('main.welcome')`); // sign-in and class persist
     await nav('Projects');
     await until('recovery action', `return [...document.querySelectorAll('button')].some(b=>b.textContent==='Recover draft')`);
     assert.ok(await click('Recover draft'));
@@ -570,7 +575,7 @@ try {
     await wd('DELETE', `/session/${sid}`).catch(() => {});
     sid = (await wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: APP } } } })).sessionId;
     await until('app back', 'return /Desktop host connected/.test(document.querySelector(".statusbar")?.textContent ?? "")', Boolean, 30000);
-    await until('start page after relaunch', `return !!document.querySelector('main.welcome input')`); assert.ok(await click('Continue as guest (offline)')); // the saved name is prefilled
+    await until('still signed in after relaunch', `return !!document.querySelector('.topbar') && !document.querySelector('main.welcome')`);
     await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Simulator')?.click()`); await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`);
     const tabs = await until('tabs recovered', `return [...document.querySelectorAll('[role=tab]')].map(b=>b.textContent)`, (t) => t.includes('k.h'), 10000);
     const mode = await js(`const sel=[...document.querySelectorAll('select')].find(x=>[...x.options].some(o=>/Interpreter/.test(o.textContent))); return sel?.value`);

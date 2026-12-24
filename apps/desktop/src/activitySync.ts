@@ -7,7 +7,7 @@ import { call, inTauri } from './host.ts';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 export const CONSENT_KEY = 'les.telemetryConsent', CURSOR_KEY = 'les.activity.sent', DEVICE_KEY = 'les.device';
 export type TelemetryStatus = { enabled: boolean; server: string };
-export const TELEMETRY_FIELDS = ['your name and class', 'which practicums you open and unlock, and wrong-code attempts', 'your register number when you export a record', 'event times and a random device id'];
+export const TELEMETRY_FIELDS = ['your name and batch', 'which practicums you open and unlock, and wrong-code attempts', 'your register number when you export a record', 'event times and a random device id'];
 
 export const hasConsent = (s: Store): boolean => s.getItem(CONSENT_KEY) === 'yes';
 export const setConsent = (s: Store, yes: boolean): void => { try { s.setItem(CONSENT_KEY, yes ? 'yes' : 'no'); } catch { /* ignore */ } };

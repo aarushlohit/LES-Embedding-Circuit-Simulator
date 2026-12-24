@@ -60,7 +60,7 @@ test('practicum content, student identity and date are filled; nothing from the 
 });
 
 test('the class whose code unlocked the practicum is printed on the record', () => {
-  assert.ok(plain(unzipAll(buildRecordDocx(input({ cls: 'C' }), template)).text('word/document.xml')).includes('Practicum No.7 (Class C)'));
+  assert.ok(plain(unzipAll(buildRecordDocx(input({ cls: 'C' }), template)).text('word/document.xml')).includes('Practicum No.7 (Batch 3)'));
   assert.ok(plain(unzipAll(buildRecordDocx(input(), template)).text('word/document.xml')).includes('Practicum No.7'));
 });
 
@@ -90,3 +90,7 @@ test('results sections stay for the student; assessment marks keep their totals'
 test('escapeXml handles & < > and strips characters XML forbids', () => { assert.equal(escapeXml('a&b<c>\u0001'), 'a&amp;b&lt;c&gt;'); });
 
 test('a mismatching template is refused', () => { assert.throws(() => buildRecordDocx(input(), { ...template, 'word/document.xml': (template['word/document.xml'] as string).replace(/<w:p>/, '<w:p><w:p/>').slice(0, 5000) + '</w:body></w:document>' }), /template/i); });
+
+test('every record lists Lohit Embedded Studio (Opensource) among the tools used', () => {
+  for (const p of PRACTICUMS) assert.ok(plain(unzipAll(buildRecordDocx(input({ practicum: p }), template)).text('word/document.xml')).includes('Lohit Embedded Studio (Opensource)'), `practicum ${p.n}`);
+});

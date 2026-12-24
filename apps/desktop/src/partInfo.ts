@@ -74,3 +74,19 @@ export function partSamples(c: PartLike, st: PartState | undefined): PartSample[
   else if (st.value !== undefined && c.externalType !== 'les-counter4') P('value', 'input', '', st.value);
   return o;
 }
+
+export type PartGraph = { key: string; title: string; ids: string[] };
+/** Which part graphs a student sees first. Main: % (brightness, speed), servo angle and the hardware counter's count (the result of Practicum 12).
+ *  More: mA, V and set inputs (sliders, buttons). The buzzer frequency (Hz) has no graph; the part's live readout still shows it. */
+export function partGraphs(ids: string[], unitOf: (id: string) => string): { main: PartGraph[]; more: PartGraph[] } {
+  const main = new Map<string, PartGraph>(), more = new Map<string, PartGraph>();
+  const put = (m: Map<string, PartGraph>, key: string, title: string, id: string) => { const g = m.get(key) ?? { key, title, ids: [] }; g.ids.push(id); m.set(key, g); };
+  for (const id of ids) {
+    const u = unitOf(id); if (u === 'Hz') continue;
+    if (/\.count$/.test(id)) put(main, 'count', 'Counter count', id);
+    else if (u === '%' || u === '°') put(main, u, u === '%' ? 'Part output (%)' : 'Servo angle (°)', id);
+    else if (u === '') put(more, 'input', 'Inputs you set (sliders and buttons)', id);
+    else put(more, u, u === 'mA' ? 'Part current (mA)' : u === 'V' ? 'Part voltage (V)' : `Part measurements (${u})`, id);
+  }
+  return { main: [...main.values()], more: [...more.values()] };
+}
