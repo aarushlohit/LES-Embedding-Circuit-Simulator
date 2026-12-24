@@ -80,3 +80,11 @@ th, td { border-bottom: 1.4px dashed var(--line); } .file { border: 1.6px solid 
 .author-row { display: flex; align-items: center; gap: clamp(32px, 6vw, 72px); margin-top: 30px; } .author-row > div { min-width: 0; }
 .author-photo { flex: none; width: clamp(190px, 25vw, 290px); height: auto; box-sizing: border-box; padding: 12px 12px 46px; background: #fafafa; border-radius: 3px; transform: rotate(-3deg); box-shadow: 0 14px 34px rgba(0, 0, 0, .45); transition: transform .3s var(--ease); } .author-photo:hover { transform: rotate(0); }
 @media (max-width: 700px) { .author-row { flex-direction: column; align-items: flex-start; } }
+
+/* ---------- paper theme: the same hand, in pencil on a white sheet ---------- */
+[data-theme='paper'] { --page: #f5f5f5; --card: #ffffff; --fg: #101010; --fg2: #3c3c3c; --fg3: #606060; --line: rgba(0, 0, 0, .2); --edge: rgba(0, 0, 0, .5); --code: #ffffff; --solid: #101010; --on: #f7f7f7; color-scheme: light; }
+[data-theme='paper'] body { background-image: none; } [data-theme='paper'] :is(h1, .author-name) { filter: none; } [data-theme='paper'] :is(.prompt, .prompt h2, .prompt .btn:not(.solid)) { color: var(--fg); } [data-theme='paper'] .fig text.dk { fill: #f7f7f7; } [data-theme='paper'] .duster path:nth-child(2) { fill: rgba(0, 0, 0, .2); }
+[data-theme='paper'] :is(.paper, .author-photo) { background: #fff; box-shadow: 0 10px 28px rgba(0, 0, 0, .16); } [data-theme='paper'] :is(.paper::before, .paper::after) { background: rgba(185, 185, 185, .6); }
+#theme { appearance: none; border: 0; background: none; color: inherit; font: inherit; font-family: var(--hand); font-size: 18px; padding: 8px 12px; border-radius: var(--wobble); cursor: pointer; white-space: nowrap; } #theme:hover { box-shadow: inset 0 0 0 1.5px var(--edge); }
+@media (max-width: 760px) { #theme .t, .top nav .gh { display: none; } } @media (max-width: 640px) { .top nav a, #theme { font-size: 16px; padding: 8px 6px; } }
+[data-theme='paper'] .prompt :is(p, summary, pre) { color: var(--fg2); } [data-theme='paper'] .prompt .btn { border-color: var(--edge); } [data-theme='paper'] .prompt .btn.solid { background: var(--solid); color: var(--on); border-color: var(--solid); } [data-theme='paper'] .prompt :focus-visible { outline-color: var(--fg); }
