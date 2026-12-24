@@ -15,7 +15,7 @@ ESP32 sketches use the Arduino language. Circuits are stored as diagram.json (ve
 
 ## Goal
 Sample the temperature sensor every second with a timer, print it as JSON and set an alert when the temperature is strictly above 8 °C.
-Sample a temperature exactly once a second, and raise an alert above 8 °C.
+Sample a temperature exactly once a second, and raise an alert above 8 °C.
 
 ## What I should learn
 - Configure a hardware timer to fire at a fixed rate (1 Hz).

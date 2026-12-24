@@ -6,7 +6,7 @@
 - [Practicum 1: Smart irrigation pump](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-1/prompt.md): Read how dry the soil is, and run a pump harder the drier it gets.
 - [Practicum 2: Hard real-time fault ISR](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-2/prompt.md): Catch a fault the instant it happens with an interrupt, then find out why the alarm can still be late.
 - [Practicum 3: Energy meter with NVM](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-3/prompt.md): Add up energy as it is used, and keep the total when the power goes off.
-- [Practicum 4: Cold-chain node](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-4/prompt.md): Sample a temperature exactly once a second, and raise an alert above 8 °C.
+- [Practicum 4: Cold-chain node](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-4/prompt.md): Sample a temperature exactly once a second, and raise an alert above 8 °C.
 - [Practicum 5: I2C master + slave MCU](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-5/prompt.md): Send a command from one microcontroller to another over two wires, and check that it arrived.
 - [Practicum 6: MQTT asset tracker](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-6/prompt.md): Send sensor readings to an MQTT broker every three seconds, and reconnect when the link drops.
 - [Practicum 7: ARM data processing](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-7/prompt.md): Multiply, accumulate and subtract in ARM assembly, and predict the flags before you run it.
