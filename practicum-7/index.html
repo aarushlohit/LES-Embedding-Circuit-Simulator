@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practicum 7: ARM data processing</title><meta name="description" content="Multiply, accumulate and subtract in ARM assembly, and predict the flags before you run it."><link rel="canonical" href="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-7/">
+<meta property="og:title" content="Practicum 7: ARM data processing"><meta property="og:description" content="Multiply, accumulate and subtract in ARM assembly, and predict the flags before you run it."><meta property="og:type" content="article"><meta property="og:url" content="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-7/">
+<meta name="color-scheme" content="light dark"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css">
+<script>try{const t=localStorage.getItem('les-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script><script src="../site.js" defer></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="top"><a class="brand" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6"/><path d="M8.5 6v12h7.5" fill="none" stroke-width="3"/></svg><span>Lohit Embedded Studio</span></a><nav aria-label="Site"><a href="../#practicums">Practicums</a><a href="../ai/">AI prompts</a><a href="https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator">GitHub</a><button type="button" id="theme">Theme</button></nav></header>
+<main id="main" class="post"><div class="head"><p class="crumb"><a href="../#practicums">All practicums</a> / Practicum 7</p><h1>ARM data processing</h1><p class="lede">Multiply, accumulate and subtract in ARM assembly, and predict the flags before you run it.</p><svg class="signal-trace" viewBox="0 0 240 56" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g><path d="M0.45 14.73Q2.76 10.68 5.43 5.31L5.15 5.85Q28.46 5.85 55.86 5.51L54.56 5.52Q57.67 10.06 60.98 15.02L60.61 14.48Q57.06 19.17 54.15 24.73L54.52 24.15Q29.19 23.23 4.39 23.32L5.69 23.34Q2.8 19.79 -0.47 14.88L-0.12 15.36M59.91 15.02Q62.48 10.75 64.59 5.79L64.33 6.32Q90.79 6.33 116.92 6.44L115.62 6.44Q117.18 10.8 119.74 15.82L119.51 15.29Q116.73 19.65 114.24 24.12L114.54 23.62Q88.18 23.37 63.3 24.73L64.6 24.7Q62.84 19.79 60.26 13.74L60.51 14.36M120 15.76Q123.04 11.68 125.48 6.06L125.17 6.61Q149.24 7.19 176.9 6.46L175.6 6.46Q177.89 10.69 179.64 15.48L179.41 14.97Q176.83 19.5 174.34 25.32L174.62 24.74Q148.76 25.37 123.26 23.27L124.56 23.3Q122.22 18.72 119.74 14.05L120.01 14.57M179.31 15.2Q182.45 10.71 185.51 6.35L185.16 6.85Q208.69 4.93 236.06 5.56L234.77 5.59Q237.55 9.93 240.74 15.2L240.4 14.65Q237.37 19.91 234.12 25.46L234.48 24.84Q210.57 24.49 183.42 24.02L184.72 24.04Q182.43 19.66 180.08 14.34L180.34 14.89"></path><path d="M-0.23 15.68Q2.59 10.53 5.25 4.58L4.8 5.49Q28.46 4.69 56.22 6.33L54.27 6.3Q57.07 10.66 60.73 14.63L60.19 13.94Q57.89 20.22 55.36 26.31L55.76 25.29Q32.01 25.78 2.6 24.65L4.55 24.67Q2.02 20.19 -1.44 14.3L-0.94 15.16M59.25 14.54Q63.11 10.01 66.13 6.16L65.56 6.85Q92.44 7 117.29 5.99L115.34 6.02Q116.95 10.2 119.81 14.87L119.44 14.14Q117.92 18.26 115.72 24.56L116.03 23.7Q88.82 21.66 63.49 23.01L65.44 23.04Q62.49 19.26 59 13.48L59.53 14.27M119.31 14.31Q122.27 10.55 125.94 4.63L125.4 5.43Q149.47 6.96 177.22 5.57L175.27 5.57Q176.74 9.58 179.66 15.63L179.29 14.8Q176.82 19.32 173.93 25.44L174.37 24.56Q150.02 22.69 123.01 24.78L124.96 24.77Q121.75 19.81 118.81 14.45L119.32 15.3M179.46 14Q182.69 10.3 185.17 5.57L184.7 6.26Q211.63 4.56 237.97 6.87L236.02 6.84Q238.33 10.85 239.66 16.99L239.36 16.15Q237.56 20.45 234.16 24.99L234.59 24.26Q209.5 24.34 183.67 23.42L185.62 23.45Q183.37 20.14 179.77 15.7L180.25 16.34" class="again"></path></g><g><path d="M-0.24 50.07Q109.43 49.17 220.65 50.64L219.35 50.64Q219.08 42.18 219.45 31.06L219.44 32.17Q229.82 31.51 240.99 32.1L239.77 32.1"></path><path d="M-0.09 50.08Q111.88 50.66 222.55 50.26L220.6 50.26Q220.72 41.5 221 31.5L220.97 33.05Q230.35 32.74 241.5 31.46L239.8 31.59" class="again"></path></g></svg>
+<dl class="facts"><div><dt>Board</dt><dd>ARM core</dd></div><div><dt>Language</dt><dd>ARM assembly</dd></div></dl></div>
+<aside class="toc"><nav aria-label="On this page"><ul><li><a href="#learn">What you will learn</a></li><li><a href="#idea">The idea</a></li><li><a href="#circuit">How the data moves</a></li><li><a href="#code">The code</a></li><li><a href="#walk">How the code works</a></li><li><a href="#sums">Check it by hand</a></li><li><a href="#try">Build it and test it</a></li><li><a href="#output">What you should see</a></li><li><a href="#wrong">When it goes wrong</a></li><li><a href="#next">Go further</a></li><li><a href="#viva">Viva questions</a></li><li><a href="#limits">What this simulation does not show</a></li><li><a href="#safety">Safety and references</a></li></ul></nav></aside>
+<article><div class="prompt"><h2>Ask an AI about this practicum</h2><p>This prompt gives ChatGPT, Claude or Gemini the circuit, the code, the expected output and the common mistakes. Paste it, then type your question at the end.</p><p class="row"><button type="button" class="btn solid" data-copy="agent-prompt">Copy agent prompt</button><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a><a class="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></p><details><summary>Read the prompt</summary><pre tabindex="0" id="agent-prompt">You are a patient embedded systems lab tutor. I am a student doing Practicum 7, &quot;ARM data processing&quot;, in the course 25CS211 Embedded Systems. Everything you need is below. My question is at the very end.
+
+## How to help me
+- Use simple English and short steps. Explain any new term the first time you use it.
+- Work from the circuit and code below. Do not change pin numbers or parts without telling me and giving the reason.
+- If something is wrong, ask me for my serial output or what I see, then name the most likely cause first.
+- When you suggest a code change, show only the changed lines and say why. Give a full program only if I ask.
+- Help me understand it. If I ask for a viva practice, ask one question at a time and wait for my answer.
+- You cannot run the simulator. Never say that you tested something. Say what I should see and how I can check it.
+- If you are not sure, say so.
+
+## The tool
+I use Lohit Embedded Studio (LES), an offline desktop simulator created by AarushLohit.
+LES runs this bundled assembly program on an emulated ARM926 core and shows the registers. It counts instructions, not clock cycles.
+Limits: LES runs this program on an emulated ARM926 core, because the emulator has no ARM7TDMI. These instructions give the same results on both. The count is of instructions, not clock cycles.
+
+## Goal
+Write an ARM program using MUL, MLA and SUBS that leaves R4 = 76, R5 = 0 with Z = 1, and a second program that computes a dot product equal to 125.
+Multiply, accumulate and subtract in ARM assembly, and predict the flags before you run it.
+
+## What I should learn
+- Write ARM assembly using MUL, MLA and SUBS.
+- Predict register values and the Z flag by hand.
+- Compute a dot product with a loop.
+- Verify the results against an independent calculation.
+
+## Key ideas
+ARM arithmetic happens in registers, which are sixteen 32-bit boxes named R0 to R15. An instruction names its result first, then its inputs: `mul r3, r1, r2` means R3 = R1 × R2.
+`mla` multiplies and adds in one instruction. `mla r4, r6, r7, r3` means R4 = R6 × R7 + R3. A chain of these steps is a dot product, the sum at the heart of filters and neural networks.
+Adding an S to an instruction updates four flags. N means the result is negative, Z means it is zero, C is the carry, and V is signed overflow. Branches such as `bne` read those flags to decide where to go.
+
+## Code
+File: exp07.S
+```asm
+@ Exp 7 (LES reconstruction, NOT verbatim manual code): reproduces the manual's stated
+@ expected baseline R4=76, R5=0, Z=1 using MUL/MLA/SUBS; and a dot product expected 125.
+@ Ends with `b .` at label done; harness stops there. ARM state, ARMv4T (ARM7TDMI).
+    .syntax unified
+    .arm
+    .global exp07_start, exp07_done, dot_done
+exp07_start:
+    mov   r1, #5
+    mov   r2, #4
+    mul   r3, r1, r2          @ r3 = 20
+    mov   r6, #7
+    mov   r7, #8
+    mla   r4, r6, r7, r3      @ r4 = 7*8 + 20 = 76
+    subs  r5, r4, #76         @ r5 = 0, Z=1, C=1 (no borrow)
+exp07_done:
+    b     exp07_done
+    .global dot_start
+dot_start:                    @ dot([3,4,5,6],[5,10,5,5]) = 15+40+25+30 = 110 ... + extra term below
+    adr   r0, vec_a
+    adr   r1, vec_b
+    mov   r2, #5              @ length
+    mov   r3, #0              @ acc
+1:  ldr   r4, [r0], #4
+    ldr   r5, [r1], #4
+    mla   r3, r4, r5, r3
+    subs  r2, r2, #1
+    bne   1b
+dot_done:
+    b     dot_done
+vec_a: .word 3, 4, 5, 6, 3
+vec_b: .word 5, 10, 5, 5, 5    @ 15+40+25+30+15 = 125
+```
+
+## What each important line does
+- `mul   r3, r1, r2          @ r3 = 20`: R3 = 5 × 4 = 20. There is no S, so the flags do not change.
+- `mla   r4, r6, r7, r3      @ r4 = 7*8 + 20 = 76`: R4 = 7 × 8 + 20 = 76. One instruction does the multiply and the add.
+- `subs  r5, r4, #76         @ r5 = 0, Z=1, C=1 (no borrow)`: R5 = 76 − 76 = 0, so Z becomes 1. For a subtraction, C = 1 means that no borrow was needed.
+- `1:  ldr   r4, [r0], #4`: The second program starts here. Load one number, then move the pointer on by 4 bytes to the next one.
+- `mla   r3, r4, r5, r3`: Add this pair’s product to the running total in R3.
+- `bne   1b`: Go back to label 1 while the counter has not reached zero. `subs` just above it set the Z flag.
+
+## Worked example
+- Dot product of 3, 4, 5, 6, 3 and 5, 10, 5, 5, 5
+- = 15 + 40 + 25 + 30 + 15 = 125
+- Instructions: 4 to set up, then 5 passes of 5, which makes 29. The emulator counted 29.
+
+## Known good output (recorded from the LES emulator)
+Program 1: MUL, MLA, SUBS:
+- R1 | 0x00000005 | 5
+- R2 | 0x00000004 | 4
+- R3 | 0x00000014 | 20
+- R4 | 0x0000004C | 76
+- R5 | 0x00000000 | 0
+- R6 | 0x00000007 | 7
+- R7 | 0x00000008 | 8
+Flags N=0 Z=1 C=1 V=0 after 7 instructions
+Program 2: dot product:
+- R2 | 0x00000000 | 0
+- R3 | 0x0000007D | 125
+- R4 | 0x00000003 | 3
+- R5 | 0x00000005 | 5
+Flags N=0 Z=1 C=1 V=0 after 29 instructions
+
+## Common problems
+- Z stays 0 after the subtraction: You wrote `sub` instead of `subs`. Only the S form updates the flags.
+- The assembler warns about `mul`: On the ARM7TDMI the result register must not be the same as the first input register. Swap the two inputs.
+- The dot product is far too large: R3 was not cleared before the loop. It must start at 0.
+- The loop never ends: The counter must be updated with `subs`, and nothing between it and `bne` may change the flags.
+
+## Ideas for extending it
+- Change one array value and predict the new total first.
+- Make the first program end with N = 1. What must you subtract?
+- Write the loop so that it uses `mul` and `add` instead of `mla`, and count the instructions.
+
+## My question
+</pre></details></div><section id="learn"><h2>What you will learn</h2><ul><li>Write ARM assembly using MUL, MLA and SUBS.</li><li>Predict register values and the Z flag by hand.</li><li>Compute a dot product with a loop.</li><li>Verify the results against an independent calculation.</li></ul></section><section id="idea"><h2>The idea</h2><p>ARM arithmetic happens in registers, which are sixteen 32-bit boxes named R0 to R15. An instruction names its result first, then its inputs: <code>mul r3, r1, r2</code> means R3 = R1 × R2.</p><p><code>mla</code> multiplies and adds in one instruction. <code>mla r4, r6, r7, r3</code> means R4 = R6 × R7 + R3. A chain of these steps is a dot product, the sum at the heart of filters and neural networks.</p><p>Adding an S to an instruction updates four flags. N means the result is negative, Z means it is zero, C is the carry, and V is signed overflow. Branches such as <code>bne</code> read those flags to decide where to go.</p></section><section id="circuit"><h2>How the data moves</h2><figure class="paper"><svg class="fig" viewBox="0 0 720 210" role="img" aria-label="Data flow: 5 times 4 is 20 in R3; 7 times 8 plus R3 is 76 in R4; R4 minus 76 is 0 in R5 and sets Z"><defs><marker id="tip1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z"/></marker></defs><rect x="10" y="20" width="100" height="44" rx="10" class="bx "/><text x="60" y="47" text-anchor="middle" class="b ">R1 = 5</text><rect x="10" y="80" width="100" height="44" rx="10" class="bx "/><text x="60" y="107" text-anchor="middle" class="b ">R2 = 4</text><rect x="160" y="46" width="100" height="52" rx="10" class="bx dk"/><text x="210" y="69" text-anchor="middle" class="b dk">MUL</text><text x="210" y="87" text-anchor="middle" class="s dk">multiply</text><path d="M110 42H135V62H158" class="ar" marker-end="url(#tip1)"/><path d="M110 102H135V82H158" class="ar" marker-end="url(#tip1)"/><rect x="300" y="46" width="100" height="52" rx="10" class="bx "/><text x="350" y="77" text-anchor="middle" class="b ">R3 = 20</text><path d="M260 72H298" class="ar" marker-end="url(#tip1)"/><rect x="10" y="146" width="100" height="44" rx="10" class="bx "/><text x="60" y="173" text-anchor="middle" class="b ">R6 = 7</text><rect x="160" y="146" width="100" height="44" rx="10" class="bx "/><text x="210" y="173" text-anchor="middle" class="b ">R7 = 8</text><rect x="300" y="140" width="100" height="56" rx="10" class="bx dk"/><text x="350" y="165" text-anchor="middle" class="b dk">MLA</text><text x="350" y="183" text-anchor="middle" class="s dk">multiply, add</text><path d="M350 98V138" class="ar" marker-end="url(#tip1)"/><path d="M260 168H298" class="ar" marker-end="url(#tip1)"/><path d="M60 146V134H280V158" class="ar"/><path d="M280 158H298" class="ar" marker-end="url(#tip1)"/><rect x="440" y="142" width="100" height="52" rx="10" class="bx "/><text x="490" y="173" text-anchor="middle" class="b ">R4 = 76</text><path d="M400 168H438" class="ar" marker-end="url(#tip1)"/><rect x="440" y="46" width="100" height="52" rx="10" class="bx dk"/><text x="490" y="69" text-anchor="middle" class="b dk">SUBS</text><text x="490" y="87" text-anchor="middle" class="s dk">minus 76</text><path d="M490 142V100" class="ar" marker-end="url(#tip1)"/><rect x="590" y="46" width="120" height="52" rx="10" class="bx "/><text x="650" y="69" text-anchor="middle" class="b ">R5 = 0</text><text x="650" y="87" text-anchor="middle" class="s ">Z = 1, C = 1</text><path d="M540 72H588" class="ar" marker-end="url(#tip1)"/></svg><figcaption>How the first program builds 76 and then clears it to zero.</figcaption></figure><p>This practicum has no external circuit. Everything happens inside the processor.</p></section><section id="code"><h2>The code</h2><figure class="file"><figcaption><span>exp07.S</span><button type="button" class="btn" data-copy="code-16">Copy code</button></figcaption><pre tabindex="0" id="code-16"><code><i>@ Exp 7 (LES reconstruction, NOT verbatim manual code): reproduces the manual's stated</i>
+<i>@ expected baseline R4=76, R5=0, Z=1 using MUL/MLA/SUBS; and a dot product expected 125.</i>
+<i>@ Ends with `b .` at label done; harness stops there. ARM state, ARMv4T (ARM7TDMI).</i>
+    .syntax unified
+    .arm
+    .global exp07_start, exp07_done, dot_done
+<b>exp07_start:
+    mov</b>   r1, #5
+<b>    mov</b>   r2, #4
+<b>    mul</b>   r3, r1, r2          <i>@ r3 = 20</i>
+<b>    mov</b>   r6, #7
+<b>    mov</b>   r7, #8
+<b>    mla</b>   r4, r6, r7, r3      <i>@ r4 = 7*8 + 20 = 76</i>
+<b>    subs</b>  r5, r4, #76         <i>@ r5 = 0, Z=1, C=1 (no borrow)</i>
+<b>exp07_done:
+    b</b>     exp07_done
+    .global dot_start
+dot_start:                    <i>@ dot([3,4,5,6],[5,10,5,5]) = 15+40+25+30 = 110 ... + extra term below</i>
+<b>    adr</b>   r0, vec_a
+<b>    adr</b>   r1, vec_b
+<b>    mov</b>   r2, #5              <i>@ length</i>
+<b>    mov</b>   r3, #0              <i>@ acc</i>
+<b>1:  ldr</b>   r4, [r0], #4
+<b>    ldr</b>   r5, [r1], #4
+<b>    mla</b>   r3, r4, r5, r3
+<b>    subs</b>  r2, r2, #1
+<b>    bne</b>   1b
+<b>dot_done:
+    b</b>     dot_done
+vec_a: .word 3, 4, 5, 6, 3
+vec_b: .word 5, 10, 5, 5, 5    <i>@ 15+40+25+30+15 = 125</i></code></pre></figure></section><section id="walk"><h2>How the code works</h2><ol class="walk"><li><pre tabindex="0"><code><b>mul</b>   r3, r1, r2          <i>@ r3 = 20</i></code></pre><p>R3 = 5 × 4 = 20. There is no S, so the flags do not change.</p></li><li><pre tabindex="0"><code><b>mla</b>   r4, r6, r7, r3      <i>@ r4 = 7*8 + 20 = 76</i></code></pre><p>R4 = 7 × 8 + 20 = 76. One instruction does the multiply and the add.</p></li><li><pre tabindex="0"><code><b>subs</b>  r5, r4, #76         <i>@ r5 = 0, Z=1, C=1 (no borrow)</i></code></pre><p>R5 = 76 − 76 = 0, so Z becomes 1. For a subtraction, C = 1 means that no borrow was needed.</p></li><li><pre tabindex="0"><code><b>1:  ldr</b>   r4, [r0], #4</code></pre><p>The second program starts here. Load one number, then move the pointer on by 4 bytes to the next one.</p></li><li><pre tabindex="0"><code><b>mla</b>   r3, r4, r5, r3</code></pre><p>Add this pair’s product to the running total in R3.</p></li><li><pre tabindex="0"><code><b>bne</b>   1b</code></pre><p>Go back to label 1 while the counter has not reached zero. <code>subs</code> just above it set the Z flag.</p></li></ol></section><section id="sums"><h2>Check it by hand</h2><ol class="sums"><li>Dot product of 3, 4, 5, 6, 3 and 5, 10, 5, 5, 5</li><li>= 15 + 40 + 25 + 30 + 15 = 125</li><li>Instructions: 4 to set up, then 5 passes of 5, which makes 29. The emulator counted 29.</li></ol></section><section id="try"><h2>Build it and test it</h2><ol><li>Write down your prediction for R3, R4, R5 and all four flags.</li><li>Open the EXP 7 card and run the first program. Compare it with your prediction.</li><li>Run the dot product program and check that R3 is 125.</li></ol></section><section id="output"><h2>What you should see</h2><p class="hint">Recorded from the LES processor emulator. Your numbers can differ slightly.</p><h3>Program 1: MUL, MLA, SUBS</h3><div class="scroll"><table class="num"><thead><tr><th scope="col">Register</th><th scope="col">Hex</th><th scope="col">Decimal</th></tr></thead><tbody><tr><td>R1</td><td>0x00000005</td><td>5</td></tr><tr><td>R2</td><td>0x00000004</td><td>4</td></tr><tr><td>R3</td><td>0x00000014</td><td>20</td></tr><tr><td>R4</td><td>0x0000004C</td><td>76</td></tr><tr><td>R5</td><td>0x00000000</td><td>0</td></tr><tr><td>R6</td><td>0x00000007</td><td>7</td></tr><tr><td>R7</td><td>0x00000008</td><td>8</td></tr></tbody></table></div><p class="hint">Flags N=0 Z=1 C=1 V=0 after 7 instructions</p><h3>Program 2: dot product</h3><div class="scroll"><table class="num"><thead><tr><th scope="col">Register</th><th scope="col">Hex</th><th scope="col">Decimal</th></tr></thead><tbody><tr><td>R2</td><td>0x00000000</td><td>0</td></tr><tr><td>R3</td><td>0x0000007D</td><td>125</td></tr><tr><td>R4</td><td>0x00000003</td><td>3</td></tr><tr><td>R5</td><td>0x00000005</td><td>5</td></tr></tbody></table></div><p class="hint">Flags N=0 Z=1 C=1 V=0 after 29 instructions</p></section><section id="wrong"><h2>When it goes wrong</h2><dl class="faq"><div><dt>Z stays 0 after the subtraction</dt><dd>You wrote <code>sub</code> instead of <code>subs</code>. Only the S form updates the flags.</dd></div><div><dt>The assembler warns about <code>mul</code></dt><dd>On the ARM7TDMI the result register must not be the same as the first input register. Swap the two inputs.</dd></div><div><dt>The dot product is far too large</dt><dd>R3 was not cleared before the loop. It must start at 0.</dd></div><div><dt>The loop never ends</dt><dd>The counter must be updated with <code>subs</code>, and nothing between it and <code>bne</code> may change the flags.</dd></div></dl></section><section id="next"><h2>Go further</h2><ul><li>Change one array value and predict the new total first.</li><li>Make the first program end with N = 1. What must you subtract?</li><li>Write the loop so that it uses <code>mul</code> and <code>add</code> instead of <code>mla</code>, and count the instructions.</li></ul></section><section id="viva"><h2>Viva questions</h2><details><summary>What is the difference between MUL and MLA?</summary><p>MUL only multiplies two registers; MLA multiplies and adds a third register in one instruction.</p></details><details><summary>What does the S suffix do?</summary><p>It makes the instruction update the condition flags in the CPSR.</p></details><details><summary>When is the Z flag set?</summary><p>When the result of the flag-setting instruction is zero.</p></details><details><summary>What is a dot product?</summary><p>The sum of the products of corresponding elements of two vectors.</p></details><details><summary>Why can the destination register of MUL not be the same as Rm on older ARM cores?</summary><p>On ARMv4/ARM7TDMI the result register must differ from the first operand register Rm.</p></details></section><section id="limits"><h2>What this simulation does not show</h2><p>LES runs this program on an emulated ARM926 core, because the emulator has no ARM7TDMI. These instructions give the same results on both. The count is of instructions, not clock cycles.</p></section><section id="safety"><h2>Safety and references</h2><ul><li>Save the assembly source and trace frequently.</li><li>Only run programs you wrote or were given by faculty; the emulator executes the code you load.</li><li>Do not connect real hardware unless faculty has approved the set-up.</li></ul><h3>References</h3><ul><li>ARM Architecture Reference Manual (ARMv5/ARM7TDMI instruction set), Arm Ltd.</li><li>Steve Furber, “ARM System-on-Chip Architecture”, 2nd edn, Addison-Wesley.</li><li>Lohit Embedded Studio help (Help tab) and the Info tab of this practicum.</li></ul></section><nav class="pn" aria-label="Other practicums"><a href="../practicum-6/"><span>Previous</span><b>6. MQTT asset tracker</b></a><a href="../practicum-8/"><span>Next</span><b>8. ARM load / store modes</b></a></nav></article></main>
+<footer class="foot"><p><b>Created by AarushLohit</b></p><p>Tutorials for 25CS211 Embedded Systems. Program output on this site comes from the Lohit Embedded Studio simulator and engines, not from physical hardware. Ask your faculty before using it as your record.</p></footer></body></html>

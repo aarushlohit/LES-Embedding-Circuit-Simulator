@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practicum 12: FPGA counter → MCU bus</title><meta name="description" content="Build a 4-bit counter, and read its value into an ESP32 over four wires."><link rel="canonical" href="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-12/">
+<meta property="og:title" content="Practicum 12: FPGA counter → MCU bus"><meta property="og:description" content="Build a 4-bit counter, and read its value into an ESP32 over four wires."><meta property="og:type" content="article"><meta property="og:url" content="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-12/">
+<meta name="color-scheme" content="light dark"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css">
+<script>try{const t=localStorage.getItem('les-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script><script src="../site.js" defer></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="top"><a class="brand" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6"/><path d="M8.5 6v12h7.5" fill="none" stroke-width="3"/></svg><span>Lohit Embedded Studio</span></a><nav aria-label="Site"><a href="../#practicums">Practicums</a><a href="../ai/">AI prompts</a><a href="https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator">GitHub</a><button type="button" id="theme">Theme</button></nav></header>
+<main id="main" class="post"><div class="head"><p class="crumb"><a href="../#practicums">All practicums</a> / Practicum 12</p><h1>FPGA counter → MCU bus</h1><p class="lede">Build a 4-bit counter, and read its value into an ESP32 over four wires.</p><svg class="signal-trace" viewBox="0 0 240 56" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g><path d="M0 2.14L7.5 2.21L7.5 12.28L15 12.36L15 2.44L22.5 2.53L22.5 12.62L30 12.71L30 2.81L37.5 2.91L37.5 13.01L45 13.1L45 3.2L52.5 3.3L52.5 13.39L60 13.48L60 3.57L67.5 3.65L67.5 13.73L75 13.8L75 3.87L82.5 3.92L82.5 13.97L90 14.02L90 4.05L97.5 4.07L97.5 14.09L105 14.1L105 4.1L112.5 4.09L112.5 14.07L120 14.04L120 4.01L127.5 3.96L127.5 13.91L135 13.85L135 3.79L142.5 3.71L142.5 13.64L150 13.55L150 3.46L157.5 3.37L157.5 13.28L165 13.18L165 3.08L172.5 2.98L172.5 12.89L180 12.79L180 2.69L187.5 2.6L187.5 12.51L195 12.42L195 2.34L202.5 2.26L202.5 12.19L210 12.13L210 2.07L217.5 2.02L217.5 11.98L225 11.95L225 1.92L232.5 1.91L232.5 11.9L240 11.9"></path><path d="M0 1.5L7.5 1.45L7.5 11.4L15 11.37L15 1.35L22.5 1.35L22.5 11.36L30 11.38L30 1.42L37.5 1.46L37.5 11.52L45 11.6L45 1.68L52.5 1.77L52.5 11.88L60 11.99L60 2.11L67.5 2.24L67.5 12.38L75 12.52L75 2.66L82.5 2.81L82.5 12.95L90 13.1L90 3.25L97.5 3.4L97.5 13.54L105 13.68L105 3.81L112.5 3.93L112.5 14.05L120 14.16L120 4.26L127.5 4.35L127.5 14.43L135 14.5L135 4.56L142.5 4.6L142.5 14.63L150 14.65L150 4.65L157.5 4.64L157.5 14.62L165 14.58L165 4.53L172.5 4.47L172.5 14.4L180 14.31L180 4.22L187.5 4.11L187.5 14L195 13.88L195 3.75L202.5 3.61L202.5 13.47L210 13.33L210 3.18L217.5 3.03L217.5 12.88L225 12.74L225 2.59L232.5 2.45L232.5 12.31L240 12.18" class="again"></path></g><g><path d="M-0.16 17.29Q7.35 16.92 15.41 16.38L14.53 16.44Q14.63 21.64 14.54 26.73L14.54 26.14Q22.07 27.39 30.28 27.93L29.39 27.83Q29.47 21.92 30.26 15.47L30.21 16.17Q37.43 16.59 45.52 16.14L44.65 16.14Q44.27 22.11 44.95 28.42L44.93 27.72Q52.31 26.92 60.28 26.73L59.42 26.78Q59.5 22.58 59.36 17.12L59.37 17.66Q67.47 17.55 75.52 17.88L74.6 17.87Q74.66 22.56 75.2 27.61L75.17 27.06Q82.78 26.29 91.41 26.18L90.49 26.23Q90.67 21.79 90.09 16.54L90.11 17.08Q98.35 16.8 106.51 17.41L105.58 17.39Q106.06 22.56 105.66 28.32L105.66 27.7Q113.05 27.44 121.27 26.5L120.39 26.57Q120.8 21.85 120.34 17.19L120.34 17.72Q128.06 17.18 135.35 17.83L134.5 17.82Q135.11 22.75 135.15 27.78L135.11 27.22Q142.21 27.1 150.16 27.06L149.31 27.07Q149.73 21.67 149.55 15.99L149.54 16.62Q157.34 17.67 166.24 17.63L165.29 17.58Q165.24 21.82 165.51 27.27L165.5 26.72Q172.76 27.01 180.3 26.95L179.46 26.94Q179.75 22.07 180.54 17.27L180.48 17.82Q188 16.71 195.76 16.09L194.89 16.19Q195.65 21.71 195.44 26.88L195.41 26.27Q202.01 27.1 210.72 26.77L209.85 26.74Q210.26 22.43 209.89 17.09L209.88 17.63Q217.32 17.34 226.49 16.24L225.55 16.32Q225.68 22.08 225.64 28.22L225.64 27.55Q233.33 26.81 241.31 27.23L240.42 27.25"></path><path d="M-0.84 17.94Q7.13 16.74 16.1 16.72L14.7 16.82Q14.65 21.03 14.2 27.5L14.25 26.62Q22.56 27.27 31.21 27.89L29.8 27.79Q29.07 21.49 29.27 15.19L29.31 16.23Q38.3 15.91 47.45 16.92L45.95 16.87Q45.61 21.22 45.91 26.84L45.91 26.01Q53.19 26.91 61.82 28.07L60.51 27.9Q61.04 21.82 61.01 15.28L60.97 16.32Q66.92 17.74 75.42 18.3L74.23 18.14Q75.43 23.07 75.23 29.25L75.14 28.34Q83.76 29.06 91.88 27.62L90.5 27.68Q90.3 23.19 89.72 16.83L89.78 17.73Q97.69 17.05 106.57 17L105.18 17.06Q104.71 22.78 104.39 29.11L104.46 28.11Q113.16 28.02 121.84 26.26L120.41 26.42Q120.81 22.19 120.9 17.49L120.86 18.23Q129.14 16.98 136.69 17.8L135.38 17.84Q134.36 21.68 133.91 26.6L134.03 25.88Q142.01 25.3 152.26 26.21L150.76 26.18Q151.32 21.67 150.81 15.06L150.8 15.98Q158.93 15.53 166.98 17.12L165.64 17.03Q165.27 22.65 165.81 28.42L165.8 27.48Q173.21 27.36 180.85 25.83L179.61 25.97Q179.6 21.7 180.32 16.18L180.26 16.99Q188.87 16.7 196.83 15.72L195.47 15.82Q195.19 21.31 195.45 27.47L195.46 26.51Q203.98 26.28 212.02 27.69L210.65 27.59Q210.76 21.97 210.98 15.82L210.95 16.79Q218.61 15.99 225.59 15.72L224.38 15.81Q224.06 21.71 225.05 28.47L224.99 27.42Q233.31 26.19 241.13 27.06L239.79 27.09" class="again"></path></g><g><path d="M0.64 30.9Q16.66 31.71 31.28 30.77L29.98 30.78Q29.49 35.76 29.91 42L29.91 41.36Q45.71 42.19 60.85 40.71L59.55 40.74Q58.95 35.58 59.33 29.47L59.34 30.11Q75.3 30.98 91.3 31.54L90 31.48Q89.35 36.3 89.47 42.08L89.5 41.48Q103.35 42.27 121.3 40.31L120 40.36Q120.3 35.47 120.37 29.54L120.35 30.15Q135.04 30.02 151.59 30.67L150.29 30.65Q149.47 35.97 149.63 41.43L149.67 40.82Q164.87 39.92 180.94 40.72L179.64 40.72Q180.04 35.44 180.58 30.45L180.52 31.03Q194.76 30.64 210.92 31.07L209.62 31.07Q210.14 35.69 210.52 41.49L210.47 40.9Q224.26 41.79 241.04 40.29L239.74 40.32"></path><path d="M-0.31 30.14Q14.69 31.75 32.35 30.69L30.4 30.66Q30.28 35.63 29.52 41.16L29.59 40.29Q46.67 41.73 62.28 41.58L60.33 41.5Q60.72 37.04 59.85 30.51L59.89 31.42Q75.53 32.79 91.95 31.81L90 31.79Q90.84 37.63 90.64 43.12L90.59 42.18Q103.41 39.49 121.3 39.51L119.36 39.68Q118.87 34.95 119.2 30.34L119.21 31.11Q134.28 30.28 152.51 31.87L150.56 31.82Q150.58 36.86 149.8 42.77L149.86 41.87Q166.88 42.1 182.48 40.74L180.54 40.81Q180.14 35.92 180.85 30.42L180.82 31.27Q195.42 31.87 211.97 31.55L210.02 31.53Q210.55 35.87 210.57 42.33L210.53 41.44Q226.43 41.1 242.28 39.94L240.33 40.03" class="again"></path></g><g><path d="M0.05 45.21Q29.79 44.12 61.93 45.48L60.63 45.48Q60.92 49.45 60.46 53.7L60.47 53.23Q90.77 52.02 120.91 53.55L119.61 53.54Q120.46 49.62 120.68 44.32L120.62 44.84Q150.02 46.11 181.96 45.9L180.66 45.88Q180.22 49.76 180.27 53.55L180.29 53.11Q211.14 53.87 240.76 54.58L239.46 54.55"></path><path d="M0.09 44.77Q27.88 44.77 61.06 46.01L59.11 45.97Q59.38 50.37 60.89 55.17L60.74 54.41Q88.77 53.7 121.56 52.82L119.61 52.87Q119.73 48.89 119.3 43.78L119.32 44.53Q150.31 43.26 182.2 44.62L180.25 44.62Q181.07 50.57 180.85 56.04L180.8 55.1Q209.72 53.69 242.05 54.04L240.1 54.08" class="again"></path></g></svg>
+<dl class="facts"><div><dt>Board</dt><dd>ESP32 DevKit V1</dd></div><div><dt>Language</dt><dd>Arduino C++ and VHDL</dd></div></dl></div>
+<aside class="toc"><nav aria-label="On this page"><ul><li><a href="#learn">What you will learn</a></li><li><a href="#idea">The idea</a></li><li><a href="#circuit">The circuit</a></li><li><a href="#code">The code</a></li><li><a href="#walk">How the code works</a></li><li><a href="#sums">Check it by hand</a></li><li><a href="#try">Build it and test it</a></li><li><a href="#output">What you should see</a></li><li><a href="#wrong">When it goes wrong</a></li><li><a href="#next">Go further</a></li><li><a href="#viva">Viva questions</a></li><li><a href="#limits">What this simulation does not show</a></li><li><a href="#safety">Safety and references</a></li></ul></nav></aside>
+<article><div class="prompt"><h2>Ask an AI about this practicum</h2><p>This prompt gives ChatGPT, Claude or Gemini the circuit, the code, the expected output and the common mistakes. Paste it, then type your question at the end.</p><p class="row"><button type="button" class="btn solid" data-copy="agent-prompt">Copy agent prompt</button><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a><a class="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></p><details><summary>Read the prompt</summary><pre tabindex="0" id="agent-prompt">You are a patient embedded systems lab tutor. I am a student doing Practicum 12, &quot;FPGA counter → MCU bus&quot;, in the course 25CS211 Embedded Systems. Everything you need is below. My question is at the very end.
+
+## How to help me
+- Use simple English and short steps. Explain any new term the first time you use it.
+- Work from the circuit and code below. Do not change pin numbers or parts without telling me and giving the reason.
+- If something is wrong, ask me for my serial output or what I see, then name the most likely cause first.
+- When you suggest a code change, show only the changed lines and say why. Give a full program only if I ask.
+- Help me understand it. If I ask for a viva practice, ask one question at a time and wait for my answer.
+- You cannot run the simulator. Never say that you tested something. Say what I should see and how I can check it.
+- If you are not sure, say so.
+
+## The tool
+I use Lohit Embedded Studio (LES), an offline desktop simulator created by AarushLohit.
+ESP32 sketches use the Arduino language. Circuits are stored as diagram.json (version 1, Wokwi-style). Output is simulated, not measured on hardware. FreeRTOS tasks, Bluetooth, web servers and LiquidCrystal_I2C are not supported.
+Limits: The ESP32 circuit uses a behavioural counter part. The waveform comes from a separate GHDL run of the VHDL source.
+
+## Goal
+Design a 4-bit counter that resets to 0 asynchronously, raises a flag only at 15 and wraps from 15 to 0, and verify it with a testbench.
+Build a 4-bit counter, and read its value into an ESP32 over four wires.
+
+## What I should learn
+- Write a 4-bit synchronous counter in VHDL.
+- Add an asynchronous reset.
+- Generate a flag at the terminal count (15).
+- Verify the wrap-around from 15 to 0 in a testbench.
+
+## Key ideas
+A counter adds one on every clock pulse. With four bits it counts from 0 to 15 and then returns to 0, because there is no fifth bit to hold 16.
+The counter also raises a flag while the count is 15. This is called terminal count. It lets another device know that the counter is about to wrap.
+The ESP32 reads the four bits as four separate digital inputs and joins them back into one number. This is a parallel bus: every bit has its own wire.
+
+## Circuit
+Parts:
+- esp1: ESP32 DevKit V1 (wokwi-esp32-devkit-v1)
+- fpga1: FPGA 4-bit pulse counter (Exp 12 Pulse_Counter, 3.3 V logic) (les-counter4)
+- gen1: Square-wave generator (3.3 V) (les-signal-gen); freq 2
+
+Wires:
+- fpga1:Q0 to esp1:RX2 (green)
+- fpga1:Q1 to esp1:TX2 (green)
+- fpga1:Q2 to esp1:D18 (green)
+- fpga1:Q3 to esp1:D19 (green)
+- fpga1:OVF to esp1:D23 (orange)
+- fpga1:GND to esp1:GND.2 (black)
+- gen1:OUT to fpga1:PULSE (blue)
+- gen1:GND to esp1:GND.2 (black)
+
+The signal generator supplies two pulses per second to the counter. The outputs Q0 to Q3 go to GPIO16 to GPIO19, and the overflow flag goes to GPIO23. On the ESP32 board, GPIO16 is labelled RX2 and GPIO17 is labelled TX2.
+In this circuit the counter is a simulated part that behaves like the VHDL design further down. The VHDL itself is tested separately with GHDL.
+
+## Code
+File: sketch.ino
+```cpp
+const int BUS_PINS[4] = {16, 17, 18, 19};
+const int OVF_PIN = 23;
+
+void setup() {
+  Serial.begin(115200);
+  for (int i = 0; i &lt; 4; i++) pinMode(BUS_PINS[i], INPUT);
+  pinMode(OVF_PIN, INPUT);
+}
+
+void loop() {
+  uint8_t fpgaCount = 0;
+  for (int i = 0; i &lt; 4; i++) {
+    fpgaCount |= (digitalRead(BUS_PINS[i]) &lt;&lt; i);
+  }
+  bool overflow = digitalRead(OVF_PIN);
+
+  Serial.printf(&quot;FPGA Hardware Count: %u | Overflow Flag: %d\n&quot;, fpgaCount, overflow);
+  delay(250);
+}
+```
+
+File: counter4.vhd
+```vhdl
+-- Exp 12 4-bit counter: synchronous count, async reset, flag='1' while count=15 (terminal count, not a pulse), wraps to 0.
+library ieee; use ieee.std_logic_1164.all; use ieee.numeric_std.all;
+entity counter4 is
+  port (clk, rst : in std_logic; q : out std_logic_vector(3 downto 0); flag : out std_logic);
+end entity;
+architecture rtl of counter4 is
+  signal c : unsigned(3 downto 0) := (others =&gt; '0');
+begin
+  process (clk, rst) begin
+    if rst = '1' then c &lt;= (others =&gt; '0');
+    elsif rising_edge(clk) then c &lt;= c + 1; end if; -- unsigned wraps 15 -&gt; 0
+  end process;
+  q &lt;= std_logic_vector(c);
+  flag &lt;= '1' when c = 15 else '0';
+end architecture;
+```
+
+File: counter4_tb.vhd
+```vhdl
+library ieee; use ieee.std_logic_1164.all; use ieee.numeric_std.all;
+entity counter4_tb is end entity;
+architecture tb of counter4_tb is
+  signal clk, rst, flag : std_logic := '0';
+  signal q : std_logic_vector(3 downto 0);
+  constant T : time := 10 ns;
+begin
+  dut : entity work.counter4 port map (clk, rst, q, flag);
+  process begin
+    rst &lt;= '1'; wait for 1 ns; assert unsigned(q) = 0 severity failure; rst &lt;= '0';
+    for k in 1 to 40 loop
+      clk &lt;= '1'; wait for T/2; clk &lt;= '0'; wait for T/2;
+      assert to_integer(unsigned(q)) = k mod 16 report &quot;count mismatch&quot; severity failure;
+      if k mod 16 = 15 then assert flag = '1' report &quot;flag must be high at 15&quot; severity failure;
+      else assert flag = '0' report &quot;flag must be low except at 15&quot; severity failure; end if;
+    end loop;
+    rst &lt;= '1'; wait for 1 ns; assert unsigned(q) = 0 and flag = '0' report &quot;async reset&quot; severity failure;
+    report &quot;COUNTER4_TB_PASS&quot; severity note;
+    wait;
+  end process;
+end architecture;
+```
+
+## What each important line does
+- `const int BUS_PINS[4] = {16, 17, 18, 19};`: List the pins in bit order, lowest first. The order decides which wire is worth 1, 2, 4 or 8.
+- `fpgaCount |= (digitalRead(BUS_PINS[i]) &lt;&lt; i);`: Read one bit, move it to its place, and merge it into the total. Q3 is moved three places, so it is worth 8.
+- `bool overflow = digitalRead(OVF_PIN);`: Read the flag separately. It is 1 only while the count is 15.
+- `signal c : unsigned(3 downto 0) := (others =&gt; '0');`: `unsigned` lets VHDL do arithmetic on the bits. A plain `std_logic_vector` has no meaning as a number.
+- `if rst = '1' then c &lt;= (others =&gt; '0');`: Reset is tested before the clock, so it clears the counter at once.
+- `elsif rising_edge(clk) then c &lt;= c + 1; end if; -- unsigned wraps 15 -&gt; 0`: Add one on each rising edge. The wrap needs no extra code because the result keeps only four bits.
+- `flag &lt;= '1' when c = 15 else '0';`: The flag follows the count directly. It is high for one whole clock period.
+
+## Worked example
+- The count is 13, so Q3 to Q0 are 1101.
+- 1 × 8 + 1 × 4 + 0 × 2 + 1 × 1 = 13
+- At 2 pulses per second, a full turn of 16 counts takes 8 seconds.
+- The ESP32 reads four times a second, so it sees each value about twice.
+
+## Known good output (recorded from the LES simulator)
+Counting at 2 pulses per second:
+```text
+FPGA Hardware Count: 0 | Overflow Flag: 0
+FPGA Hardware Count: 0 | Overflow Flag: 0
+FPGA Hardware Count: 1 | Overflow Flag: 0
+FPGA Hardware Count: 1 | Overflow Flag: 0
+```
+Terminal count, then the wrap to 0:
+```text
+FPGA Hardware Count: 14 | Overflow Flag: 0
+FPGA Hardware Count: 15 | Overflow Flag: 1
+FPGA Hardware Count: 15 | Overflow Flag: 1
+FPGA Hardware Count: 0 | Overflow Flag: 0
+FPGA Hardware Count: 0 | Overflow Flag: 0
+```
+The testbench ends with COUNTER4_TB_PASS. Signal changes as [time in ns, value]:
+- rst: [[0,1],[1,0]]
+- q: [[0,0],[1,1],[11,2],[21,3],[31,4],[41,5],[51,6],[61,7],[71,8],[81,9],[91,10],[101,11],[111,12],[121,13],[131,14],[141,15],[151,0],[161,1],[171,2],[181,3],[191,4]]
+- flag: [[0,0],[141,1],[151,0]]
+
+## Common problems
+- The numbers jump in a strange order: Two bus wires are swapped. Set the generator to a low frequency and check Q0 first: it must change on every pulse.
+- The count stays at 0: The pulse wire is missing, or the generator has no common ground with the counter.
+- Values are missing: The counter is faster than the reading loop. Reduce the 250 ms delay or lower the frequency.
+- A wrong number appears now and then on real hardware: The bits do not change at exactly the same instant. Read the bus twice and accept the value only when both readings agree.
+
+## Ideas for extending it
+- Use an interrupt on the overflow flag to count complete turns.
+- Change the VHDL so that the counter stops at 9 and wraps, making a decimal digit.
+- Add an enable input to the VHDL and extend the testbench to check it.
+
+## Circuit file (diagram.json)
+```json
+{&quot;version&quot;:1,&quot;parts&quot;:[{&quot;type&quot;:&quot;wokwi-esp32-devkit-v1&quot;,&quot;id&quot;:&quot;esp1&quot;,&quot;top&quot;:0,&quot;left&quot;:0,&quot;attrs&quot;:{}},{&quot;type&quot;:&quot;les-counter4&quot;,&quot;id&quot;:&quot;fpga1&quot;,&quot;top&quot;:220,&quot;left&quot;:40,&quot;attrs&quot;:{}},{&quot;type&quot;:&quot;les-signal-gen&quot;,&quot;id&quot;:&quot;gen1&quot;,&quot;top&quot;:240,&quot;left&quot;:250,&quot;attrs&quot;:{&quot;freq&quot;:&quot;2&quot;}}],&quot;connections&quot;:[[&quot;fpga1:Q0&quot;,&quot;esp1:RX2&quot;,&quot;green&quot;,[]],[&quot;fpga1:Q1&quot;,&quot;esp1:TX2&quot;,&quot;green&quot;,[]],[&quot;fpga1:Q2&quot;,&quot;esp1:D18&quot;,&quot;green&quot;,[]],[&quot;fpga1:Q3&quot;,&quot;esp1:D19&quot;,&quot;green&quot;,[]],[&quot;fpga1:OVF&quot;,&quot;esp1:D23&quot;,&quot;orange&quot;,[]],[&quot;fpga1:GND&quot;,&quot;esp1:GND.2&quot;,&quot;black&quot;,[]],[&quot;gen1:OUT&quot;,&quot;fpga1:PULSE&quot;,&quot;blue&quot;,[]],[&quot;gen1:GND&quot;,&quot;esp1:GND.2&quot;,&quot;black&quot;,[]]]}
+```
+
+## My question
+</pre></details></div><section id="learn"><h2>What you will learn</h2><ul><li>Write a 4-bit synchronous counter in VHDL.</li><li>Add an asynchronous reset.</li><li>Generate a flag at the terminal count (15).</li><li>Verify the wrap-around from 15 to 0 in a testbench.</li></ul></section><section id="idea"><h2>The idea</h2><p>A counter adds one on every clock pulse. With four bits it counts from 0 to 15 and then returns to 0, because there is no fifth bit to hold 16.</p><p>The counter also raises a flag while the count is 15. This is called terminal count. It lets another device know that the counter is about to wrap.</p><p>The ESP32 reads the four bits as four separate digital inputs and joins them back into one number. This is a parallel bus: every bit has its own wire.</p></section><section id="circuit"><h2>The circuit</h2><figure class="paper"><svg class="circuit" viewBox="-34 -40 404 370" role="img" aria-label="Circuit for Exp 12 · FPGA counter → MCU bus"><g transform="translate(0 0)"><rect width="330" height="120" rx="6" fill="#1b1f23" stroke="#444" stroke-width="1.5"></rect><rect x="26" y="26" width="86" height="68" rx="3" fill="#b0b0b0" stroke="#707070"></rect><text x="69" y="62" text-anchor="middle" font-size="9" fill="#333" font-weight="700">ESP32-WROOM</text><path d="M124 38h30v14h-30zM124 62h30v14h-30zM124 82h30v8h-30z" fill="none" stroke="#c9a227" stroke-width="1.4"></path><rect x="290" y="44" width="30" height="32" rx="3" fill="#cfd8dc" stroke="#546e7a"></rect><circle cx="274" cy="30" r="4" fill="#37474f"></circle><circle cx="274" cy="92" r="4" fill="#4caf50"></circle><text x="165" y="80" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">ESP32 DevKit</text><text x="324" y="92" text-anchor="end" font-size="8" fill="#9e9e9e">ESP32</text><text x="0" y="-8" class="part-label">esp1</text></g><g transform="translate(40 220)"><rect x="2" y="4" width="146" height="62" rx="4" fill="#14532d" stroke="#0b2e18" stroke-width="1.2"></rect><text x="75" y="20" text-anchor="middle" font-size="9" fill="#d1fae5">FPGA pulse counter</text><circle cx="20" cy="32" r="5" fill="#365314" stroke="#000" stroke-width="0.5"></circle><circle cx="40" cy="32" r="5" fill="#ffd60a" stroke="#000" stroke-width="0.5"></circle><circle cx="60" cy="32" r="5" fill="#365314" stroke="#000" stroke-width="0.5"></circle><circle cx="80" cy="32" r="5" fill="#365314" stroke="#000" stroke-width="0.5"></circle><circle cx="102" cy="32" r="5" fill="#4b1d1d"></circle><text x="75" y="53" text-anchor="middle" font-size="11" fill="#fff" class="num">count 2  (0b0010)</text><text x="0" y="-8" class="part-label">fpga1</text></g><g transform="translate(250 240)"><rect x="4" y="2" width="52" height="32" rx="4" fill="#37474f" stroke="#263238" stroke-width="1.2"></rect><path d="M10 26V12h10v14h10V12h10v14h10" fill="none" stroke="#80deea" stroke-width="1.6"></path><text x="30" y="11" text-anchor="middle" font-size="7" fill="#cfd8dc" class="num">2 Hz</text><text x="0" y="-8" class="part-label">gen1</text></g><path d="M60 220 C60 150 195 190 195 120" stroke="#2fb344" class="wire"></path><path d="M80 220 C80 157.30402625393765 175 182.69597374606235 175 120" stroke="#2fb344" class="wire"></path><path d="M100 220 C100 171.84177249905207 135 168.15822750094793 135 120" stroke="#2fb344" class="wire"></path><path d="M120 220 C120 174.48867183068003 115 165.51132816931997 115 120" stroke="#2fb344" class="wire"></path><path d="M142 220 C142 150 15 190 15 120" stroke="#ff9500" class="wire"></path><path d="M170 220 C170 154.0909090909091 275 185.9090909090909 275 120" stroke="#3a3a3c" class="wire"></path><path d="M250 258 C180 258 140 290 70 290" stroke="#2f7bff" class="wire"></path><path d="M280 276 C280 206 275 190 275 120" stroke="#3a3a3c" class="wire"></path><g transform="translate(0 0)"><g><circle cx="15" cy="0" r="3.6" class="pin"></circle><text transform="translate(18 8) rotate(-90)" text-anchor="end" class="pin-label mcu">EN</text></g><g><circle cx="35" cy="0" r="3.6" class="pin"></circle><text transform="translate(38 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VP</text></g><g><circle cx="55" cy="0" r="3.6" class="pin"></circle><text transform="translate(58 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VN</text></g><g><circle cx="75" cy="0" r="3.6" class="pin"></circle><text transform="translate(78 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D34</text></g><g><circle cx="95" cy="0" r="3.6" class="pin"></circle><text transform="translate(98 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D35</text></g><g><circle cx="115" cy="0" r="3.6" class="pin"></circle><text transform="translate(118 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D32</text></g><g><circle cx="135" cy="0" r="3.6" class="pin"></circle><text transform="translate(138 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D33</text></g><g><circle cx="155" cy="0" r="3.6" class="pin"></circle><text transform="translate(158 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D25</text></g><g><circle cx="175" cy="0" r="3.6" class="pin"></circle><text transform="translate(178 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D26</text></g><g><circle cx="195" cy="0" r="3.6" class="pin"></circle><text transform="translate(198 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D27</text></g><g><circle cx="215" cy="0" r="3.6" class="pin"></circle><text transform="translate(218 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D14</text></g><g><circle cx="235" cy="0" r="3.6" class="pin"></circle><text transform="translate(238 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D12</text></g><g><circle cx="255" cy="0" r="3.6" class="pin"></circle><text transform="translate(258 8) rotate(-90)" text-anchor="end" class="pin-label mcu">G1</text></g><g><circle cx="275" cy="0" r="3.6" class="pin"></circle><text transform="translate(278 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D13</text></g><g><circle cx="295" cy="0" r="3.6" class="pin"></circle><text transform="translate(298 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VIN</text></g><g><circle cx="15" cy="120" r="3.6" class="pin used"></circle><text transform="translate(18 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D23</text></g><g><circle cx="35" cy="120" r="3.6" class="pin"></circle><text transform="translate(38 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D22</text></g><g><circle cx="55" cy="120" r="3.6" class="pin"></circle><text transform="translate(58 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX0</text></g><g><circle cx="75" cy="120" r="3.6" class="pin"></circle><text transform="translate(78 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX0</text></g><g><circle cx="95" cy="120" r="3.6" class="pin"></circle><text transform="translate(98 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D21</text></g><g><circle cx="115" cy="120" r="3.6" class="pin used"></circle><text transform="translate(118 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D19</text></g><g><circle cx="135" cy="120" r="3.6" class="pin used"></circle><text transform="translate(138 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D18</text></g><g><circle cx="155" cy="120" r="3.6" class="pin"></circle><text transform="translate(158 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D5</text></g><g><circle cx="175" cy="120" r="3.6" class="pin used"></circle><text transform="translate(178 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX2</text></g><g><circle cx="195" cy="120" r="3.6" class="pin used"></circle><text transform="translate(198 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX2</text></g><g><circle cx="215" cy="120" r="3.6" class="pin"></circle><text transform="translate(218 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D4</text></g><g><circle cx="235" cy="120" r="3.6" class="pin"></circle><text transform="translate(238 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D2</text></g><g><circle cx="255" cy="120" r="3.6" class="pin"></circle><text transform="translate(258 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D15</text></g><g><circle cx="275" cy="120" r="3.6" class="pin used"></circle><text transform="translate(278 112) rotate(-90)" text-anchor="start" class="pin-label mcu">G2</text></g><g><circle cx="295" cy="120" r="3.6" class="pin"></circle><text transform="translate(298 112) rotate(-90)" text-anchor="start" class="pin-label mcu">3V3</text></g></g><g transform="translate(40 220)"><g><circle cx="20" cy="0" r="3.6" class="pin used"></circle><text x="25" y="-6" class="pin-label">Q0</text></g><g><circle cx="40" cy="0" r="3.6" class="pin used"></circle><text x="45" y="-6" class="pin-label">Q1</text></g><g><circle cx="60" cy="0" r="3.6" class="pin used"></circle><text x="65" y="-6" class="pin-label">Q2</text></g><g><circle cx="80" cy="0" r="3.6" class="pin used"></circle><text x="85" y="-6" class="pin-label">Q3</text></g><g><circle cx="102" cy="0" r="3.6" class="pin used"></circle><text x="107" y="-6" class="pin-label">OVF</text></g><g><circle cx="130" cy="0" r="3.6" class="pin used"></circle><text x="135" y="-6" class="pin-label">GND</text></g><g><circle cx="30" cy="70" r="3.6" class="pin used"></circle><text x="35" y="82" class="pin-label">PULSE</text></g><g><circle cx="60" cy="70" r="3.6" class="pin"></circle><text x="65" y="82" class="pin-label">RST</text></g></g><g transform="translate(250 240)"><g><circle cx="0" cy="18" r="3.6" class="pin used"></circle><text x="5" y="21" class="pin-label">OUT</text></g><g><circle cx="30" cy="36" r="3.6" class="pin used"></circle><text x="35" y="48" class="pin-label">GND</text></g></g></svg><figcaption>The circuit while the program is running. Labels match the tables below.</figcaption></figure><p>The signal generator supplies two pulses per second to the counter. The outputs Q0 to Q3 go to GPIO16 to GPIO19, and the overflow flag goes to GPIO23. On the ESP32 board, GPIO16 is labelled RX2 and GPIO17 is labelled TX2.</p><p>In this circuit the counter is a simulated part that behaves like the VHDL design further down. The VHDL itself is tested separately with GHDL.</p>
+<h3>Parts</h3><div class="scroll"><table class=""><thead><tr><th scope="col">Label</th><th scope="col">Part</th><th scope="col">Settings</th></tr></thead><tbody><tr><td>esp1</td><td>ESP32 DevKit V1</td><td>none</td></tr><tr><td>fpga1</td><td>FPGA 4-bit pulse counter (Exp 12 Pulse_Counter, 3.3 V logic)</td><td>none</td></tr><tr><td>gen1</td><td>Square-wave generator (3.3 V)</td><td>2 Hz</td></tr></tbody></table></div><h3>Wiring</h3><div class="scroll"><table class=""><thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Wire</th></tr></thead><tbody><tr><td>fpga1 Q0</td><td>esp1 RX2</td><td>green</td></tr><tr><td>fpga1 Q1</td><td>esp1 TX2</td><td>green</td></tr><tr><td>fpga1 Q2</td><td>esp1 D18</td><td>green</td></tr><tr><td>fpga1 Q3</td><td>esp1 D19</td><td>green</td></tr><tr><td>fpga1 OVF</td><td>esp1 D23</td><td>orange</td></tr><tr><td>fpga1 GND</td><td>esp1 GND.2</td><td>black</td></tr><tr><td>gen1 OUT</td><td>fpga1 PULSE</td><td>blue</td></tr><tr><td>gen1 GND</td><td>esp1 GND.2</td><td>black</td></tr></tbody></table></div>
+<div class="row"><button type="button" class="btn" data-copy="dia-23">Copy circuit file</button><p class="hint">Paste it into the <b>diagram.json</b> tab in LES and press <b>Apply</b>.</p></div><pre hidden id="dia-23">{
+  &quot;version&quot;: 1,
+  &quot;parts&quot;: [
+    {
+      &quot;type&quot;: &quot;wokwi-esp32-devkit-v1&quot;,
+      &quot;id&quot;: &quot;esp1&quot;,
+      &quot;top&quot;: 0,
+      &quot;left&quot;: 0,
+      &quot;attrs&quot;: {}
+    },
+    {
+      &quot;type&quot;: &quot;les-counter4&quot;,
+      &quot;id&quot;: &quot;fpga1&quot;,
+      &quot;top&quot;: 220,
+      &quot;left&quot;: 40,
+      &quot;attrs&quot;: {}
+    },
+    {
+      &quot;type&quot;: &quot;les-signal-gen&quot;,
+      &quot;id&quot;: &quot;gen1&quot;,
+      &quot;top&quot;: 240,
+      &quot;left&quot;: 250,
+      &quot;attrs&quot;: {
+        &quot;freq&quot;: &quot;2&quot;
+      }
+    }
+  ],
+  &quot;connections&quot;: [
+    [
+      &quot;fpga1:Q0&quot;,
+      &quot;esp1:RX2&quot;,
+      &quot;green&quot;,
+      []
+    ],
+    [
+      &quot;fpga1:Q1&quot;,
+      &quot;esp1:TX2&quot;,
+      &quot;green&quot;,
+      []
+    ],
+    [
+      &quot;fpga1:Q2&quot;,
+      &quot;esp1:D18&quot;,
+      &quot;green&quot;,
+      []
+    ],
+    [
+      &quot;fpga1:Q3&quot;,
+      &quot;esp1:D19&quot;,
+      &quot;green&quot;,
+      []
+    ],
+    [
+      &quot;fpga1:OVF&quot;,
+      &quot;esp1:D23&quot;,
+      &quot;orange&quot;,
+      []
+    ],
+    [
+      &quot;fpga1:GND&quot;,
+      &quot;esp1:GND.2&quot;,
+      &quot;black&quot;,
+      []
+    ],
+    [
+      &quot;gen1:OUT&quot;,
+      &quot;fpga1:PULSE&quot;,
+      &quot;blue&quot;,
+      []
+    ],
+    [
+      &quot;gen1:GND&quot;,
+      &quot;esp1:GND.2&quot;,
+      &quot;black&quot;,
+      []
+    ]
+  ]
+}</pre></section><section id="code"><h2>The code</h2><figure class="file"><figcaption><span>sketch.ino</span><button type="button" class="btn" data-copy="code-24">Copy code</button></figcaption><pre tabindex="0" id="code-24"><code><b>const</b> <b>int</b> BUS_PINS[4] = {16, 17, 18, 19};
+<b>const</b> <b>int</b> OVF_PIN = 23;
+
+<b>void</b> setup() {
+  Serial.begin(115200);
+  <b>for</b> (<b>int</b> i = 0; i &lt; 4; i++) pinMode(BUS_PINS[i], INPUT);
+  pinMode(OVF_PIN, INPUT);
+}
+
+<b>void</b> loop() {
+  <b>uint8_t</b> fpgaCount = 0;
+  <b>for</b> (<b>int</b> i = 0; i &lt; 4; i++) {
+    fpgaCount |= (digitalRead(BUS_PINS[i]) &lt;&lt; i);
+  }
+  <b>bool</b> overflow = digitalRead(OVF_PIN);
+
+  Serial.printf(<s>&quot;FPGA Hardware Count: %u | Overflow Flag: %d\n&quot;</s>, fpgaCount, overflow);
+  delay(250);
+}</code></pre></figure><figure class="file"><figcaption><span>counter4.vhd</span><button type="button" class="btn" data-copy="code-25">Copy code</button></figcaption><pre tabindex="0" id="code-25"><code><i>-- Exp 12 4-bit counter: synchronous count, async reset, flag='1' while count=15 (terminal count, not a pulse), wraps to 0.</i>
+<b>library</b> ieee; <b>use</b> ieee.std_logic_1164.all; <b>use</b> ieee.numeric_std.all;
+<b>entity</b> counter4 <b>is</b>
+  <b>port</b> (clk, rst : <b>in</b> std_logic; q : <b>out</b> std_logic_vector(3 <b>downto</b> 0); flag : <b>out</b> std_logic);
+<b>end</b> <b>entity</b>;
+<b>architecture</b> rtl <b>of</b> counter4 <b>is</b>
+  <b>signal</b> c : unsigned(3 <b>downto</b> 0) := (<b>others</b> =&gt; '0');
+<b>begin</b>
+  <b>process</b> (clk, rst) <b>begin</b>
+    <b>if</b> rst = '1' <b>then</b> c &lt;= (<b>others</b> =&gt; '0');
+    <b>elsif</b> rising_edge(clk) <b>then</b> c &lt;= c + 1; <b>end</b> <b>if</b>; <i>-- unsigned wraps 15 -&gt; 0</i>
+  <b>end</b> <b>process</b>;
+  q &lt;= std_logic_vector(c);
+  flag &lt;= '1' <b>when</b> c = 15 <b>else</b> '0';
+<b>end</b> <b>architecture</b>;</code></pre></figure><figure class="file"><figcaption><span>counter4_tb.vhd</span><button type="button" class="btn" data-copy="code-26">Copy code</button></figcaption><pre tabindex="0" id="code-26"><code><b>library</b> ieee; <b>use</b> ieee.std_logic_1164.all; <b>use</b> ieee.numeric_std.all;
+<b>entity</b> counter4_tb <b>is</b> <b>end</b> <b>entity</b>;
+<b>architecture</b> tb <b>of</b> counter4_tb <b>is</b>
+  <b>signal</b> clk, rst, flag : std_logic := '0';
+  <b>signal</b> q : std_logic_vector(3 <b>downto</b> 0);
+  <b>constant</b> T : time := 10 ns;
+<b>begin</b>
+  dut : <b>entity</b> work.counter4 <b>port</b> <b>map</b> (clk, rst, q, flag);
+  <b>process</b> <b>begin</b>
+    rst &lt;= '1'; <b>wait</b> <b>for</b> 1 ns; <b>assert</b> unsigned(q) = 0 <b>severity</b> failure; rst &lt;= '0';
+    <b>for</b> k <b>in</b> 1 <b>to</b> 40 <b>loop</b>
+      clk &lt;= '1'; <b>wait</b> <b>for</b> T/2; clk &lt;= '0'; <b>wait</b> <b>for</b> T/2;
+      <b>assert</b> to_integer(unsigned(q)) = k <b>mod</b> 16 <b>report</b> <s>&quot;count mismatch&quot;</s> <b>severity</b> failure;
+      <b>if</b> k <b>mod</b> 16 = 15 <b>then</b> <b>assert</b> flag = '1' <b>report</b> <s>&quot;flag must be high at 15&quot;</s> <b>severity</b> failure;
+      <b>else</b> <b>assert</b> flag = '0' <b>report</b> <s>&quot;flag must be low except at 15&quot;</s> <b>severity</b> failure; <b>end</b> <b>if</b>;
+    <b>end</b> <b>loop</b>;
+    rst &lt;= '1'; <b>wait</b> <b>for</b> 1 ns; <b>assert</b> unsigned(q) = 0 and flag = '0' <b>report</b> <s>&quot;async reset&quot;</s> <b>severity</b> failure;
+    <b>report</b> <s>&quot;COUNTER4_TB_PASS&quot;</s> <b>severity</b> note;
+    <b>wait</b>;
+  <b>end</b> <b>process</b>;
+<b>end</b> <b>architecture</b>;</code></pre></figure></section><section id="walk"><h2>How the code works</h2><ol class="walk"><li><pre tabindex="0"><code><b>const</b> <b>int</b> BUS_PINS[4] = {16, 17, 18, 19};</code></pre><p>List the pins in bit order, lowest first. The order decides which wire is worth 1, 2, 4 or 8.</p></li><li><pre tabindex="0"><code>fpgaCount |= (digitalRead(BUS_PINS[i]) &lt;&lt; i);</code></pre><p>Read one bit, move it to its place, and merge it into the total. Q3 is moved three places, so it is worth 8.</p></li><li><pre tabindex="0"><code><b>bool</b> overflow = digitalRead(OVF_PIN);</code></pre><p>Read the flag separately. It is 1 only while the count is 15.</p></li></ol><h3>The counter in VHDL</h3><ol class="walk"><li><pre tabindex="0"><code><b>signal</b> c : unsigned(3 <b>downto</b> 0) := (<b>others</b> =&gt; '0');</code></pre><p><code>unsigned</code> lets VHDL do arithmetic on the bits. A plain <code>std_logic_vector</code> has no meaning as a number.</p></li><li><pre tabindex="0"><code><b>if</b> rst = '1' <b>then</b> c &lt;= (<b>others</b> =&gt; '0');</code></pre><p>Reset is tested before the clock, so it clears the counter at once.</p></li><li><pre tabindex="0"><code><b>elsif</b> rising_edge(clk) <b>then</b> c &lt;= c + 1; <b>end</b> <b>if</b>; <i>-- unsigned wraps 15 -&gt; 0</i></code></pre><p>Add one on each rising edge. The wrap needs no extra code because the result keeps only four bits.</p></li><li><pre tabindex="0"><code>flag &lt;= '1' <b>when</b> c = 15 <b>else</b> '0';</code></pre><p>The flag follows the count directly. It is high for one whole clock period.</p></li></ol></section><section id="sums"><h2>Check it by hand</h2><ol class="sums"><li>The count is 13, so Q3 to Q0 are 1101.</li><li>1 × 8 + 1 × 4 + 0 × 2 + 1 × 1 = 13</li><li>At 2 pulses per second, a full turn of 16 counts takes 8 seconds.</li><li>The ESP32 reads four times a second, so it sees each value about twice.</li></ol></section><section id="try"><h2>Build it and test it</h2><ol><li>On the Home screen, open the EXP 12 card and enter the code your teacher gave your batch. To build it yourself instead, choose “Blank · ESP32 DevKit V1”.</li><li>Add the parts and wires from the tables above, or paste the circuit file into the diagram.json tab.</li><li>Put the program in the sketch.ino tab.</li><li>Press Start and watch the printed count follow the counter.</li><li>Wait for 15. The overflow flag is 1 only on those lines, and then the count returns to 0.</li><li>Raise the generator frequency to 10 Hz. The ESP32 now skips values, because it reads more slowly than the counter counts.</li><li>Open the EXP 12 VHDL counter card and find the same flag and wrap in the waveform.</li></ol><h3>Run the VHDL yourself</h3><p>With GHDL installed, put both VHDL files in one folder and run:</p><figure class="file"><figcaption><span>Terminal</span><button type="button" class="btn" data-copy="code-27">Copy code</button></figcaption><pre tabindex="0" id="code-27"><code><b>ghdl</b> -a --std=08 counter4.vhd counter4_tb.vhd
+<b>ghdl</b> -e --std=08 counter4_tb
+<b>ghdl</b> -r --std=08 counter4_tb --vcd=counter4.vcd --stop-time=10us --assert-level=error</code></pre></figure></section><section id="output"><h2>What you should see</h2><p class="hint">Recorded from the LES simulator. Your numbers can differ slightly.</p><div class="run"><h3>Counting at 2 pulses per second</h3><pre tabindex="0"><code>FPGA Hardware Count: 0 | Overflow Flag: 0
+FPGA Hardware Count: 0 | Overflow Flag: 0
+FPGA Hardware Count: 1 | Overflow Flag: 0
+FPGA Hardware Count: 1 | Overflow Flag: 0</code></pre></div><div class="run"><h3>Terminal count, then the wrap to 0</h3><pre tabindex="0"><code>FPGA Hardware Count: 14 | Overflow Flag: 0
+FPGA Hardware Count: 15 | Overflow Flag: 1
+FPGA Hardware Count: 15 | Overflow Flag: 1
+FPGA Hardware Count: 0 | Overflow Flag: 0
+FPGA Hardware Count: 0 | Overflow Flag: 0</code></pre></div><h3>The VHDL counter</h3><figure class="paper"><svg class="fig" viewBox="0 0 720 204" role="img" aria-label="Waveform of clk, rst, q, flag"><defs><marker id="tip7" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z"/></marker></defs><path d="M80 8V180" class="gr"/><text x="80" y="196" text-anchor="middle" class="s">0 ns</text><path d="M237.5 8V180" class="gr"/><text x="237.5" y="196" text-anchor="middle" class="s">50 ns</text><path d="M395 8V180" class="gr"/><text x="395" y="196" text-anchor="middle" class="s">100 ns</text><path d="M552.5 8V180" class="gr"/><text x="552.5" y="196" text-anchor="middle" class="s">150 ns</text><path d="M710 8V180" class="gr"/><text x="710" y="196" text-anchor="end" class="s">200 ns</text><text x="68" y="31" text-anchor="end" class="m">clk</text><path d="M80 38H83.2V14H98.9V38H114.7V14H130.4V38H146.1V14H161.9V38H177.7V14H193.4V38H209.2V14H224.9V38H240.7V14H256.4V38H272.1V14H287.9V38H303.6V14H319.4V38H335.1V14H350.9V38H366.7V14H382.4V38H398.1V14H413.9V38H429.7V14H445.4V38H461.1V14H476.9V38H492.7V14H508.4V38H524.1V14H539.9V38H555.6V14H571.4V38H587.2V14H602.9V38H618.6V14H634.4V38H650.1V14H665.9V38H681.6V14H697.4V38H710" class="sig"/><text x="68" y="75" text-anchor="end" class="m">rst</text><path d="M80 58H83.2V82H710" class="sig"/><text x="68" y="119" text-anchor="end" class="m">q</text><path d="M80 114L83 102H80.2L83.2 114L80.2 126H83z" class="cell"/><text x="81.6" y="118" text-anchor="middle" class="s">0</text><path d="M83.2 114L86.2 102H111.7L114.7 114L111.7 126H86.2z" class="cell"/><text x="98.95" y="118" text-anchor="middle" class="s">1</text><path d="M114.7 114L117.7 102H143.1L146.1 114L143.1 126H117.7z" class="cell"/><text x="130.4" y="118" text-anchor="middle" class="s">2</text><path d="M146.1 114L149.1 102H174.7L177.7 114L174.7 126H149.1z" class="cell"/><text x="161.89999999999998" y="118" text-anchor="middle" class="s">3</text><path d="M177.7 114L180.7 102H206.2L209.2 114L206.2 126H180.7z" class="cell"/><text x="193.45" y="118" text-anchor="middle" class="s">4</text><path d="M209.2 114L212.2 102H237.7L240.7 114L237.7 126H212.2z" class="cell"/><text x="224.95" y="118" text-anchor="middle" class="s">5</text><path d="M240.7 114L243.7 102H269.1L272.1 114L269.1 126H243.7z" class="cell"/><text x="256.4" y="118" text-anchor="middle" class="s">6</text><path d="M272.1 114L275.1 102H300.6L303.6 114L300.6 126H275.1z" class="cell"/><text x="287.85" y="118" text-anchor="middle" class="s">7</text><path d="M303.6 114L306.6 102H332.1L335.1 114L332.1 126H306.6z" class="cell"/><text x="319.35" y="118" text-anchor="middle" class="s">8</text><path d="M335.1 114L338.1 102H363.7L366.7 114L363.7 126H338.1z" class="cell"/><text x="350.9" y="118" text-anchor="middle" class="s">9</text><path d="M366.7 114L369.7 102H395.1L398.1 114L395.1 126H369.7z" class="cell"/><text x="382.4" y="118" text-anchor="middle" class="s">10</text><path d="M398.1 114L401.1 102H426.7L429.7 114L426.7 126H401.1z" class="cell"/><text x="413.9" y="118" text-anchor="middle" class="s">11</text><path d="M429.7 114L432.7 102H458.1L461.1 114L458.1 126H432.7z" class="cell"/><text x="445.4" y="118" text-anchor="middle" class="s">12</text><path d="M461.1 114L464.1 102H489.7L492.7 114L489.7 126H464.1z" class="cell"/><text x="476.9" y="118" text-anchor="middle" class="s">13</text><path d="M492.7 114L495.7 102H521.1L524.1 114L521.1 126H495.7z" class="cell"/><text x="508.4" y="118" text-anchor="middle" class="s">14</text><path d="M524.1 114L527.1 102H552.6L555.6 114L552.6 126H527.1z" class="cell"/><text x="539.85" y="118" text-anchor="middle" class="s">15</text><path d="M555.6 114L558.6 102H584.2L587.2 114L584.2 126H558.6z" class="cell"/><text x="571.4000000000001" y="118" text-anchor="middle" class="s">0</text><path d="M587.2 114L590.2 102H615.6L618.6 114L615.6 126H590.2z" class="cell"/><text x="602.9000000000001" y="118" text-anchor="middle" class="s">1</text><path d="M618.6 114L621.6 102H647.1L650.1 114L647.1 126H621.6z" class="cell"/><text x="634.35" y="118" text-anchor="middle" class="s">2</text><path d="M650.1 114L653.1 102H678.6L681.6 114L678.6 126H653.1z" class="cell"/><text x="665.85" y="118" text-anchor="middle" class="s">3</text><path d="M681.6 114L684.6 102H707L710 114L707 126H684.6z" class="cell"/><text x="695.8" y="118" text-anchor="middle" class="s">4</text><text x="68" y="163" text-anchor="end" class="m">flag</text><path d="M80 170H524.1V146H555.6V170H710" class="sig"/></svg><figcaption>GHDL output. The testbench finished with COUNTER4_TB_PASS.</figcaption></figure></section><section id="wrong"><h2>When it goes wrong</h2><dl class="faq"><div><dt>The numbers jump in a strange order</dt><dd>Two bus wires are swapped. Set the generator to a low frequency and check Q0 first: it must change on every pulse.</dd></div><div><dt>The count stays at 0</dt><dd>The pulse wire is missing, or the generator has no common ground with the counter.</dd></div><div><dt>Values are missing</dt><dd>The counter is faster than the reading loop. Reduce the 250 ms delay or lower the frequency.</dd></div><div><dt>A wrong number appears now and then on real hardware</dt><dd>The bits do not change at exactly the same instant. Read the bus twice and accept the value only when both readings agree.</dd></div></dl></section><section id="next"><h2>Go further</h2><ul><li>Use an interrupt on the overflow flag to count complete turns.</li><li>Change the VHDL so that the counter stops at 9 and wraps, making a decimal digit.</li><li>Add an enable input to the VHDL and extend the testbench to check it.</li></ul></section><section id="viva"><h2>Viva questions</h2><details><summary>What is the difference between synchronous and asynchronous reset?</summary><p>Asynchronous reset acts as soon as it is asserted; synchronous reset waits for the next clock edge.</p></details><details><summary>Why does a 4-bit counter wrap after 15?</summary><p>Four bits can hold 0–15 (2⁴ − 1); adding one more overflows to 0.</p></details><details><summary>Which VHDL type is suitable for arithmetic on bit vectors?</summary><p>unsigned from ieee.numeric_std.</p></details><details><summary>What is a terminal count?</summary><p>The last value of the count sequence, here 15, at which a flag is raised.</p></details><details><summary>Why can a counter be used as a frequency divider?</summary><p>The most significant bit toggles at clk/16, so each counter bit divides the clock by a power of two.</p></details></section><section id="limits"><h2>What this simulation does not show</h2><p>The ESP32 circuit uses a behavioural counter part. The waveform comes from a separate GHDL run of the VHDL source.</p></section><section id="safety"><h2>Safety and references</h2><ul><li>Keep the laptop charged or on mains power before starting, and save your sketch and circuit often.</li><li>Use undamaged chargers and cables; keep food and liquids away from the laptop.</li><li>Sit with good posture and take short breaks during long simulation runs.</li></ul><h3>References</h3><ul><li>IEEE Std 1076 VHDL Language Reference Manual.</li><li>Peter J. Ashenden, “The Designer’s Guide to VHDL”, 3rd edn, Morgan Kaufmann.</li><li>GHDL documentation: https://ghdl.github.io/ghdl/</li></ul></section><nav class="pn" aria-label="Other practicums"><a href="../practicum-11/"><span>Previous</span><b>11. LPC2148 GPIO + switch array</b></a><a href="../practicum-13/"><span>Next</span><b>13. Vibration feature (RMS)</b></a></nav></article></main>
+<footer class="foot"><p><b>Created by AarushLohit</b></p><p>Tutorials for 25CS211 Embedded Systems. Program output on this site comes from the Lohit Embedded Studio simulator and engines, not from physical hardware. Ask your faculty before using it as your record.</p></footer></body></html>

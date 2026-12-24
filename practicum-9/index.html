@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practicum 9: ARM exceptions (SWI / IRQ)</title><meta name="description" content="Make a system call from user code, and watch the processor switch modes and come back."><link rel="canonical" href="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-9/">
+<meta property="og:title" content="Practicum 9: ARM exceptions (SWI / IRQ)"><meta property="og:description" content="Make a system call from user code, and watch the processor switch modes and come back."><meta property="og:type" content="article"><meta property="og:url" content="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-9/">
+<meta name="color-scheme" content="light dark"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css">
+<script>try{const t=localStorage.getItem('les-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script><script src="../site.js" defer></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="top"><a class="brand" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6"/><path d="M8.5 6v12h7.5" fill="none" stroke-width="3"/></svg><span>Lohit Embedded Studio</span></a><nav aria-label="Site"><a href="../#practicums">Practicums</a><a href="../ai/">AI prompts</a><a href="https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator">GitHub</a><button type="button" id="theme">Theme</button></nav></header>
+<main id="main" class="post"><div class="head"><p class="crumb"><a href="../#practicums">All practicums</a> / Practicum 9</p><h1>ARM exceptions (SWI / IRQ)</h1><p class="lede">Make a system call from user code, and watch the processor switch modes and come back.</p><svg class="signal-trace" viewBox="0 0 240 56" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g><path d="M0.3 44.85Q39.4 44.92 81.04 43.93L79.74 43.94Q80.36 27.84 79.68 9.81L79.68 11.11Q119.1 10.19 160.83 11.33L159.53 11.33Q158.29 27.31 159.53 45.57L159.53 44.27Q199.15 44.55 241.22 44.82L239.92 44.81"></path><path d="M-0.99 43.18Q41.14 41.29 81.52 43.2L79.57 43.2Q79.96 26.74 79.17 9.42L79.19 11.37Q121.09 11.48 161.73 11.01L159.78 11.02Q158.55 25.76 159.28 44.97L159.3 43.02Q201.76 41.58 242.1 42.79L240.15 42.8" class="again"></path></g></svg>
+<dl class="facts"><div><dt>Board</dt><dd>ARM core</dd></div><div><dt>Language</dt><dd>ARM assembly</dd></div></dl></div>
+<aside class="toc"><nav aria-label="On this page"><ul><li><a href="#learn">What you will learn</a></li><li><a href="#idea">The idea</a></li><li><a href="#circuit">How the data moves</a></li><li><a href="#code">The code</a></li><li><a href="#walk">How the code works</a></li><li><a href="#sums">Check it by hand</a></li><li><a href="#try">Build it and test it</a></li><li><a href="#output">What you should see</a></li><li><a href="#wrong">When it goes wrong</a></li><li><a href="#next">Go further</a></li><li><a href="#viva">Viva questions</a></li><li><a href="#limits">What this simulation does not show</a></li><li><a href="#safety">Safety and references</a></li></ul></nav></aside>
+<article><div class="prompt"><h2>Ask an AI about this practicum</h2><p>This prompt gives ChatGPT, Claude or Gemini the circuit, the code, the expected output and the common mistakes. Paste it, then type your question at the end.</p><p class="row"><button type="button" class="btn solid" data-copy="agent-prompt">Copy agent prompt</button><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a><a class="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></p><details><summary>Read the prompt</summary><pre tabindex="0" id="agent-prompt">You are a patient embedded systems lab tutor. I am a student doing Practicum 9, &quot;ARM exceptions (SWI / IRQ)&quot;, in the course 25CS211 Embedded Systems. Everything you need is below. My question is at the very end.
+
+## How to help me
+- Use simple English and short steps. Explain any new term the first time you use it.
+- Work from the circuit and code below. Do not change pin numbers or parts without telling me and giving the reason.
+- If something is wrong, ask me for my serial output or what I see, then name the most likely cause first.
+- When you suggest a code change, show only the changed lines and say why. Give a full program only if I ask.
+- Help me understand it. If I ask for a viva practice, ask one question at a time and wait for my answer.
+- You cannot run the simulator. Never say that you tested something. Say what I should see and how I can check it.
+- If you are not sure, say so.
+
+## The tool
+I use Lohit Embedded Studio (LES), an offline desktop simulator created by AarushLohit.
+LES runs this bundled assembly program on an emulated ARM926 core and shows the registers. It counts instructions, not clock cycles.
+Limits: Only the software interrupt is exercised here. Hardware IRQs are not. The core is an emulated ARM926, not an ARM7TDMI. The extra 1 in bit 8 of the status values comes from that emulated core and is not part of the lesson.
+
+## Goal
+Enter supervisor mode with an SVC, check that IRQ is masked, SPSR equals the user CPSR and banked SP/LR differ, then return and verify the CPSR is restored.
+Make a system call from user code, and watch the processor switch modes and come back.
+
+## What I should learn
+- List the ARM processor modes and banked registers.
+- Trigger a software interrupt (SVC) and observe the mode change.
+- Explain CPSR, SPSR and how return restores the state.
+- Relate exceptions to operating-system system calls.
+
+## Key ideas
+An ARM processor runs in modes. Ordinary programs run in User mode, which cannot touch protected settings. The operating system runs in Supervisor mode, which can.
+A program asks the operating system for help with `swi`, also written `svc`. The processor then does several things on its own. It saves the status register (CPSR) into SPSR_svc, switches to Supervisor mode, masks IRQ interrupts, puts the return address in LR, and jumps to address 0x08.
+Each exception mode has its own SP and LR. These are banked registers. The handler gets its own stack, so it cannot damage the one the program was using.
+
+## Code
+File: exp09.S
+```asm
+@ Exp 9 (LES reconstruction): processor modes, banked SP, SWI exception entry and context restore.
+@ Vector table at 0x0. Uses SWI (software exception); a hardware IRQ source is NOT exercised here.
+    .syntax unified
+    .arm
+    .global _vectors, ex9_start, ex9_done, swi_handler
+    .section .vectors, &quot;ax&quot;
+_vectors:
+    b ex9_start                @ 0x00 reset
+    b .                        @ 0x04 undef
+    b swi_handler              @ 0x08 SWI
+    b .                        @ 0x0C prefetch abort
+    b .                        @ 0x10 data abort
+    b .                        @ 0x14 reserved
+    b .                        @ 0x18 IRQ
+    b .                        @ 0x1C FIQ
+    .text
+ex9_start:
+    msr   cpsr_c, #0xD2        @ IRQ mode, I+F masked
+    ldr   sp, =0x00008000      @ SP_irq
+    msr   cpsr_c, #0xD3        @ SVC mode
+    ldr   sp, =0x00007000      @ SP_svc
+    msr   cpsr_c, #0x10        @ USER mode, interrupts enabled
+    ldr   sp, =0x00006000      @ SP_usr
+    mov   r0, #0x5A
+    movs  r1, #0               @ set Z in user CPSR before SWI (must be restored after)
+    swi   #0x42
+    mov   r9, sp               @ back in USER: banked SP must be 0x6000 again
+    mrs   r10, cpsr            @ must equal pre-SWI CPSR (user mode, Z set)
+ex9_done:
+    b     ex9_done
+swi_handler:                   @ entered in SVC mode, I masked; LR_svc = return addr, SPSR_svc = user CPSR
+    mrs   r2, cpsr             @ capture mode inside handler
+    mrs   r3, spsr             @ saved user CPSR
+    mov   r4, sp               @ SP_svc (banked)
+    mov   r5, lr               @ return address
+    ldr   r6, [lr, #-4]        @ the SWI instruction word
+    bic   r6, r6, #0xFF000000  @ SWI comment field = 0x42
+    add   r0, r0, #1           @ visible side effect 0x5A -&gt; 0x5B
+    movs  pc, lr               @ return + restore CPSR from SPSR_svc
+    .ltorg
+```
+
+## What each important line does
+- `msr   cpsr_c, #0xD3        @ SVC mode`: Switch to Supervisor mode with interrupts masked, so that its stack pointer can be set up.
+- `msr   cpsr_c, #0x10        @ USER mode, interrupts enabled`: Drop to User mode. From here the program cannot switch back by itself; only an exception can.
+- `movs  r1, #0               @ set Z in user CPSR before SWI (must be restored after)`: Set the Z flag on purpose. If it is still set after the call, the status was restored correctly.
+- `swi   #0x42`: The system call. 0x42 is a number the handler can read; the processor itself ignores it.
+- `mrs   r3, spsr             @ saved user CPSR`: Read the saved status. It shows the state of the program that made the call.
+- `ldr   r6, [lr, #-4]        @ the SWI instruction word`: LR points to the instruction after the SWI, so 4 bytes earlier is the SWI itself. Its lower 24 bits hold the number 0x42.
+- `movs  pc, lr               @ return + restore CPSR from SPSR_svc`: Return. Writing to PC with the S form also copies SPSR back into CPSR, so the mode and flags return in the same step.
+
+## Worked example
+- Inside the handler CPSR = 0x40000193.
+- The lowest five bits are 10011, which is 0x13: Supervisor mode.
+- Bit 7 is 1, so IRQ is masked. Bit 30 is 1, so Z is still set.
+- The saved SPSR ends in 10000, which is 0x10: User mode.
+
+## Known good output (recorded from the LES emulator)
+Captured inside the SWI handler:
+- CPSR (R2) | 0x40000193 | Supervisor, IRQ masked
+- SPSR_svc (R3) | 0x40000110 | User, IRQ enabled, N=0 Z=1 C=0 V=0
+- SP_svc (R4) | 0x00007000 | the supervisor stack
+- LR_svc (R5) | 0x00000124 | address after the SWI
+- SWI number (R6) | 0x00000042 | SWI #0x42
+Back in user mode:
+- R0 | 0x0000005B | 0x5A plus the 1 the handler added
+- SP_usr (R9) | 0x00006000 | the user stack is untouched
+- CPSR (R10) | 0x40000110 | User, IRQ enabled, N=0 Z=1 C=0 V=0
+
+## Common problems
+- The program jumps to a wrong address after the call: The handler overwrote LR. Save it on the stack first if the handler calls another function.
+- The flags are different after returning: You returned with `mov pc, lr`. Only `movs pc, lr` restores the status.
+- The program stops at the SWI: There is no branch at address 0x08, or the vector table is not at address 0.
+- EXP 9 does not run on your computer: It needs QEMU for ARM. The Compilers screen shows whether LES has found it.
+
+## Ideas for extending it
+- Make the handler do different things for SWI 1 and SWI 2.
+- Save and restore R2 to R6 on the supervisor stack, so the caller’s registers survive.
+- Draw the five steps the processor takes on its own when an SWI happens.
+
+## My question
+</pre></details></div><section id="learn"><h2>What you will learn</h2><ul><li>List the ARM processor modes and banked registers.</li><li>Trigger a software interrupt (SVC) and observe the mode change.</li><li>Explain CPSR, SPSR and how return restores the state.</li><li>Relate exceptions to operating-system system calls.</li></ul></section><section id="idea"><h2>The idea</h2><p>An ARM processor runs in modes. Ordinary programs run in User mode, which cannot touch protected settings. The operating system runs in Supervisor mode, which can.</p><p>A program asks the operating system for help with <code>swi</code>, also written <code>svc</code>. The processor then does several things on its own. It saves the status register (CPSR) into SPSR_svc, switches to Supervisor mode, masks IRQ interrupts, puts the return address in LR, and jumps to address 0x08.</p><p>Each exception mode has its own SP and LR. These are banked registers. The handler gets its own stack, so it cannot damage the one the program was using.</p></section><section id="circuit"><h2>How the data moves</h2><figure class="paper"><svg class="fig" viewBox="0 0 720 230" role="img" aria-label="Timeline: user mode, SWI, supervisor mode handler, return to user mode"><defs><marker id="tip3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z"/></marker></defs><text x="10" y="58" text-anchor="start" class="b">Supervisor</text><text x="10" y="168" text-anchor="start" class="b">User</text><rect x="120" y="136" width="170" height="54" rx="10" class="bx "/><text x="205" y="160" text-anchor="middle" class="b ">Your program</text><text x="205" y="178" text-anchor="middle" class="s ">SP = 0x6000</text><rect x="330" y="26" width="190" height="60" rx="10" class="bx dk"/><text x="425" y="53" text-anchor="middle" class="b dk">SWI handler</text><text x="425" y="71" text-anchor="middle" class="s dk">SP = 0x7000, IRQ masked</text><rect x="550" y="136" width="160" height="54" rx="10" class="bx "/><text x="630" y="160" text-anchor="middle" class="b ">Your program</text><text x="630" y="178" text-anchor="middle" class="s ">R0 = 0x5B</text><path d="M250 136V56H328" class="ar" marker-end="url(#tip3)"/><path d="M520 56H600V134" class="ar" marker-end="url(#tip3)"/><text x="242" y="100" text-anchor="end" class="m">swi #0x42</text><text x="612" y="100" text-anchor="start" class="m">movs pc, lr</text><text x="425" y="114" text-anchor="middle" class="s">CPSR is saved to SPSR_svc on the way in</text><text x="425" y="216" text-anchor="middle" class="s">and copied back on the way out</text></svg><figcaption>One SWI, from User mode to Supervisor mode and back.</figcaption></figure><p>This practicum has no external circuit. Everything happens inside the processor.</p></section><section id="code"><h2>The code</h2><figure class="file"><figcaption><span>exp09.S</span><button type="button" class="btn" data-copy="code-18">Copy code</button></figcaption><pre tabindex="0" id="code-18"><code><i>@ Exp 9 (LES reconstruction): processor modes, banked SP, SWI exception entry and context restore.</i>
+<i>@ Vector table at 0x0. Uses SWI (software exception); a hardware IRQ source is NOT exercised here.</i>
+    .syntax unified
+    .arm
+    .global _vectors, ex9_start, ex9_done, swi_handler
+    .section .vectors, <s>&quot;ax&quot;</s>
+<b>_vectors:
+    b</b> ex9_start                <i>@ 0x00 reset</i>
+<b>    b</b> .                        <i>@ 0x04 undef</i>
+<b>    b</b> swi_handler              <i>@ 0x08 SWI</i>
+<b>    b</b> .                        <i>@ 0x0C prefetch abort</i>
+<b>    b</b> .                        <i>@ 0x10 data abort</i>
+<b>    b</b> .                        <i>@ 0x14 reserved</i>
+<b>    b</b> .                        <i>@ 0x18 IRQ</i>
+<b>    b</b> .                        <i>@ 0x1C FIQ</i>
+    .text
+<b>ex9_start:
+    msr</b>   cpsr_c, #0xD2        <i>@ IRQ mode, I+F masked</i>
+<b>    ldr</b>   sp, =0x00008000      <i>@ SP_irq</i>
+<b>    msr</b>   cpsr_c, #0xD3        <i>@ SVC mode</i>
+<b>    ldr</b>   sp, =0x00007000      <i>@ SP_svc</i>
+<b>    msr</b>   cpsr_c, #0x10        <i>@ USER mode, interrupts enabled</i>
+<b>    ldr</b>   sp, =0x00006000      <i>@ SP_usr</i>
+<b>    mov</b>   r0, #0x5A
+<b>    movs</b>  r1, #0               <i>@ set Z in user CPSR before SWI (must be restored after)</i>
+<b>    swi</b>   #0x42
+<b>    mov</b>   r9, sp               <i>@ back in USER: banked SP must be 0x6000 again</i>
+<b>    mrs</b>   r10, cpsr            <i>@ must equal pre-SWI CPSR (user mode, Z set)</i>
+<b>ex9_done:
+    b</b>     ex9_done
+swi_handler:                   <i>@ entered in SVC mode, I masked; LR_svc = return addr, SPSR_svc = user CPSR</i>
+<b>    mrs</b>   r2, cpsr             <i>@ capture mode inside handler</i>
+<b>    mrs</b>   r3, spsr             <i>@ saved user CPSR</i>
+<b>    mov</b>   r4, sp               <i>@ SP_svc (banked)</i>
+<b>    mov</b>   r5, lr               <i>@ return address</i>
+<b>    ldr</b>   r6, [lr, #-4]        <i>@ the SWI instruction word</i>
+<b>    bic</b>   r6, r6, #0xFF000000  <i>@ SWI comment field = 0x42</i>
+<b>    add</b>   r0, r0, #1           <i>@ visible side effect 0x5A -&gt; 0x5B</i>
+<b>    movs</b>  pc, lr               <i>@ return + restore CPSR from SPSR_svc</i>
+    .ltorg</code></pre></figure></section><section id="walk"><h2>How the code works</h2><ol class="walk"><li><pre tabindex="0"><code><b>msr</b>   cpsr_c, #0xD3        <i>@ SVC mode</i></code></pre><p>Switch to Supervisor mode with interrupts masked, so that its stack pointer can be set up.</p></li><li><pre tabindex="0"><code><b>msr</b>   cpsr_c, #0x10        <i>@ USER mode, interrupts enabled</i></code></pre><p>Drop to User mode. From here the program cannot switch back by itself; only an exception can.</p></li><li><pre tabindex="0"><code><b>movs</b>  r1, #0               <i>@ set Z in user CPSR before SWI (must be restored after)</i></code></pre><p>Set the Z flag on purpose. If it is still set after the call, the status was restored correctly.</p></li><li><pre tabindex="0"><code><b>swi</b>   #0x42</code></pre><p>The system call. 0x42 is a number the handler can read; the processor itself ignores it.</p></li><li><pre tabindex="0"><code><b>mrs</b>   r3, spsr             <i>@ saved user CPSR</i></code></pre><p>Read the saved status. It shows the state of the program that made the call.</p></li><li><pre tabindex="0"><code><b>ldr</b>   r6, [lr, #-4]        <i>@ the SWI instruction word</i></code></pre><p>LR points to the instruction after the SWI, so 4 bytes earlier is the SWI itself. Its lower 24 bits hold the number 0x42.</p></li><li><pre tabindex="0"><code><b>movs</b>  pc, lr               <i>@ return + restore CPSR from SPSR_svc</i></code></pre><p>Return. Writing to PC with the S form also copies SPSR back into CPSR, so the mode and flags return in the same step.</p></li></ol></section><section id="sums"><h2>Check it by hand</h2><ol class="sums"><li>Inside the handler CPSR = 0x40000193.</li><li>The lowest five bits are 10011, which is 0x13: Supervisor mode.</li><li>Bit 7 is 1, so IRQ is masked. Bit 30 is 1, so Z is still set.</li><li>The saved SPSR ends in 10000, which is 0x10: User mode.</li></ol></section><section id="try"><h2>Build it and test it</h2><ol><li>Predict the mode bits and stack pointer before, inside and after the call.</li><li>Open the EXP 9 card and run it. LES uses QEMU for this practicum.</li><li>Check that R0 changed from 0x5A to 0x5B, which proves the handler ran.</li><li>Check that SP is 0x6000 again after the return.</li></ol></section><section id="output"><h2>What you should see</h2><p class="hint">Recorded from the LES processor emulator. Your numbers can differ slightly.</p><h3>Captured inside the SWI handler</h3><div class="scroll"><table class="num"><thead><tr><th scope="col">Item</th><th scope="col">Value</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>CPSR (R2)</td><td>0x40000193</td><td>Supervisor, IRQ masked</td></tr><tr><td>SPSR_svc (R3)</td><td>0x40000110</td><td>User, IRQ enabled, N=0 Z=1 C=0 V=0</td></tr><tr><td>SP_svc (R4)</td><td>0x00007000</td><td>the supervisor stack</td></tr><tr><td>LR_svc (R5)</td><td>0x00000124</td><td>address after the SWI</td></tr><tr><td>SWI number (R6)</td><td>0x00000042</td><td>SWI #0x42</td></tr></tbody></table></div><h3>Back in user mode</h3><div class="scroll"><table class="num"><thead><tr><th scope="col">Item</th><th scope="col">Value</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>R0</td><td>0x0000005B</td><td>0x5A plus the 1 the handler added</td></tr><tr><td>SP_usr (R9)</td><td>0x00006000</td><td>the user stack is untouched</td></tr><tr><td>CPSR (R10)</td><td>0x40000110</td><td>User, IRQ enabled, N=0 Z=1 C=0 V=0</td></tr></tbody></table></div></section><section id="wrong"><h2>When it goes wrong</h2><dl class="faq"><div><dt>The program jumps to a wrong address after the call</dt><dd>The handler overwrote LR. Save it on the stack first if the handler calls another function.</dd></div><div><dt>The flags are different after returning</dt><dd>You returned with <code>mov pc, lr</code>. Only <code>movs pc, lr</code> restores the status.</dd></div><div><dt>The program stops at the SWI</dt><dd>There is no branch at address 0x08, or the vector table is not at address 0.</dd></div><div><dt>EXP 9 does not run on your computer</dt><dd>It needs QEMU for ARM. The Compilers screen shows whether LES has found it.</dd></div></dl></section><section id="next"><h2>Go further</h2><ul><li>Make the handler do different things for SWI 1 and SWI 2.</li><li>Save and restore R2 to R6 on the supervisor stack, so the caller’s registers survive.</li><li>Draw the five steps the processor takes on its own when an SWI happens.</li></ul></section><section id="viva"><h2>Viva questions</h2><details><summary>Why are some registers banked?</summary><p>Each exception mode has its own SP and LR so entering the exception does not overwrite the interrupted code’s registers.</p></details><details><summary>What does the CPU do on an SVC?</summary><p>It saves CPSR in SPSR_svc, enters supervisor mode, masks IRQ, stores the return address in LR_svc and jumps to the SVC vector.</p></details><details><summary>What is the role of SPSR?</summary><p>It holds the saved program status of the mode that was interrupted so it can be restored on return.</p></details><details><summary>How does an OS use SVC?</summary><p>User programs request kernel services (system calls) by executing SVC with a number identifying the service.</p></details><details><summary>Name three ARM exception types.</summary><p>Reset, undefined instruction, SVC, prefetch abort, data abort, IRQ and FIQ.</p></details></section><section id="limits"><h2>What this simulation does not show</h2><p>Only the software interrupt is exercised here. Hardware IRQs are not. The core is an emulated ARM926, not an ARM7TDMI. The extra 1 in bit 8 of the status values comes from that emulated core and is not part of the lesson.</p></section><section id="safety"><h2>Safety and references</h2><ul><li>Save the assembly source and trace frequently.</li><li>Only run programs you wrote or were given by faculty; the emulator executes the code you load.</li><li>Do not connect real hardware unless faculty has approved the set-up.</li></ul><h3>References</h3><ul><li>ARM Architecture Reference Manual (ARMv5/ARM7TDMI instruction set), Arm Ltd.</li><li>Steve Furber, “ARM System-on-Chip Architecture”, 2nd edn, Addison-Wesley.</li><li>Lohit Embedded Studio help (Help tab) and the Info tab of this practicum.</li></ul></section><nav class="pn" aria-label="Other practicums"><a href="../practicum-8/"><span>Previous</span><b>8. ARM load / store modes</b></a><a href="../practicum-10/"><span>Next</span><b>10. Traffic-light FSM</b></a></nav></article></main>
+<footer class="foot"><p><b>Created by AarushLohit</b></p><p>Tutorials for 25CS211 Embedded Systems. Program output on this site comes from the Lohit Embedded Studio simulator and engines, not from physical hardware. Ask your faculty before using it as your record.</p></footer></body></html>

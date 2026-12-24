@@ -1,0 +1,23 @@
+# Embedded systems practicums (Lohit Embedded Studio, created by AarushLohit)
+
+> Fifteen tutorials for 25CS211 Embedded Systems. Each prompt.md holds the full context of one practicum: goal, circuit, code, expected output and common problems.
+
+## Practicums
+- [Practicum 1: Smart irrigation pump](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-1/prompt.md): Read how dry the soil is, and run a pump harder the drier it gets.
+- [Practicum 2: Hard real-time fault ISR](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-2/prompt.md): Catch a fault the instant it happens with an interrupt, then find out why the alarm can still be late.
+- [Practicum 3: Energy meter with NVM](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-3/prompt.md): Add up energy as it is used, and keep the total when the power goes off.
+- [Practicum 4: Cold-chain node](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-4/prompt.md): Sample a temperature exactly once a second, and raise an alert above 8 °C.
+- [Practicum 5: I2C master + slave MCU](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-5/prompt.md): Send a command from one microcontroller to another over two wires, and check that it arrived.
+- [Practicum 6: MQTT asset tracker](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-6/prompt.md): Send sensor readings to an MQTT broker every three seconds, and reconnect when the link drops.
+- [Practicum 7: ARM data processing](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-7/prompt.md): Multiply, accumulate and subtract in ARM assembly, and predict the flags before you run it.
+- [Practicum 8: ARM load / store modes](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-8/prompt.md): Reach the same memory in four different ways, and follow the address register as it moves.
+- [Practicum 9: ARM exceptions (SWI / IRQ)](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-9/prompt.md): Make a system call from user code, and watch the processor switch modes and come back.
+- [Practicum 10: Traffic-light FSM](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-10/prompt.md): Describe a traffic light as three states in VHDL, then write a testbench that proves it.
+- [Practicum 11: LPC2148 GPIO + switch array](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-11/prompt.md): Read four switches and light four LEDs by writing directly to the LPC2148’s registers.
+- [Practicum 12: FPGA counter → MCU bus](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-12/prompt.md): Build a 4-bit counter, and read its value into an ESP32 over four wires.
+- [Practicum 13: Vibration feature (RMS)](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-13/prompt.md): Turn 32 vibration samples into one number that says how hard a machine is shaking.
+- [Practicum 14: Quantized inference](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-14/prompt.md): Run a tiny decision in 8-bit whole numbers, the way neural networks run on microcontrollers.
+- [Practicum 15: Predictive-maintenance alarm](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-15/prompt.md): Raise an alarm only when a fault lasts, and keep it on until someone acknowledges it.
+
+## Tool
+- [LES parts, pins and file format](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/ai/les-context.md)

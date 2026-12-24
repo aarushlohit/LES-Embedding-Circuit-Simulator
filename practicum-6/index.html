@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practicum 6: MQTT asset tracker</title><meta name="description" content="Send sensor readings to an MQTT broker every three seconds, and reconnect when the link drops."><link rel="canonical" href="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-6/">
+<meta property="og:title" content="Practicum 6: MQTT asset tracker"><meta property="og:description" content="Send sensor readings to an MQTT broker every three seconds, and reconnect when the link drops."><meta property="og:type" content="article"><meta property="og:url" content="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-6/">
+<meta name="color-scheme" content="light dark"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css">
+<script>try{const t=localStorage.getItem('les-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script><script src="../site.js" defer></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="top"><a class="brand" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6"/><path d="M8.5 6v12h7.5" fill="none" stroke-width="3"/></svg><span>Lohit Embedded Studio</span></a><nav aria-label="Site"><a href="../#practicums">Practicums</a><a href="../ai/">AI prompts</a><a href="https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator">GitHub</a><button type="button" id="theme">Theme</button></nav></header>
+<main id="main" class="post"><div class="head"><p class="crumb"><a href="../#practicums">All practicums</a> / Practicum 6</p><h1>MQTT asset tracker</h1><p class="lede">Send sensor readings to an MQTT broker every three seconds, and reconnect when the link drops.</p><svg class="signal-trace" viewBox="0 0 240 56" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g><path d="M0.65 44.03Q8.05 43.69 15.74 43.31L14.88 43.35Q14.78 27.88 15.1 10.16L15.09 11.46Q20.14 12.11 25.65 12.24L25.05 12.2Q25.55 28.76 24.63 45.49L24.65 44.19Q27.79 43.77 30.78 43.43L30.43 43.48Q30.42 29.53 29.3 11.48L29.35 12.78Q35.19 12.68 41.28 11.94L40.61 11.98Q39.35 28.02 40.39 45.91L40.39 44.61Q43.13 44.63 45.92 44.63L45.61 44.63Q45.22 28.48 44.56 9.81L44.6 11.11Q46.88 11.17 49.93 11.74L49.63 11.7Q51.15 28.16 50.3 44.43L50.27 43.13Q75.95 42.25 105.66 43.64L104.36 43.63Q105.73 27.97 104.58 11.1L104.57 12.4Q110.15 12.81 116.26 12.6L115.6 12.59Q115.89 28.69 114.83 45.26L114.86 43.96Q117.3 43.78 120.11 44.07L119.81 44.06Q121.08 29.09 119.8 11.06L119.8 12.36Q122.62 11.54 125.32 11.15L125.01 11.22Q123.77 28.79 125.13 46.17L125.13 44.87Q127.48 44.87 130.57 44.44L130.26 44.46Q131.27 26.95 130.12 10.13L130.12 11.43Q135.33 11.1 140.7 11.52L140.1 11.51Q140.56 26.11 140 44.48L140 43.18Q167.26 42.82 196.34 44.27L195.04 44.24Q194.96 28.75 195.53 11.47L195.51 12.77Q197.85 12.18 200.13 11.06L199.87 11.16Q200.48 27.42 199.6 44.83L199.61 43.53Q202.45 43.72 205.12 44.34L204.81 44.29Q206.45 28.97 205.68 10.26L205.65 11.56Q210.15 11.81 214.84 11.91L214.32 11.89Q214.26 28.48 214.6 46.01L214.59 44.71Q217.55 44.54 220.37 43.86L220.04 43.91Q220.89 28.98 219.7 10.02L219.71 11.32Q225.54 12.09 231.21 11.96L230.56 11.92Q231.56 29.35 230.1 46.15L230.11 44.85Q234.83 43.75 240.42 43.02L239.84 43.12"></path><path d="M0.2 43.37Q8.42 44.72 17.43 45.03L16.01 44.89Q16.64 27.85 14.96 10.3L15.02 12.25Q20.21 11.67 25.94 11.68L25.04 11.72Q26.5 27.27 24.02 44.85L24.08 42.91Q26.39 43.63 29.62 44.43L29.16 44.31Q27.68 29.23 30.28 10.44L30.22 12.39Q35.53 12.42 41.75 11.17L40.8 11.27Q40.01 29.45 40.78 46.33L40.78 44.38Q42.9 44.38 44.99 44L44.65 44.03Q43.25 26.44 44.95 10.63L44.93 12.58Q47.21 11.74 49.49 10.93L49.11 11.07Q51.33 28.19 50.47 45.25L50.39 43.3Q77.67 45.98 106.95 44.65L105 44.6Q106.12 29.96 105.99 9.19L105.94 11.14Q110.51 11.95 116.26 12.65L115.41 12.52Q113.75 29.44 114.26 45.49L114.32 43.54Q117.09 44.08 119.87 44.63L119.41 44.54Q119.01 29.23 119.58 10.72L119.57 12.67Q122.26 11.61 125.41 11.16L124.93 11.29Q123.48 26.08 124.38 46.07L124.41 44.12Q127.01 44.93 130.35 45.03L129.86 44.96Q131.38 28.95 130.54 9.32L130.51 11.27Q134.77 11.46 141.33 13L140.44 12.85Q140.66 27.07 140.56 46.89L140.55 44.94Q168.46 43.86 196.54 42.87L194.59 42.94Q194.38 25.62 194.72 10.43L194.72 12.38Q197.22 11.77 201.03 10.55L200.51 10.7Q201.9 28.62 200.42 46.45L200.42 44.5Q203.45 44.04 206.43 43.35L205.93 43.45Q206.11 27.35 204.25 8.73L204.35 10.67Q209.23 11.07 216.34 11L215.35 10.97Q214.6 27.44 214.67 46.58L214.71 44.63Q217.64 44.71 220.8 44.84L220.3 44.83Q221.91 30.19 219.82 9.93L219.84 11.88Q224.12 11.11 230 10.88L229.16 10.97Q228.99 27.37 229.06 45.39L229.07 43.44Q235.27 44.38 240.85 44.88L239.87 44.76" class="again"></path></g></svg>
+<dl class="facts"><div><dt>Board</dt><dd>ESP32 DevKit V1</dd></div><div><dt>Language</dt><dd>Arduino C++</dd></div></dl></div>
+<aside class="toc"><nav aria-label="On this page"><ul><li><a href="#learn">What you will learn</a></li><li><a href="#idea">The idea</a></li><li><a href="#circuit">The circuit</a></li><li><a href="#code">The code</a></li><li><a href="#walk">How the code works</a></li><li><a href="#sums">Check it by hand</a></li><li><a href="#try">Build it and test it</a></li><li><a href="#output">What you should see</a></li><li><a href="#wrong">When it goes wrong</a></li><li><a href="#next">Go further</a></li><li><a href="#viva">Viva questions</a></li><li><a href="#safety">Safety and references</a></li></ul></nav></aside>
+<article><div class="prompt"><h2>Ask an AI about this practicum</h2><p>This prompt gives ChatGPT, Claude or Gemini the circuit, the code, the expected output and the common mistakes. Paste it, then type your question at the end.</p><p class="row"><button type="button" class="btn solid" data-copy="agent-prompt">Copy agent prompt</button><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a><a class="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></p><details><summary>Read the prompt</summary><pre tabindex="0" id="agent-prompt">You are a patient embedded systems lab tutor. I am a student doing Practicum 6, &quot;MQTT asset tracker&quot;, in the course 25CS211 Embedded Systems. Everything you need is below. My question is at the very end.
+
+## How to help me
+- Use simple English and short steps. Explain any new term the first time you use it.
+- Work from the circuit and code below. Do not change pin numbers or parts without telling me and giving the reason.
+- If something is wrong, ask me for my serial output or what I see, then name the most likely cause first.
+- When you suggest a code change, show only the changed lines and say why. Give a full program only if I ask.
+- Help me understand it. If I ask for a viva practice, ask one question at a time and wait for my answer.
+- You cannot run the simulator. Never say that you tested something. Say what I should see and how I can check it.
+- If you are not sure, say so.
+
+## The tool
+I use Lohit Embedded Studio (LES), an offline desktop simulator created by AarushLohit.
+ESP32 sketches use the Arduino language. Circuits are stored as diagram.json (version 1, Wokwi-style). Output is simulated, not measured on hardware. FreeRTOS tasks, Bluetooth, web servers and LiquidCrystal_I2C are not supported.
+
+## Goal
+Publish the ADC reading and uptime to an MQTT topic about every 3 s while connected, reconnect after a link loss and drive a link LED.
+Send sensor readings to an MQTT broker every three seconds, and reconnect when the link drops.
+
+## What I should learn
+- Explain the publish/subscribe model, topics and payloads.
+- Publish ADC and uptime values about every 3 seconds.
+- Reconnect automatically after the link is lost.
+- Indicate the link state with an LED.
+
+## Key ideas
+MQTT works like a noticeboard. Your device publishes a message under a topic such as `fleet/asset_01/telemetry`. Any program that subscribed to that topic receives it. A server in the middle, called the broker, passes the messages along.
+The sender does not need to know who is listening, or how many are. That is why MQTT suits large groups of small devices.
+Radio links fail. The program must notice, show it, and try again. Here the LED shows the state of the link: on when connected, off when not.
+
+## Circuit
+Parts:
+- esp1: ESP32 DevKit V1 (wokwi-esp32-devkit-v1)
+- pot1: Potentiometer (wokwi-potentiometer); value 800
+- r1: Resistor (wokwi-resistor); value 330
+- led1: LED (wokwi-led); color green
+
+Wires:
+- pot1:VCC to esp1:3V3 (red)
+- pot1:GND to esp1:GND.1 (black)
+- pot1:SIG to esp1:D34 (blue)
+- esp1:D2 to r1:1 (green)
+- r1:2 to led1:A (green)
+- led1:C to esp1:GND.2 (black)
+
+The potentiometer stands in for a battery voltage divider and feeds GPIO34. That pin belongs to ADC1. Use an ADC1 pin whenever Wi-Fi is on, because the ESP32’s other converter, ADC2, is shared with the radio.
+The link LED is on GPIO2 through a 330 Ω resistor.
+In LES the Wi-Fi and the broker are simulated, and nothing leaves your computer. On a real ESP32 this sketch would contact the public broker named in the code, where anyone can read your messages.
+
+## Code
+File: sketch.ino
+```cpp
+#include &lt;WiFi.h&gt;
+#include &lt;PubSubClient.h&gt;
+
+const char* SSID = &quot;LAB_WIFI&quot;;
+const char* PASS = &quot;LAB_PASSWORD&quot;;
+const char* BROKER = &quot;broker.hivemq.com&quot;;
+
+WiFiClient espClient;
+PubSubClient mqtt(espClient);
+const int LINK_LED = 2;
+
+void reconnectMQTT() {
+  while (!mqtt.connected()) {
+    digitalWrite(LINK_LED, LOW);
+    if (mqtt.connect(&quot;ESP32_AssetTracker_01&quot;)) {
+      digitalWrite(LINK_LED, HIGH);
+      mqtt.subscribe(&quot;fleet/asset_01/cmd&quot;);
+    } else {
+      delay(2000);
+    }
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LINK_LED, OUTPUT);
+  WiFi.begin(SSID, PASS);
+  while (WiFi.status() != WL_CONNECTED) delay(500);
+  mqtt.setServer(BROKER, 1883);
+}
+
+void loop() {
+  if (!mqtt.connected()) reconnectMQTT();
+  mqtt.loop();
+
+  int batRaw = analogRead(34);
+  char msg[64];
+  snprintf(msg, sizeof(msg), &quot;{\&quot;bat_adc\&quot;:%d,\&quot;uptime_s\&quot;:%lu}&quot;, batRaw, millis() /
+  1000);
+  mqtt.publish(&quot;fleet/asset_01/telemetry&quot;, msg);
+  Serial.println(msg);
+  delay(3000);
+}
+```
+
+## What each important line does
+- `PubSubClient mqtt(espClient);`: The MQTT client sits on top of a Wi-Fi client, because MQTT needs a TCP connection underneath it.
+- `while (WiFi.status() != WL_CONNECTED) delay(500);`: Wait for Wi-Fi. If the network name is wrong this waits for ever, so a real product needs a time limit.
+- `if (mqtt.connect(&quot;ESP32_AssetTracker_01&quot;)) {`: Connect with a client name. Names must be unique: if two boards use the same one, the broker keeps disconnecting the older connection.
+- `mqtt.subscribe(&quot;fleet/asset_01/cmd&quot;);`: Ask for commands. This is repeated after every reconnect because the broker does not remember it here.
+- `mqtt.loop();`: Lets the library handle incoming messages and tell the broker that the device is still alive. Leave it out and the broker drops the link.
+- `mqtt.publish(&quot;fleet/asset_01/telemetry&quot;, msg);`: Send the reading. By default this is “at most once” delivery: if the link fails at that moment, the message is lost.
+
+## Worked example
+- The potentiometer is at 800 out of 1023.
+- ADC count = 800 / 1023 × 4095 = 3202, which is the `bat_adc` value.
+- The simulated Wi-Fi takes 2 s to join, so the messages carry uptimes of 2, 5 and 8 seconds.
+
+## Known good output (recorded from the LES simulator)
+Connected to the simulated broker:
+```text
+{&quot;bat_adc&quot;:3202,&quot;uptime_s&quot;:2}
+{&quot;bat_adc&quot;:3202,&quot;uptime_s&quot;:5}
+{&quot;bat_adc&quot;:3202,&quot;uptime_s&quot;:8}
+```
+
+## Common problems
+- No messages and the LED stays off: The program is still waiting for Wi-Fi or the broker. Check the network controls in LES, or the name and password on a real board.
+- It connects and drops again and again: Another device is using the same client name, or `mqtt.loop()` is not called often enough.
+- The message is cut short: `msg` holds 64 characters, including the hidden end marker. Make the buffer larger when you add fields.
+- Commands are ignored: The sketch subscribes but never sets a handler. Add `mqtt.setCallback()` with a function that reads the message.
+
+## Ideas for extending it
+- Add a command handler that switches the LED when it receives `on` or `off`.
+- Set a last will, so the broker announces when the device disappears.
+- Replace the three-second delay with `millis()` so that commands are handled at once.
+
+## Circuit file (diagram.json)
+```json
+{&quot;version&quot;:1,&quot;parts&quot;:[{&quot;type&quot;:&quot;wokwi-esp32-devkit-v1&quot;,&quot;id&quot;:&quot;esp1&quot;,&quot;top&quot;:0,&quot;left&quot;:0,&quot;attrs&quot;:{}},{&quot;type&quot;:&quot;wokwi-potentiometer&quot;,&quot;id&quot;:&quot;pot1&quot;,&quot;top&quot;:-130,&quot;left&quot;:70,&quot;attrs&quot;:{&quot;value&quot;:&quot;800&quot;}},{&quot;type&quot;:&quot;wokwi-resistor&quot;,&quot;id&quot;:&quot;r1&quot;,&quot;top&quot;:190,&quot;left&quot;:20,&quot;attrs&quot;:{&quot;value&quot;:&quot;330&quot;}},{&quot;type&quot;:&quot;wokwi-led&quot;,&quot;id&quot;:&quot;led1&quot;,&quot;top&quot;:250,&quot;left&quot;:60,&quot;attrs&quot;:{&quot;color&quot;:&quot;green&quot;}}],&quot;connections&quot;:[[&quot;pot1:VCC&quot;,&quot;esp1:3V3&quot;,&quot;red&quot;,[]],[&quot;pot1:GND&quot;,&quot;esp1:GND.1&quot;,&quot;black&quot;,[]],[&quot;pot1:SIG&quot;,&quot;esp1:D34&quot;,&quot;blue&quot;,[]],[&quot;esp1:D2&quot;,&quot;r1:1&quot;,&quot;green&quot;,[]],[&quot;r1:2&quot;,&quot;led1:A&quot;,&quot;green&quot;,[]],[&quot;led1:C&quot;,&quot;esp1:GND.2&quot;,&quot;black&quot;,[]]]}
+```
+
+## My question
+</pre></details></div><section id="learn"><h2>What you will learn</h2><ul><li>Explain the publish/subscribe model, topics and payloads.</li><li>Publish ADC and uptime values about every 3 seconds.</li><li>Reconnect automatically after the link is lost.</li><li>Indicate the link state with an LED.</li></ul></section><section id="idea"><h2>The idea</h2><p>MQTT works like a noticeboard. Your device publishes a message under a topic such as <code>fleet/asset_01/telemetry</code>. Any program that subscribed to that topic receives it. A server in the middle, called the broker, passes the messages along.</p><p>The sender does not need to know who is listening, or how many are. That is why MQTT suits large groups of small devices.</p><p>Radio links fail. The program must notice, show it, and try again. Here the LED shows the state of the link: on when connected, off when not.</p></section><section id="circuit"><h2>The circuit</h2><figure class="paper"><svg class="circuit" viewBox="-34 -170 404 516" role="img" aria-label="Circuit for Exp 6 · MQTT asset tracker"><g transform="translate(0 0)"><rect width="330" height="120" rx="6" fill="#1b1f23" stroke="#444" stroke-width="1.5"></rect><rect x="26" y="26" width="86" height="68" rx="3" fill="#b0b0b0" stroke="#707070"></rect><text x="69" y="62" text-anchor="middle" font-size="9" fill="#333" font-weight="700">ESP32-WROOM</text><path d="M124 38h30v14h-30zM124 62h30v14h-30zM124 82h30v8h-30z" fill="none" stroke="#c9a227" stroke-width="1.4"></path><rect x="290" y="44" width="30" height="32" rx="3" fill="#cfd8dc" stroke="#546e7a"></rect><circle cx="274" cy="30" r="4" fill="#29b6f6"></circle><circle cx="274" cy="30" r="10" fill="#29b6f6" opacity="0.35"></circle><circle cx="274" cy="92" r="4" fill="#4caf50"></circle><text x="165" y="80" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">ESP32 DevKit</text><text x="324" y="92" text-anchor="end" font-size="8" fill="#9e9e9e">ESP32</text><text x="0" y="-8" class="part-label">esp1</text></g><g transform="translate(70 -130)"><rect x="6" y="4" width="68" height="58" rx="6" fill="#2d5da8" stroke="#1b3a6e" stroke-width="1.2"></rect><circle cx="40" cy="30" r="22" fill="#e5e7ea" stroke="#8e8e93" stroke-width="2" style="cursor:grab"></circle><g transform="rotate(76.14369501466274 40 30)" pointer-events="none"><line x1="40" y1="30" x2="40" y2="11" stroke="#d32f2f" stroke-width="3.5" stroke-linecap="round"></line><circle cx="40" cy="30" r="3" fill="#555"></circle></g><text x="78" y="-8" text-anchor="end" font-size="10" fill="var(--fg-2)" pointer-events="none" class="num">800</text><text x="0" y="-8" class="part-label">pot1</text></g><g transform="translate(20 190)"><line x1="0" y1="8" x2="80" y2="8" stroke="#b0b0b0" stroke-width="2"></line><rect x="14" y="1" width="52" height="14" rx="6" fill="#e8cfa0" stroke="#8d6e63" stroke-width="1"></rect><rect x="22" y="1" width="4.5" height="14" fill="#ff8a00"></rect><rect x="31" y="1" width="4.5" height="14" fill="#ff8a00"></rect><rect x="40" y="1" width="4.5" height="14" fill="#7b4a24"></rect><rect x="49" y="1" width="4.5" height="14" fill="#c9a227"></rect><text x="0" y="-8" class="part-label">r1 330 Ω</text></g><g transform="translate(60 250)"><defs><radialGradient id="c6-glow-led1"><stop offset="0%" stop-color="#30d158" stop-opacity="0.9"></stop><stop offset="100%" stop-color="#30d158" stop-opacity="0"></stop></radialGradient></defs><circle cx="20" cy="20" r="26.018261575480153" fill="url(#c6-glow-led1)" opacity="0.5509130787740076"></circle><line x1="12" y1="36" x2="12" y2="56" stroke="#b0b0b0" stroke-width="2.4"></line><line x1="28" y1="34" x2="28" y2="56" stroke="#b0b0b0" stroke-width="2.4"></line><path d="M6 26a14 14 0 0 1 28 0v12H6z" fill="#30d158" fill-opacity="0.6404108854483035" stroke="#ffffff55" stroke-width="1.2"></path><rect x="4" y="34" width="32" height="5" rx="1.5" fill="#30d158" fill-opacity="0.9"></rect><ellipse cx="15" cy="17" rx="4" ry="6" fill="#fff" opacity="0.24041088544830344"></ellipse><text x="0" y="-8" class="part-label">led1</text></g><path d="M130 -60 C130 10 295 50 295 120" stroke="#e5484d" class="wire"></path><path d="M90 -60 C90 10 255 -70 255 0" stroke="#3a3a3c" class="wire"></path><path d="M110 -60 C110 -28.426263660341355 75 -31.573736339658645 75 0" stroke="#2f7bff" class="wire"></path><path d="M235 120 C235 190 90 198 20 198" stroke="#2fb344" class="wire"></path><path d="M100 198 C100 248.71391156720492 72 255.28608843279508 72 306" stroke="#2fb344" class="wire"></path><path d="M88 306 C158 306 275 190 275 120" stroke="#3a3a3c" class="wire"></path><g transform="translate(0 0)"><g><circle cx="15" cy="0" r="3.6" class="pin"></circle><text transform="translate(18 8) rotate(-90)" text-anchor="end" class="pin-label mcu">EN</text></g><g><circle cx="35" cy="0" r="3.6" class="pin"></circle><text transform="translate(38 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VP</text></g><g><circle cx="55" cy="0" r="3.6" class="pin"></circle><text transform="translate(58 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VN</text></g><g><circle cx="75" cy="0" r="3.6" class="pin used"></circle><text transform="translate(78 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D34</text></g><g><circle cx="95" cy="0" r="3.6" class="pin"></circle><text transform="translate(98 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D35</text></g><g><circle cx="115" cy="0" r="3.6" class="pin"></circle><text transform="translate(118 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D32</text></g><g><circle cx="135" cy="0" r="3.6" class="pin"></circle><text transform="translate(138 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D33</text></g><g><circle cx="155" cy="0" r="3.6" class="pin"></circle><text transform="translate(158 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D25</text></g><g><circle cx="175" cy="0" r="3.6" class="pin"></circle><text transform="translate(178 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D26</text></g><g><circle cx="195" cy="0" r="3.6" class="pin"></circle><text transform="translate(198 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D27</text></g><g><circle cx="215" cy="0" r="3.6" class="pin"></circle><text transform="translate(218 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D14</text></g><g><circle cx="235" cy="0" r="3.6" class="pin"></circle><text transform="translate(238 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D12</text></g><g><circle cx="255" cy="0" r="3.6" class="pin used"></circle><text transform="translate(258 8) rotate(-90)" text-anchor="end" class="pin-label mcu">G1</text></g><g><circle cx="275" cy="0" r="3.6" class="pin"></circle><text transform="translate(278 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D13</text></g><g><circle cx="295" cy="0" r="3.6" class="pin"></circle><text transform="translate(298 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VIN</text></g><g><circle cx="15" cy="120" r="3.6" class="pin"></circle><text transform="translate(18 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D23</text></g><g><circle cx="35" cy="120" r="3.6" class="pin"></circle><text transform="translate(38 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D22</text></g><g><circle cx="55" cy="120" r="3.6" class="pin"></circle><text transform="translate(58 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX0</text></g><g><circle cx="75" cy="120" r="3.6" class="pin"></circle><text transform="translate(78 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX0</text></g><g><circle cx="95" cy="120" r="3.6" class="pin"></circle><text transform="translate(98 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D21</text></g><g><circle cx="115" cy="120" r="3.6" class="pin"></circle><text transform="translate(118 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D19</text></g><g><circle cx="135" cy="120" r="3.6" class="pin"></circle><text transform="translate(138 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D18</text></g><g><circle cx="155" cy="120" r="3.6" class="pin"></circle><text transform="translate(158 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D5</text></g><g><circle cx="175" cy="120" r="3.6" class="pin"></circle><text transform="translate(178 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX2</text></g><g><circle cx="195" cy="120" r="3.6" class="pin"></circle><text transform="translate(198 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX2</text></g><g><circle cx="215" cy="120" r="3.6" class="pin"></circle><text transform="translate(218 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D4</text></g><g><circle cx="235" cy="120" r="3.6" class="pin used"></circle><text transform="translate(238 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D2</text></g><g><circle cx="255" cy="120" r="3.6" class="pin"></circle><text transform="translate(258 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D15</text></g><g><circle cx="275" cy="120" r="3.6" class="pin used"></circle><text transform="translate(278 112) rotate(-90)" text-anchor="start" class="pin-label mcu">G2</text></g><g><circle cx="295" cy="120" r="3.6" class="pin used"></circle><text transform="translate(298 112) rotate(-90)" text-anchor="start" class="pin-label mcu">3V3</text></g></g><g transform="translate(70 -130)"><g><circle cx="20" cy="70" r="3.6" class="pin used"></circle><text x="25" y="82" class="pin-label">GND</text></g><g><circle cx="40" cy="70" r="3.6" class="pin used"></circle><text x="45" y="82" class="pin-label">SIG</text></g><g><circle cx="60" cy="70" r="3.6" class="pin used"></circle><text x="65" y="82" class="pin-label">VCC</text></g></g><g transform="translate(20 190)"><g><circle cx="0" cy="8" r="3.6" class="pin used"></circle><text x="5" y="11" class="pin-label">1</text></g><g><circle cx="80" cy="8" r="3.6" class="pin used"></circle><text x="85" y="11" class="pin-label">2</text></g></g><g transform="translate(60 250)"><g><circle cx="12" cy="56" r="3.6" class="pin used"></circle><text x="17" y="68" class="pin-label">A</text></g><g><circle cx="28" cy="56" r="3.6" class="pin used"></circle><text x="33" y="68" class="pin-label">C</text></g></g></svg><figcaption>The circuit while the program is running. Labels match the tables below.</figcaption></figure><p>The potentiometer stands in for a battery voltage divider and feeds GPIO34. That pin belongs to ADC1. Use an ADC1 pin whenever Wi-Fi is on, because the ESP32’s other converter, ADC2, is shared with the radio.</p><p>The link LED is on GPIO2 through a 330 Ω resistor.</p><p>In LES the Wi-Fi and the broker are simulated, and nothing leaves your computer. On a real ESP32 this sketch would contact the public broker named in the code, where anyone can read your messages.</p>
+<h3>Parts</h3><div class="scroll"><table class=""><thead><tr><th scope="col">Label</th><th scope="col">Part</th><th scope="col">Settings</th></tr></thead><tbody><tr><td>esp1</td><td>ESP32 DevKit V1</td><td>none</td></tr><tr><td>pot1</td><td>Potentiometer</td><td>knob at 800 of 1023</td></tr><tr><td>r1</td><td>Resistor</td><td>330 Ω</td></tr><tr><td>led1</td><td>LED</td><td>green</td></tr></tbody></table></div><h3>Wiring</h3><div class="scroll"><table class=""><thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Wire</th></tr></thead><tbody><tr><td>pot1 VCC</td><td>esp1 3V3</td><td>red</td></tr><tr><td>pot1 GND</td><td>esp1 GND.1</td><td>black</td></tr><tr><td>pot1 SIG</td><td>esp1 D34</td><td>blue</td></tr><tr><td>esp1 D2</td><td>r1 1</td><td>green</td></tr><tr><td>r1 2</td><td>led1 A</td><td>green</td></tr><tr><td>led1 C</td><td>esp1 GND.2</td><td>black</td></tr></tbody></table></div>
+<div class="row"><button type="button" class="btn" data-copy="dia-14">Copy circuit file</button><p class="hint">Paste it into the <b>diagram.json</b> tab in LES and press <b>Apply</b>.</p></div><pre hidden id="dia-14">{
+  &quot;version&quot;: 1,
+  &quot;parts&quot;: [
+    {
+      &quot;type&quot;: &quot;wokwi-esp32-devkit-v1&quot;,
+      &quot;id&quot;: &quot;esp1&quot;,
+      &quot;top&quot;: 0,
+      &quot;left&quot;: 0,
+      &quot;attrs&quot;: {}
+    },
+    {
+      &quot;type&quot;: &quot;wokwi-potentiometer&quot;,
+      &quot;id&quot;: &quot;pot1&quot;,
+      &quot;top&quot;: -130,
+      &quot;left&quot;: 70,
+      &quot;attrs&quot;: {
+        &quot;value&quot;: &quot;800&quot;
+      }
+    },
+    {
+      &quot;type&quot;: &quot;wokwi-resistor&quot;,
+      &quot;id&quot;: &quot;r1&quot;,
+      &quot;top&quot;: 190,
+      &quot;left&quot;: 20,
+      &quot;attrs&quot;: {
+        &quot;value&quot;: &quot;330&quot;
+      }
+    },
+    {
+      &quot;type&quot;: &quot;wokwi-led&quot;,
+      &quot;id&quot;: &quot;led1&quot;,
+      &quot;top&quot;: 250,
+      &quot;left&quot;: 60,
+      &quot;attrs&quot;: {
+        &quot;color&quot;: &quot;green&quot;
+      }
+    }
+  ],
+  &quot;connections&quot;: [
+    [
+      &quot;pot1:VCC&quot;,
+      &quot;esp1:3V3&quot;,
+      &quot;red&quot;,
+      []
+    ],
+    [
+      &quot;pot1:GND&quot;,
+      &quot;esp1:GND.1&quot;,
+      &quot;black&quot;,
+      []
+    ],
+    [
+      &quot;pot1:SIG&quot;,
+      &quot;esp1:D34&quot;,
+      &quot;blue&quot;,
+      []
+    ],
+    [
+      &quot;esp1:D2&quot;,
+      &quot;r1:1&quot;,
+      &quot;green&quot;,
+      []
+    ],
+    [
+      &quot;r1:2&quot;,
+      &quot;led1:A&quot;,
+      &quot;green&quot;,
+      []
+    ],
+    [
+      &quot;led1:C&quot;,
+      &quot;esp1:GND.2&quot;,
+      &quot;black&quot;,
+      []
+    ]
+  ]
+}</pre></section><section id="code"><h2>The code</h2><figure class="file"><figcaption><span>sketch.ino</span><button type="button" class="btn" data-copy="code-15">Copy code</button></figcaption><pre tabindex="0" id="code-15"><code>#<b>include</b> &lt;WiFi.h&gt;
+#<b>include</b> &lt;PubSubClient.h&gt;
+
+<b>const</b> <b>char</b>* SSID = <s>&quot;LAB_WIFI&quot;</s>;
+<b>const</b> <b>char</b>* PASS = <s>&quot;LAB_PASSWORD&quot;</s>;
+<b>const</b> <b>char</b>* BROKER = <s>&quot;broker.hivemq.com&quot;</s>;
+
+WiFiClient espClient;
+PubSubClient mqtt(espClient);
+<b>const</b> <b>int</b> LINK_LED = 2;
+
+<b>void</b> reconnectMQTT() {
+  <b>while</b> (!mqtt.connected()) {
+    digitalWrite(LINK_LED, LOW);
+    <b>if</b> (mqtt.connect(<s>&quot;ESP32_AssetTracker_01&quot;</s>)) {
+      digitalWrite(LINK_LED, HIGH);
+      mqtt.subscribe(<s>&quot;fleet/asset_01/cmd&quot;</s>);
+    } <b>else</b> {
+      delay(2000);
+    }
+  }
+}
+
+<b>void</b> setup() {
+  Serial.begin(115200);
+  pinMode(LINK_LED, OUTPUT);
+  WiFi.begin(SSID, PASS);
+  <b>while</b> (WiFi.status() != WL_CONNECTED) delay(500);
+  mqtt.setServer(BROKER, 1883);
+}
+
+<b>void</b> loop() {
+  <b>if</b> (!mqtt.connected()) reconnectMQTT();
+  mqtt.loop();
+
+  <b>int</b> batRaw = analogRead(34);
+  <b>char</b> msg[64];
+  snprintf(msg, sizeof(msg), <s>&quot;{\&quot;bat_adc\&quot;:%d,\&quot;uptime_s\&quot;:%lu}&quot;</s>, batRaw, millis() /
+  1000);
+  mqtt.publish(<s>&quot;fleet/asset_01/telemetry&quot;</s>, msg);
+  Serial.println(msg);
+  delay(3000);
+}</code></pre></figure></section><section id="walk"><h2>How the code works</h2><ol class="walk"><li><pre tabindex="0"><code>PubSubClient mqtt(espClient);</code></pre><p>The MQTT client sits on top of a Wi-Fi client, because MQTT needs a TCP connection underneath it.</p></li><li><pre tabindex="0"><code><b>while</b> (WiFi.status() != WL_CONNECTED) delay(500);</code></pre><p>Wait for Wi-Fi. If the network name is wrong this waits for ever, so a real product needs a time limit.</p></li><li><pre tabindex="0"><code><b>if</b> (mqtt.connect(<s>&quot;ESP32_AssetTracker_01&quot;</s>)) {</code></pre><p>Connect with a client name. Names must be unique: if two boards use the same one, the broker keeps disconnecting the older connection.</p></li><li><pre tabindex="0"><code>mqtt.subscribe(<s>&quot;fleet/asset_01/cmd&quot;</s>);</code></pre><p>Ask for commands. This is repeated after every reconnect because the broker does not remember it here.</p></li><li><pre tabindex="0"><code>mqtt.loop();</code></pre><p>Lets the library handle incoming messages and tell the broker that the device is still alive. Leave it out and the broker drops the link.</p></li><li><pre tabindex="0"><code>mqtt.publish(<s>&quot;fleet/asset_01/telemetry&quot;</s>, msg);</code></pre><p>Send the reading. By default this is “at most once” delivery: if the link fails at that moment, the message is lost.</p></li></ol></section><section id="sums"><h2>Check it by hand</h2><ol class="sums"><li>The potentiometer is at 800 out of 1023.</li><li>ADC count = 800 / 1023 × 4095 = 3202, which is the <code>bat_adc</code> value.</li><li>The simulated Wi-Fi takes 2 s to join, so the messages carry uptimes of 2, 5 and 8 seconds.</li></ol></section><section id="try"><h2>Build it and test it</h2><ol><li>On the Home screen, open the EXP 6 card and enter the code your teacher gave your batch. To build it yourself instead, choose “Blank · ESP32 DevKit V1”.</li><li>Add the parts and wires from the tables above, or paste the circuit file into the diagram.json tab.</li><li>Put the program in the sketch.ino tab.</li><li>Press Start. After about two seconds the link LED turns on and the first message appears.</li><li>Turn the potentiometer and check that <code>bat_adc</code> changes in the next message.</li><li>Use the network controls to drop the link. The LED goes off. Restore it and the messages return.</li></ol></section><section id="output"><h2>What you should see</h2><p class="hint">Recorded from the LES simulator. Your numbers can differ slightly.</p><div class="run"><h3>Connected to the simulated broker</h3><pre tabindex="0"><code>{&quot;bat_adc&quot;:3202,&quot;uptime_s&quot;:2}
+{&quot;bat_adc&quot;:3202,&quot;uptime_s&quot;:5}
+{&quot;bat_adc&quot;:3202,&quot;uptime_s&quot;:8}</code></pre></div><h3>Messages at the simulated broker</h3><div class="scroll"><table class=""><thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Topic</th><th scope="col">Message</th></tr></thead><tbody><tr><td>2 s</td><td>connect</td><td>none</td><td>broker.hivemq.com</td></tr><tr><td>2 s</td><td>subscribe</td><td>fleet/asset_01/cmd</td><td>none</td></tr><tr><td>2 s</td><td>publish</td><td>fleet/asset_01/telemetry</td><td>{&quot;bat_adc&quot;:3202,&quot;uptime_s&quot;:2}</td></tr><tr><td>5 s</td><td>publish</td><td>fleet/asset_01/telemetry</td><td>{&quot;bat_adc&quot;:3202,&quot;uptime_s&quot;:5}</td></tr><tr><td>8 s</td><td>publish</td><td>fleet/asset_01/telemetry</td><td>{&quot;bat_adc&quot;:3202,&quot;uptime_s&quot;:8}</td></tr></tbody></table></div></section><section id="wrong"><h2>When it goes wrong</h2><dl class="faq"><div><dt>No messages and the LED stays off</dt><dd>The program is still waiting for Wi-Fi or the broker. Check the network controls in LES, or the name and password on a real board.</dd></div><div><dt>It connects and drops again and again</dt><dd>Another device is using the same client name, or <code>mqtt.loop()</code> is not called often enough.</dd></div><div><dt>The message is cut short</dt><dd><code>msg</code> holds 64 characters, including the hidden end marker. Make the buffer larger when you add fields.</dd></div><div><dt>Commands are ignored</dt><dd>The sketch subscribes but never sets a handler. Add <code>mqtt.setCallback()</code> with a function that reads the message.</dd></div></dl></section><section id="next"><h2>Go further</h2><ul><li>Add a command handler that switches the LED when it receives <code>on</code> or <code>off</code>.</li><li>Set a last will, so the broker announces when the device disappears.</li><li>Replace the three-second delay with <code>millis()</code> so that commands are handled at once.</li></ul></section><section id="viva"><h2>Viva questions</h2><details><summary>What is a topic in MQTT?</summary><p>A hierarchical string such as lab/sensor1/adc that labels a message so subscribers can choose what they receive.</p></details><details><summary>What does the broker do?</summary><p>It receives published messages and forwards them to every client subscribed to the topic.</p></details><details><summary>Why check the connection in loop()?</summary><p>Wi-Fi/TCP links drop; the code must notice and reconnect instead of silently publishing nowhere.</p></details><details><summary>Why is the local broker used in the lab?</summary><p>It needs no internet and keeps lab data on the computer.</p></details><details><summary>Name the three MQTT quality-of-service levels.</summary><p>QoS 0 (at most once), QoS 1 (at least once) and QoS 2 (exactly once).</p></details></section><section id="safety"><h2>Safety and references</h2><ul><li>Keep the laptop charged or on mains power before starting, and save your sketch and circuit often.</li><li>Use undamaged chargers and cables; keep food and liquids away from the laptop.</li><li>Sit with good posture and take short breaks during long simulation runs.</li><li>Use only the local broker; do not send lab data to a public broker.</li></ul><h3>References</h3><ul><li>MQTT 3.1.1 specification, OASIS: https://mqtt.org/</li><li>ESP32 Technical Reference Manual and ESP32 Series Datasheet, Espressif Systems (docs.espressif.com).</li><li>Arduino language reference: https://www.arduino.cc/reference/en/</li></ul></section><nav class="pn" aria-label="Other practicums"><a href="../practicum-5/"><span>Previous</span><b>5. I2C master + slave MCU</b></a><a href="../practicum-7/"><span>Next</span><b>7. ARM data processing</b></a></nav></article></main>
+<footer class="foot"><p><b>Created by AarushLohit</b></p><p>Tutorials for 25CS211 Embedded Systems. Program output on this site comes from the Lohit Embedded Studio simulator and engines, not from physical hardware. Ask your faculty before using it as your record.</p></footer></body></html>

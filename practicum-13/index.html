@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practicum 13: Vibration feature (RMS)</title><meta name="description" content="Turn 32 vibration samples into one number that says how hard a machine is shaking."><link rel="canonical" href="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-13/">
+<meta property="og:title" content="Practicum 13: Vibration feature (RMS)"><meta property="og:description" content="Turn 32 vibration samples into one number that says how hard a machine is shaking."><meta property="og:type" content="article"><meta property="og:url" content="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-13/">
+<meta name="color-scheme" content="light dark"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css">
+<script>try{const t=localStorage.getItem('les-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script><script src="../site.js" defer></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="top"><a class="brand" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6"/><path d="M8.5 6v12h7.5" fill="none" stroke-width="3"/></svg><span>Lohit Embedded Studio</span></a><nav aria-label="Site"><a href="../#practicums">Practicums</a><a href="../ai/">AI prompts</a><a href="https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator">GitHub</a><button type="button" id="theme">Theme</button></nav></header>
+<main id="main" class="post"><div class="head"><p class="crumb"><a href="../#practicums">All practicums</a> / Practicum 13</p><h1>Vibration feature (RMS)</h1><p class="lede">Turn 32 vibration samples into one number that says how hard a machine is shaking.</p><svg class="signal-trace" viewBox="0 0 240 56" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g><path d="M0 28.29L1 22.48L2 17.47L3 13.84L4 11.96L5 11.83L6 13.12L7 15.3L8 17.71L9 19.76L10 21.07L11 21.53L12 21.34L13 20.94L14 20.86L15 21.66L16 23.67L17 26.96L18 31.3L19 36.15L20 40.78L21 44.47L22 46.58L23 46.75L24 44.96L25 41.52L26 37.06L27 32.28L28 27.94L29 24.56L30 22.44L31 21.56L32 21.57L33 21.94L34 22.15L35 21.74L36 20.47L37 18.41L38 15.95L39 13.65L40 12.15L41 12.05L42 13.66L43 17.05L44 21.92L45 27.64L46 33.46L47 38.61L48 42.41L49 44.5L50 44.82L51 43.67L52 41.57L53 39.18L54 37.06L55 35.66L56 35.1L57 35.21L58 35.58L59 35.65L60 34.9L61 32.94L62 29.68L63 25.31L64 20.35L65 15.51L66 11.54L67 9.09L68 8.55L69 9.99L70 13.13L71 17.4L72 22.07L73 26.42L74 29.85L75 32.06L76 33.07L77 33.14L78 32.8L79 32.61L80 33.01L81 34.28L82 36.35L83 38.9L84 41.38L85 43.12L86 43.53L87 42.23L88 39.13L89 34.51L90 28.93L91 23.15L92 17.97L93 14.05L94 11.8L95 11.33L96 12.36L97 14.39L98 16.8L99 18.97L100 20.47L101 21.13L102 21.1L103 20.76L104 20.65L105 21.34L106 23.2L107 26.39L108 30.73L109 35.73L110 40.71L111 44.89L112 47.63L113 48.47L114 47.3L115 44.39L116 40.26L117 35.62L118 31.22L119 27.66L120 25.26L121 24.08L122 23.86L123 24.08L124 24.2L125 23.74L126 22.43L127 20.27L128 17.58L129 14.9L130 12.9L131 12.16L132 13.12L133 15.89L134 20.25L135 25.65L136 31.36L137 36.59L138 40.63L139 43.05L140 43.72L141 42.85L142 40.92L143 38.56L144 36.39L145 34.85L146 34.15L147 34.17L148 34.55L149 34.75L150 34.21L151 32.51L152 29.48L153 25.26L154 20.3L155 15.28L156 10.96L157 8.03L158 6.96L159 7.9L160 10.65L161 14.69L162 19.33L163 23.83L164 27.56L165 30.15L166 31.53L167 31.95L168 31.86L169 31.83L170 32.33L171 33.69L172 35.92L173 38.72L174 41.57L175 43.82L176 44.84L177 44.19L178 41.71L179 37.57L180 32.3L181 26.59L182 21.27L183 17.05L184 14.4L185 13.47L186 14.1L187 15.84L188 18.07L189 20.18L190 21.66L191 22.33L192 22.25L193 21.76L194 21.41L195 21.74L196 23.21L197 26.02L198 30.07L199 34.93L200 39.95L201 44.35L202 47.45L203 48.72L204 47.99L205 45.42L206 41.49L207 36.86L208 32.3L209 28.44L210 25.69L211 24.13L212 23.57L213 23.57L214 23.57L215 23.07L216 21.73L217 19.52L218 16.68L219 13.73L220 11.32L221 10.08L222 10.5L223 12.77L224 16.75L225 21.96L226 27.71L227 33.17L228 37.64L229 40.59L230 41.83L231 41.5L232 40L233 37.95L234 35.98L235 34.57L236 33.96L237 34.13L238 34.73L239 35.26L240 35.14"></path><path d="M0 28.72L1 22.88L2 17.82L3 14.14L4 12.21L5 12.04L6 13.28L7 15.4L8 17.76L9 19.75L10 21.01L11 21.42L12 21.17L13 20.72L14 20.59L15 21.34L16 23.3L17 26.56L18 30.85L19 35.67L20 40.27L21 43.93L22 46.02L23 46.17L24 44.37L25 40.92L26 36.45L27 31.67L28 27.34L29 23.97L30 21.87L31 21.01L32 21.04L33 21.44L34 21.69L35 21.31L36 20.08L37 18.07L38 15.65L39 13.4L40 11.95L41 11.9L42 13.56L43 17.01L44 21.93L45 27.7L46 33.59L47 38.78L48 42.63L49 44.77L50 45.14L51 44.03L52 41.98L53 39.62L54 37.54L55 36.17L56 35.64L57 35.77L58 36.16L59 36.24L60 35.51L61 33.54L62 30.28L63 25.9L64 20.94L65 16.08L66 12.09L67 9.61L68 9.04L69 10.45L70 13.56L71 17.78L72 22.41L73 26.71L74 30.1L75 32.26L76 33.21L77 33.23L78 32.84L79 32.59L80 32.94L81 34.15L82 36.17L83 38.68L84 41.1L85 42.79L86 43.16L87 41.81L88 38.68L89 34.02L90 28.42L91 22.61L92 17.41L93 13.47L94 11.21L95 10.73L96 11.75L97 13.79L98 16.2L99 18.38L100 19.9L101 20.58L102 20.58L103 20.27L104 20.19L105 20.91L106 22.82L107 26.05L108 30.44L109 35.49L110 40.52L111 44.75L112 47.54L113 48.43L114 47.32L115 44.47L116 40.39L117 35.8L118 31.45L119 27.94L120 25.59L121 24.46L122 24.27L123 24.53L124 24.69L125 24.26L126 22.97L127 20.84L128 18.17L129 15.5L130 13.5L131 12.77L132 13.72L133 16.48L134 20.83L135 26.22L136 31.91L137 37.11L138 41.12L139 43.51L140 44.14L141 43.22L142 41.25L143 38.85L144 36.63L145 35.04L146 34.28L147 34.26L148 34.57L149 34.72L150 34.13L151 32.38L152 29.29L153 25.03L154 20.01L155 14.95L156 10.58L157 7.61L158 6.5L159 7.41L160 10.13L161 14.15L162 18.76L163 23.25L164 26.96L165 29.55L166 30.93L167 31.35L168 31.27L169 31.25L170 31.77L171 33.15L172 35.4L173 38.23L174 41.12L175 43.41L176 44.47L177 43.86L178 41.43L179 37.33L180 32.11L181 26.46L182 21.2L183 17.03L184 14.43L185 13.55L186 14.24L187 16.03L188 18.31L189 20.47L190 22L191 22.71L192 22.67L193 22.22L194 21.9L195 22.26L196 23.75L197 26.59L198 30.65L199 35.52L200 40.55L201 44.96L202 48.05L203 49.32L204 48.58L205 45.98L206 42.03L207 37.38L208 32.79L209 28.89L210 26.1L211 24.5L212 23.9L213 23.85L214 23.8L215 23.24L216 21.85L217 19.59L218 16.7L219 13.7L220 11.22L221 9.94L222 10.31L223 12.53L224 16.45L225 21.62L226 27.32L227 32.74L228 37.17L229 40.1L230 41.3L231 40.95L232 39.43L233 37.37L234 35.38L235 33.96L236 33.36L237 33.53L238 34.14L239 34.68L240 34.58" class="again"></path></g></svg>
+<dl class="facts"><div><dt>Board</dt><dd>ESP32 DevKit V1</dd></div><div><dt>Language</dt><dd>Arduino C++</dd></div></dl></div>
+<aside class="toc"><nav aria-label="On this page"><ul><li><a href="#learn">What you will learn</a></li><li><a href="#idea">The idea</a></li><li><a href="#circuit">The circuit</a></li><li><a href="#code">The code</a></li><li><a href="#walk">How the code works</a></li><li><a href="#sums">Check it by hand</a></li><li><a href="#try">Build it and test it</a></li><li><a href="#output">What you should see</a></li><li><a href="#wrong">When it goes wrong</a></li><li><a href="#next">Go further</a></li><li><a href="#viva">Viva questions</a></li><li><a href="#safety">Safety and references</a></li></ul></nav></aside>
+<article><div class="prompt"><h2>Ask an AI about this practicum</h2><p>This prompt gives ChatGPT, Claude or Gemini the circuit, the code, the expected output and the common mistakes. Paste it, then type your question at the end.</p><p class="row"><button type="button" class="btn solid" data-copy="agent-prompt">Copy agent prompt</button><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a><a class="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></p><details><summary>Read the prompt</summary><pre tabindex="0" id="agent-prompt">You are a patient embedded systems lab tutor. I am a student doing Practicum 13, &quot;Vibration feature (RMS)&quot;, in the course 25CS211 Embedded Systems. Everything you need is below. My question is at the very end.
+
+## How to help me
+- Use simple English and short steps. Explain any new term the first time you use it.
+- Work from the circuit and code below. Do not change pin numbers or parts without telling me and giving the reason.
+- If something is wrong, ask me for my serial output or what I see, then name the most likely cause first.
+- When you suggest a code change, show only the changed lines and say why. Give a full program only if I ask.
+- Help me understand it. If I ask for a viva practice, ask one question at a time and wait for my answer.
+- You cannot run the simulator. Never say that you tested something. Say what I should see and how I can check it.
+- If you are not sure, say so.
+
+## The tool
+I use Lohit Embedded Studio (LES), an offline desktop simulator created by AarushLohit.
+ESP32 sketches use the Arduino language. Circuits are stored as diagram.json (version 1, Wokwi-style). Output is simulated, not measured on hardware. FreeRTOS tasks, Bluetooth, web servers and LiquidCrystal_I2C are not supported.
+
+## Goal
+Collect 32-sample vibration blocks at about 100 Hz, normalise them to −1…1 and compute the mean and RMS, matching an independent calculation.
+Turn 32 vibration samples into one number that says how hard a machine is shaking.
+
+## What I should learn
+- Acquire blocks of 32 samples at a nominal 100 Hz.
+- Normalise a signal to the range −1…1.
+- Compute the mean-centred RMS.
+- Check the maths against an independent calculation.
+
+## Key ideas
+A worn bearing makes a machine shake more. A raw vibration signal swings up and down all the time, so a single reading tells you little. You need a number that describes a whole stretch of signal.
+That number is the RMS, the root mean square. Square every sample so that negative values count as well, take the average, and then take the square root.
+Sensors rest at some middle voltage, not at zero. If you left that offset in, a still machine would seem to vibrate. So the program first finds the mean of the block and subtracts it.
+
+## Circuit
+Parts:
+- esp1: ESP32 DevKit V1 (wokwi-esp32-devkit-v1)
+- v1: Vibration sensor (analog, mid-supply output) (les-vibration); level 30, freq 12.5
+
+Wires:
+- v1:VCC to esp1:3V3 (red)
+- v1:GND to esp1:GND.1 (black)
+- v1:OUT to esp1:D34 (blue)
+
+The vibration sensor needs only power, ground and one signal wire to GPIO34. In LES you set the vibration level and frequency on the sensor itself. The signal is generated by the simulator; it is not a recording of a machine.
+
+## Code
+File: sketch.ino
+```cpp
+#include &lt;Arduino.h&gt;
+#include &lt;math.h&gt;
+
+const int VIB_PIN = 34;
+const int WIN_SIZE = 32;
+float window[WIN_SIZE];
+
+void setup() {
+  Serial.begin(115200);
+}
+
+void loop() {
+  float sum = 0.0;
+  for (int i = 0; i &lt; WIN_SIZE; i++) {
+    window[i] = (analogRead(VIB_PIN) / 4095.0) * 2.0 - 1.0;
+    sum += window[i];
+    delay(10); // 100 Hz sampling rate
+  }
+
+  float mean = sum / WIN_SIZE;
+  float sqSum = 0.0;
+  for (int i = 0; i &lt; WIN_SIZE; i++) {
+    float centered = window[i] - mean;
+    sqSum += centered * centered;
+  }
+  float rms = sqrt(sqSum / WIN_SIZE);
+
+  Serial.printf(&quot;Window Complete -&gt; Mean: %.4f | Dynamic RMS Feature: %.4f\n&quot;, mean, rms);
+}
+```
+
+## What each important line does
+- `const int WIN_SIZE = 32;`: The block length. A longer block gives a steadier number but takes longer to collect.
+- `window[i] = (analogRead(VIB_PIN) / 4095.0) * 2.0 - 1.0;`: Rescale 0 to 4095 onto −1 to +1, so that the middle voltage becomes about 0.
+- `delay(10); // 100 Hz sampling rate`: Wait 10 ms between samples, which is about 100 samples a second. The slowest vibration it can describe well is set by the block length, and the fastest is half this rate, 50 Hz.
+- `float mean = sum / WIN_SIZE;`: The offset that is left over in this block.
+- `float centered = window[i] - mean;`: Remove the offset from each sample before squaring it.
+- `float rms = sqrt(sqSum / WIN_SIZE);`: Average the squares, then take the square root to return to the original scale.
+
+## Worked example
+- For a pure sine wave, RMS = height / √2.
+- Vibration level 30 % means a height of 0.30, and 0.30 / 1.414 = 0.212.
+- The program prints 0.2119. At 80 % the answer is 0.566 and it prints 0.565.
+- One block takes 32 × 10 ms = 0.32 s. At 12.5 Hz that is exactly four full waves.
+
+## Known good output (recorded from the LES simulator)
+Vibration level 30 %:
+```text
+Window Complete -&gt; Mean: -0.0002 | Dynamic RMS Feature: 0.2119
+Window Complete -&gt; Mean: -0.0002 | Dynamic RMS Feature: 0.2119
+```
+Vibration level 80 %:
+```text
+Window Complete -&gt; Mean: 0.0002 | Dynamic RMS Feature: 0.5650
+Window Complete -&gt; Mean: 0.0004 | Dynamic RMS Feature: 0.5649
+```
+Vibration level 0 %:
+```text
+Window Complete -&gt; Mean: -0.0002 | Dynamic RMS Feature: 0.0000
+Window Complete -&gt; Mean: -0.0002 | Dynamic RMS Feature: 0.0000
+```
+
+## Common problems
+- The RMS is large when nothing vibrates: The mean is not being removed, so the offset is counted as vibration.
+- The RMS wobbles from block to block: The block does not hold a whole number of waves. Use a longer block, or average several results.
+- The RMS stays at 0: The sensor output is not connected to GPIO34, or the division was written with whole numbers.
+- A fast vibration looks slow: The signal is faster than half the sampling rate. This is aliasing. Sample faster.
+
+## Ideas for extending it
+- Add the peak value and the crest factor, which is peak divided by RMS.
+- Use a sliding window that moves 16 samples at a time.
+- Take the sample times from a hardware timer, as in Practicum 4, instead of `delay()`.
+
+## Circuit file (diagram.json)
+```json
+{&quot;version&quot;:1,&quot;parts&quot;:[{&quot;type&quot;:&quot;wokwi-esp32-devkit-v1&quot;,&quot;id&quot;:&quot;esp1&quot;,&quot;top&quot;:0,&quot;left&quot;:0,&quot;attrs&quot;:{}},{&quot;type&quot;:&quot;les-vibration&quot;,&quot;id&quot;:&quot;v1&quot;,&quot;top&quot;:-120,&quot;left&quot;:70,&quot;attrs&quot;:{&quot;level&quot;:&quot;30&quot;,&quot;freq&quot;:&quot;12.5&quot;}}],&quot;connections&quot;:[[&quot;v1:VCC&quot;,&quot;esp1:3V3&quot;,&quot;red&quot;,[]],[&quot;v1:GND&quot;,&quot;esp1:GND.1&quot;,&quot;black&quot;,[]],[&quot;v1:OUT&quot;,&quot;esp1:D34&quot;,&quot;blue&quot;,[]]]}
+```
+
+## My question
+</pre></details></div><section id="learn"><h2>What you will learn</h2><ul><li>Acquire blocks of 32 samples at a nominal 100 Hz.</li><li>Normalise a signal to the range −1…1.</li><li>Compute the mean-centred RMS.</li><li>Check the maths against an independent calculation.</li></ul></section><section id="idea"><h2>The idea</h2><p>A worn bearing makes a machine shake more. A raw vibration signal swings up and down all the time, so a single reading tells you little. You need a number that describes a whole stretch of signal.</p><p>That number is the RMS, the root mean square. Square every sample so that negative values count as well, take the average, and then take the square root.</p><p>Sensors rest at some middle voltage, not at zero. If you left that offset in, a still machine would seem to vibrate. So the program first finds the mean of the block and subtracts it.</p></section><section id="circuit"><h2>The circuit</h2><figure class="paper"><svg class="circuit" viewBox="-34 -160 404 320" role="img" aria-label="Circuit for Exp 13 · Vibration feature extraction (RMS)"><g transform="translate(0 0)"><rect width="330" height="120" rx="6" fill="#1b1f23" stroke="#444" stroke-width="1.5"></rect><rect x="26" y="26" width="86" height="68" rx="3" fill="#b0b0b0" stroke="#707070"></rect><text x="69" y="62" text-anchor="middle" font-size="9" fill="#333" font-weight="700">ESP32-WROOM</text><path d="M124 38h30v14h-30zM124 62h30v14h-30zM124 82h30v8h-30z" fill="none" stroke="#c9a227" stroke-width="1.4"></path><rect x="290" y="44" width="30" height="32" rx="3" fill="#cfd8dc" stroke="#546e7a"></rect><circle cx="274" cy="30" r="4" fill="#37474f"></circle><circle cx="274" cy="92" r="4" fill="#4caf50"></circle><text x="165" y="80" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">ESP32 DevKit</text><text x="324" y="92" text-anchor="end" font-size="8" fill="#9e9e9e">ESP32</text><text x="0" y="-8" class="part-label">esp1</text></g><g transform="translate(70 -120)"><rect x="4" y="2" width="62" height="40" rx="4" fill="#1f3b5f" stroke="#12263f" stroke-width="1.2"></rect><path d="M8 22 L10 23.822311704293742 L12 25.283692226365726 L14 26.094697231163657 L16 26.094697231163657 L18 25.283692226365726 L20 23.822311704293746 L22 22 L24 20.177688295706258 L26 18.716307773634277 L28 17.905302768836343 L30 17.905302768836343 L32 18.716307773634274 L34 20.177688295706254 L36 22 L38 23.822311704293742 L40 25.283692226365723 L42 26.094697231163657 L44 26.094697231163657 L46 25.283692226365726 L48 23.822311704293746 L50 22 L52 20.177688295706258 L54 18.716307773634277 L56 17.905302768836343 L58 17.905302768836343 L60 18.716307773634274 L62 20.177688295706254 L64 21.999999999999996" fill="none" stroke="#8fe3ff" stroke-width="1.6"></path><text x="35" y="13" text-anchor="middle" font-size="7" fill="#cfe8ff">VIBRATION</text><line x1="15" y1="42" x2="15" y2="50" stroke="#b0b0b0" stroke-width="2"></line><line x1="35" y1="42" x2="35" y2="50" stroke="#b0b0b0" stroke-width="2"></line><line x1="55" y1="42" x2="55" y2="50" stroke="#b0b0b0" stroke-width="2"></line><g style="cursor:ew-resize"><rect x="4" y="72" width="62" height="16" fill="transparent"></rect><rect x="8" y="78" width="54" height="4" rx="2" fill="#8e8e93"></rect><circle cx="24.2" cy="80" r="6" fill="#ff9500" stroke="#fff" stroke-width="1.2"></circle></g><text x="35" y="94" text-anchor="middle" font-size="9" fill="var(--fg-2)" pointer-events="none" class="num">30%</text><text x="0" y="-8" class="part-label">v1</text></g><path d="M85 -70 C85 0 225 120 295 120" stroke="#e5484d" class="wire"></path><path d="M105 -70 C105 0 255 -70 255 0" stroke="#3a3a3c" class="wire"></path><path d="M125 -70 C125 -30.898521513442603 75 -39.1014784865574 75 0" stroke="#2f7bff" class="wire"></path><g transform="translate(0 0)"><g><circle cx="15" cy="0" r="3.6" class="pin"></circle><text transform="translate(18 8) rotate(-90)" text-anchor="end" class="pin-label mcu">EN</text></g><g><circle cx="35" cy="0" r="3.6" class="pin"></circle><text transform="translate(38 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VP</text></g><g><circle cx="55" cy="0" r="3.6" class="pin"></circle><text transform="translate(58 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VN</text></g><g><circle cx="75" cy="0" r="3.6" class="pin used"></circle><text transform="translate(78 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D34</text></g><g><circle cx="95" cy="0" r="3.6" class="pin"></circle><text transform="translate(98 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D35</text></g><g><circle cx="115" cy="0" r="3.6" class="pin"></circle><text transform="translate(118 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D32</text></g><g><circle cx="135" cy="0" r="3.6" class="pin"></circle><text transform="translate(138 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D33</text></g><g><circle cx="155" cy="0" r="3.6" class="pin"></circle><text transform="translate(158 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D25</text></g><g><circle cx="175" cy="0" r="3.6" class="pin"></circle><text transform="translate(178 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D26</text></g><g><circle cx="195" cy="0" r="3.6" class="pin"></circle><text transform="translate(198 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D27</text></g><g><circle cx="215" cy="0" r="3.6" class="pin"></circle><text transform="translate(218 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D14</text></g><g><circle cx="235" cy="0" r="3.6" class="pin"></circle><text transform="translate(238 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D12</text></g><g><circle cx="255" cy="0" r="3.6" class="pin used"></circle><text transform="translate(258 8) rotate(-90)" text-anchor="end" class="pin-label mcu">G1</text></g><g><circle cx="275" cy="0" r="3.6" class="pin"></circle><text transform="translate(278 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D13</text></g><g><circle cx="295" cy="0" r="3.6" class="pin"></circle><text transform="translate(298 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VIN</text></g><g><circle cx="15" cy="120" r="3.6" class="pin"></circle><text transform="translate(18 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D23</text></g><g><circle cx="35" cy="120" r="3.6" class="pin"></circle><text transform="translate(38 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D22</text></g><g><circle cx="55" cy="120" r="3.6" class="pin"></circle><text transform="translate(58 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX0</text></g><g><circle cx="75" cy="120" r="3.6" class="pin"></circle><text transform="translate(78 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX0</text></g><g><circle cx="95" cy="120" r="3.6" class="pin"></circle><text transform="translate(98 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D21</text></g><g><circle cx="115" cy="120" r="3.6" class="pin"></circle><text transform="translate(118 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D19</text></g><g><circle cx="135" cy="120" r="3.6" class="pin"></circle><text transform="translate(138 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D18</text></g><g><circle cx="155" cy="120" r="3.6" class="pin"></circle><text transform="translate(158 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D5</text></g><g><circle cx="175" cy="120" r="3.6" class="pin"></circle><text transform="translate(178 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX2</text></g><g><circle cx="195" cy="120" r="3.6" class="pin"></circle><text transform="translate(198 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX2</text></g><g><circle cx="215" cy="120" r="3.6" class="pin"></circle><text transform="translate(218 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D4</text></g><g><circle cx="235" cy="120" r="3.6" class="pin"></circle><text transform="translate(238 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D2</text></g><g><circle cx="255" cy="120" r="3.6" class="pin"></circle><text transform="translate(258 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D15</text></g><g><circle cx="275" cy="120" r="3.6" class="pin"></circle><text transform="translate(278 112) rotate(-90)" text-anchor="start" class="pin-label mcu">G2</text></g><g><circle cx="295" cy="120" r="3.6" class="pin used"></circle><text transform="translate(298 112) rotate(-90)" text-anchor="start" class="pin-label mcu">3V3</text></g></g><g transform="translate(70 -120)"><g><circle cx="15" cy="50" r="3.6" class="pin used"></circle><text x="20" y="62" class="pin-label">VCC</text></g><g><circle cx="35" cy="50" r="3.6" class="pin used"></circle><text x="40" y="62" class="pin-label">GND</text></g><g><circle cx="55" cy="50" r="3.6" class="pin used"></circle><text x="60" y="62" class="pin-label">OUT</text></g></g></svg><figcaption>The circuit while the program is running. Labels match the tables below.</figcaption></figure><p>The vibration sensor needs only power, ground and one signal wire to GPIO34. In LES you set the vibration level and frequency on the sensor itself. The signal is generated by the simulator; it is not a recording of a machine.</p>
+<h3>Parts</h3><div class="scroll"><table class=""><thead><tr><th scope="col">Label</th><th scope="col">Part</th><th scope="col">Settings</th></tr></thead><tbody><tr><td>esp1</td><td>ESP32 DevKit V1</td><td>none</td></tr><tr><td>v1</td><td>Vibration sensor (analog, mid-supply output)</td><td>level 30 %, 12.5 Hz</td></tr></tbody></table></div><h3>Wiring</h3><div class="scroll"><table class=""><thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Wire</th></tr></thead><tbody><tr><td>v1 VCC</td><td>esp1 3V3</td><td>red</td></tr><tr><td>v1 GND</td><td>esp1 GND.1</td><td>black</td></tr><tr><td>v1 OUT</td><td>esp1 D34</td><td>blue</td></tr></tbody></table></div>
+<div class="row"><button type="button" class="btn" data-copy="dia-28">Copy circuit file</button><p class="hint">Paste it into the <b>diagram.json</b> tab in LES and press <b>Apply</b>.</p></div><pre hidden id="dia-28">{
+  &quot;version&quot;: 1,
+  &quot;parts&quot;: [
+    {
+      &quot;type&quot;: &quot;wokwi-esp32-devkit-v1&quot;,
+      &quot;id&quot;: &quot;esp1&quot;,
+      &quot;top&quot;: 0,
+      &quot;left&quot;: 0,
+      &quot;attrs&quot;: {}
+    },
+    {
+      &quot;type&quot;: &quot;les-vibration&quot;,
+      &quot;id&quot;: &quot;v1&quot;,
+      &quot;top&quot;: -120,
+      &quot;left&quot;: 70,
+      &quot;attrs&quot;: {
+        &quot;level&quot;: &quot;30&quot;,
+        &quot;freq&quot;: &quot;12.5&quot;
+      }
+    }
+  ],
+  &quot;connections&quot;: [
+    [
+      &quot;v1:VCC&quot;,
+      &quot;esp1:3V3&quot;,
+      &quot;red&quot;,
+      []
+    ],
+    [
+      &quot;v1:GND&quot;,
+      &quot;esp1:GND.1&quot;,
+      &quot;black&quot;,
+      []
+    ],
+    [
+      &quot;v1:OUT&quot;,
+      &quot;esp1:D34&quot;,
+      &quot;blue&quot;,
+      []
+    ]
+  ]
+}</pre></section><section id="code"><h2>The code</h2><figure class="file"><figcaption><span>sketch.ino</span><button type="button" class="btn" data-copy="code-29">Copy code</button></figcaption><pre tabindex="0" id="code-29"><code>#<b>include</b> &lt;Arduino.h&gt;
+#<b>include</b> &lt;math.h&gt;
+
+<b>const</b> <b>int</b> VIB_PIN = 34;
+<b>const</b> <b>int</b> WIN_SIZE = 32;
+<b>float</b> window[WIN_SIZE];
+
+<b>void</b> setup() {
+  Serial.begin(115200);
+}
+
+<b>void</b> loop() {
+  <b>float</b> sum = 0.0;
+  <b>for</b> (<b>int</b> i = 0; i &lt; WIN_SIZE; i++) {
+    window[i] = (analogRead(VIB_PIN) / 4095.0) * 2.0 - 1.0;
+    sum += window[i];
+    delay(10); <i>// 100 Hz sampling rate</i>
+  }
+
+  <b>float</b> mean = sum / WIN_SIZE;
+  <b>float</b> sqSum = 0.0;
+  <b>for</b> (<b>int</b> i = 0; i &lt; WIN_SIZE; i++) {
+    <b>float</b> centered = window[i] - mean;
+    sqSum += centered * centered;
+  }
+  <b>float</b> rms = sqrt(sqSum / WIN_SIZE);
+
+  Serial.printf(<s>&quot;Window Complete -&gt; Mean: %.4f | Dynamic RMS Feature: %.4f\n&quot;</s>, mean, rms);
+}</code></pre></figure></section><section id="walk"><h2>How the code works</h2><ol class="walk"><li><pre tabindex="0"><code><b>const</b> <b>int</b> WIN_SIZE = 32;</code></pre><p>The block length. A longer block gives a steadier number but takes longer to collect.</p></li><li><pre tabindex="0"><code>window[i] = (analogRead(VIB_PIN) / 4095.0) * 2.0 - 1.0;</code></pre><p>Rescale 0 to 4095 onto −1 to +1, so that the middle voltage becomes about 0.</p></li><li><pre tabindex="0"><code>delay(10); <i>// 100 Hz sampling rate</i></code></pre><p>Wait 10 ms between samples, which is about 100 samples a second. The slowest vibration it can describe well is set by the block length, and the fastest is half this rate, 50 Hz.</p></li><li><pre tabindex="0"><code><b>float</b> mean = sum / WIN_SIZE;</code></pre><p>The offset that is left over in this block.</p></li><li><pre tabindex="0"><code><b>float</b> centered = window[i] - mean;</code></pre><p>Remove the offset from each sample before squaring it.</p></li><li><pre tabindex="0"><code><b>float</b> rms = sqrt(sqSum / WIN_SIZE);</code></pre><p>Average the squares, then take the square root to return to the original scale.</p></li></ol></section><section id="sums"><h2>Check it by hand</h2><ol class="sums"><li>For a pure sine wave, RMS = height / √2.</li><li>Vibration level 30 % means a height of 0.30, and 0.30 / 1.414 = 0.212.</li><li>The program prints 0.2119. At 80 % the answer is 0.566 and it prints 0.565.</li><li>One block takes 32 × 10 ms = 0.32 s. At 12.5 Hz that is exactly four full waves.</li></ol></section><section id="try"><h2>Build it and test it</h2><ol><li>On the Home screen, open the EXP 13 card and enter the code your teacher gave your batch. To build it yourself instead, choose “Blank · ESP32 DevKit V1”.</li><li>Add the parts and wires from the tables above, or paste the circuit file into the diagram.json tab.</li><li>Put the program in the sketch.ino tab.</li><li>Press Start at 30 % and note the RMS.</li><li>Raise the level to 80 %. The RMS grows in the same proportion.</li><li>Set the level to 0 %. The RMS falls to 0 even though the sensor still outputs its middle voltage.</li><li>Change the frequency and see that the RMS hardly moves. RMS measures strength, not speed.</li></ol></section><section id="output"><h2>What you should see</h2><p class="hint">Recorded from the LES simulator. Your numbers can differ slightly.</p><div class="run"><h3>Vibration level 30 %</h3><pre tabindex="0"><code>Window Complete -&gt; Mean: -0.0002 | Dynamic RMS Feature: 0.2119
+Window Complete -&gt; Mean: -0.0002 | Dynamic RMS Feature: 0.2119</code></pre></div><div class="run"><h3>Vibration level 80 %</h3><pre tabindex="0"><code>Window Complete -&gt; Mean: 0.0002 | Dynamic RMS Feature: 0.5650
+Window Complete -&gt; Mean: 0.0004 | Dynamic RMS Feature: 0.5649</code></pre></div><div class="run"><h3>Vibration level 0 %</h3><pre tabindex="0"><code>Window Complete -&gt; Mean: -0.0002 | Dynamic RMS Feature: 0.0000
+Window Complete -&gt; Mean: -0.0002 | Dynamic RMS Feature: 0.0000</code></pre></div></section><section id="wrong"><h2>When it goes wrong</h2><dl class="faq"><div><dt>The RMS is large when nothing vibrates</dt><dd>The mean is not being removed, so the offset is counted as vibration.</dd></div><div><dt>The RMS wobbles from block to block</dt><dd>The block does not hold a whole number of waves. Use a longer block, or average several results.</dd></div><div><dt>The RMS stays at 0</dt><dd>The sensor output is not connected to GPIO34, or the division was written with whole numbers.</dd></div><div><dt>A fast vibration looks slow</dt><dd>The signal is faster than half the sampling rate. This is aliasing. Sample faster.</dd></div></dl></section><section id="next"><h2>Go further</h2><ul><li>Add the peak value and the crest factor, which is peak divided by RMS.</li><li>Use a sliding window that moves 16 samples at a time.</li><li>Take the sample times from a hardware timer, as in Practicum 4, instead of <code>delay()</code>.</li></ul></section><section id="viva"><h2>Viva questions</h2><details><summary>Why normalise a signal?</summary><p>To remove offset and scale so later stages do not depend on sensor gain or DC level.</p></details><details><summary>Define RMS.</summary><p>The square root of the mean of the squared values.</p></details><details><summary>What is the time between samples at 100 Hz?</summary><p>10 ms.</p></details><details><summary>Why subtract the mean before computing RMS?</summary><p>The DC offset would otherwise be counted as vibration energy.</p></details><details><summary>What is the difference between block and sliding-window processing?</summary><p>Blocks do not overlap; a sliding window advances by fewer samples than its length so successive windows overlap.</p></details></section><section id="safety"><h2>Safety and references</h2><ul><li>Keep the laptop charged or on mains power before starting, and save your sketch and circuit often.</li><li>Use undamaged chargers and cables; keep food and liquids away from the laptop.</li><li>Sit with good posture and take short breaks during long simulation runs.</li><li>Before building on real hardware: disconnect power while wiring and check polarity of LEDs, diodes and capacitors.</li><li>ESP32 GPIO pins are 3.3 V only and must not be driven with 5 V; never draw more than about 12 mA from one pin.</li></ul><h3>References</h3><ul><li>ESP32 Technical Reference Manual and ESP32 Series Datasheet, Espressif Systems (docs.espressif.com).</li><li>Arduino language reference: https://www.arduino.cc/reference/en/</li><li>Lohit Embedded Studio help (Help tab) and the Info tab of this practicum.</li></ul></section><nav class="pn" aria-label="Other practicums"><a href="../practicum-12/"><span>Previous</span><b>12. FPGA counter → MCU bus</b></a><a href="../practicum-14/"><span>Next</span><b>14. Quantized inference</b></a></nav></article></main>
+<footer class="foot"><p><b>Created by AarushLohit</b></p><p>Tutorials for 25CS211 Embedded Systems. Program output on this site comes from the Lohit Embedded Studio simulator and engines, not from physical hardware. Ask your faculty before using it as your record.</p></footer></body></html>

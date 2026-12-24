@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practicum 4: Cold-chain node</title><meta name="description" content="Sample a temperature exactly once a second, and raise an alert above 8 °C."><link rel="canonical" href="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-4/">
+<meta property="og:title" content="Practicum 4: Cold-chain node"><meta property="og:description" content="Sample a temperature exactly once a second, and raise an alert above 8 °C."><meta property="og:type" content="article"><meta property="og:url" content="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-4/">
+<meta name="color-scheme" content="light dark"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css">
+<script>try{const t=localStorage.getItem('les-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script><script src="../site.js" defer></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="top"><a class="brand" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6"/><path d="M8.5 6v12h7.5" fill="none" stroke-width="3"/></svg><span>Lohit Embedded Studio</span></a><nav aria-label="Site"><a href="../#practicums">Practicums</a><a href="../ai/">AI prompts</a><a href="https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator">GitHub</a><button type="button" id="theme">Theme</button></nav></header>
+<main id="main" class="post"><div class="head"><p class="crumb"><a href="../#practicums">All practicums</a> / Practicum 4</p><h1>Cold-chain node</h1><p class="lede">Sample a temperature exactly once a second, and raise an alert above 8 °C.</p><svg class="signal-trace" viewBox="0 0 240 56" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g><path d="M0 25.63L2 24.92L4 24.24L6 23.58L8 22.94L10 22.33L12 21.74L14 21.17L16 20.65L18 20.15L20 19.68L22 19.25L24 18.86L26 18.5L28 18.18L30 17.91L32 17.67L34 17.47L36 17.32L38 17.21L40 17.15L42 17.12L44 17.14L46 17.22L48 17.32L50 17.47L52 17.68L54 17.92L56 18.19L58 18.51L60 18.88L62 19.27L64 19.71L66 20.18L68 20.69L70 21.22L72 21.79L74 22.38L76 22.99L78 23.64L80 24.3L82 24.98L84 25.68L86 26.38L88 27.11L90 27.84L92 28.56L94 29.3L96 30.03L98 30.76L100 31.48L102 32.19L104 32.89L106 33.57L108 34.24L110 34.89L112 35.51L114 36.11L116 36.68L118 37.22L120 37.73L122 38.2L124 38.64L126 39.05L128 39.41L130 39.74L132 40.02L134 40.26L136 40.46L138 40.63L140 40.74L142 40.81L144 40.84L146 40.83L148 40.76L150 40.67L152 40.53L154 40.36L156 40.13L158 39.88L160 39.59L162 39.27L164 38.91L166 38.53L168 38.1L170 37.66L172 37.2L174 36.71L176 36.2L178 35.68L180 35.14L182 34.59L184 34.02L186 33.46L188 32.9L190 32.32L192 31.75L194 31.18L196 30.62L198 30.07L200 29.52L202 28.99L204 28.47L206 27.97L208 27.49L210 27.03L212 26.59L214 26.18L216 25.78L218 25.42L220 25.08L222 24.77L224 24.49L226 24.23L228 24.01L230 23.81L232 23.65L234 23.51L236 23.4L238 23.33L240 23.28"></path><path d="M0 25.48L2 24.63L4 23.81L6 23.01L8 22.24L10 21.5L12 20.79L14 20.12L16 19.49L18 18.89L20 18.34L22 17.84L24 17.38L26 16.98L28 16.61L30 16.32L32 16.07L34 15.87L36 15.73L38 15.65L40 15.63L42 15.65L44 15.74L46 15.89L48 16.08L50 16.33L52 16.63L54 16.99L56 17.38L58 17.83L60 18.33L62 18.86L64 19.44L66 20.05L68 20.7L70 21.38L72 22.09L74 22.82L76 23.57L78 24.36L80 25.14L82 25.94L84 26.75L86 27.56L88 28.37L90 29.19L92 29.98L94 30.78L96 31.56L98 32.33L100 33.07L102 33.79L104 34.48L106 35.16L108 35.8L110 36.4L112 36.97L114 37.5L116 38L118 38.45L120 38.86L122 39.23L124 39.56L126 39.84L128 40.08L130 40.27L132 40.41L134 40.52L136 40.58L138 40.6L140 40.56L142 40.5L144 40.38L146 40.23L148 40.04L150 39.82L152 39.57L154 39.28L156 38.95L158 38.6L160 38.23L162 37.84L164 37.42L166 36.99L168 36.53L170 36.07L172 35.6L174 35.11L176 34.62L178 34.13L180 33.63L182 33.14L184 32.63L186 32.15L188 31.67L190 31.19L192 30.73L194 30.27L196 29.83L198 29.41L200 29L202 28.61L204 28.23L206 27.87L208 27.54L210 27.22L212 26.93L214 26.65L216 26.39L218 26.15L220 25.94L222 25.75L224 25.58L226 25.42L228 25.29L230 25.17L232 25.08L234 25L236 24.94L238 24.9L240 24.87" class="again"></path></g><path d="M-0.18 14.66Q118.76 15.05 240.61 14.2L239.31 14.21" class="ref"></path></svg>
+<dl class="facts"><div><dt>Board</dt><dd>ESP32 DevKit V1</dd></div><div><dt>Language</dt><dd>Arduino C++</dd></div></dl></div>
+<aside class="toc"><nav aria-label="On this page"><ul><li><a href="#learn">What you will learn</a></li><li><a href="#idea">The idea</a></li><li><a href="#circuit">The circuit</a></li><li><a href="#code">The code</a></li><li><a href="#walk">How the code works</a></li><li><a href="#sums">Check it by hand</a></li><li><a href="#try">Build it and test it</a></li><li><a href="#output">What you should see</a></li><li><a href="#second">Second build: two sensors on one I2C bus</a></li><li><a href="#wrong">When it goes wrong</a></li><li><a href="#next">Go further</a></li><li><a href="#viva">Viva questions</a></li><li><a href="#safety">Safety and references</a></li></ul></nav></aside>
+<article><div class="prompt"><h2>Ask an AI about this practicum</h2><p>This prompt gives ChatGPT, Claude or Gemini the circuit, the code, the expected output and the common mistakes. Paste it, then type your question at the end.</p><p class="row"><button type="button" class="btn solid" data-copy="agent-prompt">Copy agent prompt</button><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a><a class="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></p><details><summary>Read the prompt</summary><pre tabindex="0" id="agent-prompt">You are a patient embedded systems lab tutor. I am a student doing Practicum 4, &quot;Cold-chain node&quot;, in the course 25CS211 Embedded Systems. Everything you need is below. My question is at the very end.
+
+## How to help me
+- Use simple English and short steps. Explain any new term the first time you use it.
+- Work from the circuit and code below. Do not change pin numbers or parts without telling me and giving the reason.
+- If something is wrong, ask me for my serial output or what I see, then name the most likely cause first.
+- When you suggest a code change, show only the changed lines and say why. Give a full program only if I ask.
+- Help me understand it. If I ask for a viva practice, ask one question at a time and wait for my answer.
+- You cannot run the simulator. Never say that you tested something. Say what I should see and how I can check it.
+- If you are not sure, say so.
+
+## The tool
+I use Lohit Embedded Studio (LES), an offline desktop simulator created by AarushLohit.
+ESP32 sketches use the Arduino language. Circuits are stored as diagram.json (version 1, Wokwi-style). Output is simulated, not measured on hardware. FreeRTOS tasks, Bluetooth, web servers and LiquidCrystal_I2C are not supported.
+
+## Goal
+Sample the temperature sensor every second with a timer, print it as JSON and set an alert when the temperature is strictly above 8 °C.
+Sample a temperature exactly once a second, and raise an alert above 8 °C.
+
+## What I should learn
+- Configure a hardware timer to fire at a fixed rate (1 Hz).
+- Convert an ADC count to temperature with the sensor equation.
+- Raise an alert at an exact boundary (T &gt; 8 °C).
+- Produce well-formed JSON output.
+
+## Key ideas
+Vaccines and fresh food travel in a cold chain, where the usual upper limit is 8 °C. A monitor must take readings at a steady rate. If the loop uses `delay(1000)`, each pass takes one second plus the time spent working, and the readings slowly slip.
+A hardware timer counts on its own, whatever the program is doing. Here it counts one million ticks a second and calls a function every million ticks. That function only raises a flag, and the main loop does the work.
+The TMP36 sensor gives 10 mV per degree, with 0.5 V added so that it can show temperatures below zero. Turning volts into degrees is therefore (volts − 0.5) × 100.
+
+## Circuit
+Parts:
+- esp1: ESP32 DevKit V1 (wokwi-esp32-devkit-v1)
+- t1: TMP36 temperature sensor (500 mV + 10 mV/°C) (les-tmp36); temperature 4
+- r1: Resistor (wokwi-resistor); value 330
+- led1: LED (wokwi-led); color red
+- b1: BMP280 pressure/temperature (I2C) (les-bmp280); temperature 24, pressure 1013, address 0x76
+
+Wires:
+- t1:VCC to esp1:3V3 (red)
+- t1:GND to esp1:GND.1 (black)
+- t1:OUT to esp1:D34 (blue)
+- esp1:D13 to r1:1 (red)
+- r1:2 to led1:A (red)
+- led1:C to esp1:GND.1 (black)
+- b1:VCC to esp1:3V3 (red)
+- b1:GND to esp1:GND.2 (black)
+- b1:SDA to esp1:D21 (green)
+- b1:SCL to esp1:D22 (yellow)
+
+The TMP36 output goes to GPIO34, an analog input. The alert LED is on GPIO13 through a 330 Ω resistor.
+The circuit also contains a BMP280 on the I2C pins, GPIO21 and GPIO22. The first sketch starts the bus but does not read that sensor. The second sketch in this practicum does.
+
+## Code
+File: sketch.ino
+```cpp
+#include &lt;Wire.h&gt;
+
+const int ANALOG_TEMP_PIN = 34;
+const int ALERT_LED = 13;
+hw_timer_t *sampleTimer = NULL;
+volatile bool sampleFlag = false;
+
+void IRAM_ATTR onTimer() {
+  sampleFlag = true;
+}
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin();
+  pinMode(ALERT_LED, OUTPUT);
+
+  sampleTimer = timerBegin(1000000); // 1 MHz tick
+  timerAttachInterrupt(sampleTimer, &amp;onTimer);
+  timerAlarm(sampleTimer, 1000000, true, 0); // 1 second period
+}
+
+void loop() {
+  if (sampleFlag) {
+    sampleFlag = false;
+    int raw = analogRead(ANALOG_TEMP_PIN);
+    float voltage = (raw / 4095.0) * 3.3;
+    float tempC = (voltage - 0.5) * 100.0;
+
+    bool alert = (tempC &gt; 8.0);
+    digitalWrite(ALERT_LED, alert ? HIGH : LOW);
+
+    Serial.printf(&quot;{\&quot;node\&quot;:\&quot;CS-01\&quot;,\&quot;temp_c\&quot;:%.2f,\&quot;alert\&quot;:%s}\n&quot;,
+    tempC, alert ? &quot;true&quot; : &quot;false&quot;);
+  }
+}
+```
+
+## What each important line does
+- `volatile bool sampleFlag = false;`: The message from the timer to the loop. It is `volatile` because an interrupt changes it.
+- `sampleTimer = timerBegin(1000000); // 1 MHz tick`: Start a timer that ticks a million times a second. This is the form used by version 3 of the ESP32 Arduino core; version 2 takes different arguments.
+- `timerAlarm(sampleTimer, 1000000, true, 0); // 1 second period`: Fire after 1 000 000 ticks, which is one second, and repeat for ever.
+- `sampleFlag = false;`: Clear the flag first, then do the work. If the work ran long, the next tick would still be noticed.
+- `float voltage = (raw / 4095.0) * 3.3;`: Convert the count back to volts at the pin.
+- `bool alert = (tempC &gt; 8.0);`: Strictly above 8 °C. Exactly 8 °C is still acceptable.
+- `tempC, alert ? &quot;true&quot; : &quot;false&quot;);`: Print one line of JSON per sample. `true` and `false` have no quotes, so other programs read them as real true/false values.
+
+## Worked example
+- At 12 °C the TMP36 gives 0.5 + 12 × 0.01 = 0.62 V.
+- Count = 0.62 / 3.3 × 4095 = 769
+- Back again: (769 / 4095 × 3.3 − 0.5) × 100 = 11.97 °C
+- One count is worth 0.08 °C, so 11.97 instead of 12.00 is as close as this converter gets.
+
+## Known good output (recorded from the LES simulator)
+Sensor at 4 °C:
+```text
+{&quot;node&quot;:&quot;CS-01&quot;,&quot;temp_c&quot;:3.99,&quot;alert&quot;:false}
+{&quot;node&quot;:&quot;CS-01&quot;,&quot;temp_c&quot;:3.99,&quot;alert&quot;:false}
+{&quot;node&quot;:&quot;CS-01&quot;,&quot;temp_c&quot;:3.99,&quot;alert&quot;:false}
+```
+Sensor raised to 12 °C: alert:
+```text
+{&quot;node&quot;:&quot;CS-01&quot;,&quot;temp_c&quot;:11.97,&quot;alert&quot;:true}
+```
+
+## Second build: two sensors on one I2C bus
+I2C lets many chips share two wires: SDA carries the data and SCL carries the clock. Each chip has an address, and it answers only when it hears its own. The BMP280 (temperature and pressure) is at 0x76 and the SHT31 (temperature and humidity) is at 0x44.
+Both sensors connect to the same two pins. You do not need a separate wire for each chip.
+Parts:
+- esp1: ESP32 DevKit V1 (wokwi-esp32-devkit-v1)
+- b1: BMP280 pressure/temperature (I2C) (les-bmp280); temperature 24, pressure 1013, address 0x76
+- h1: SHT31 temperature/humidity (I2C) (les-sht31); temperature 24, humidity 55, address 0x44
+
+Wires:
+- b1:VCC to esp1:3V3 (red)
+- b1:GND to esp1:GND.2 (black)
+- b1:SDA to esp1:D21 (green)
+- b1:SCL to esp1:D22 (yellow)
+- h1:VCC to esp1:3V3 (red)
+- h1:GND to esp1:GND.2 (black)
+- h1:SDA to esp1:D21 (green)
+- h1:SCL to esp1:D22 (yellow)
+
+```cpp
+// Reads two I2C sensors on one bus (BMP280 at 0x76, SHT31 at 0x44) the way the Adafruit libraries do.
+// Change the temperature/humidity in the part's properties, or unplug SDA/SCL: begin() then fails, like real hardware.
+#include &lt;Wire.h&gt;
+#include &lt;Adafruit_BMP280.h&gt;
+#include &lt;Adafruit_SHT31.h&gt;
+
+Adafruit_BMP280 bmp;
+Adafruit_SHT31 sht31 = Adafruit_SHT31();
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin();
+  if (!bmp.begin(0x76)) Serial.println(&quot;BMP280 not found - check SDA/SCL wiring&quot;);
+  if (!sht31.begin(0x44)) Serial.println(&quot;SHT31 not found - check SDA/SCL wiring&quot;);
+}
+
+void loop() {
+  Serial.printf(&quot;BMP280: %.2f C  %.1f hPa | SHT31: %.2f C  %.1f %%RH\n&quot;, bmp.readTemperature(), bmp.readPressure() / 100.0, sht31.readTemperature(), sht31.readHumidity());
+  delay(1000);
+}
+```
+Both sensors wired:
+```text
+BMP280: 24.00 C  1013.0 hPa | SHT31: 24.00 C  55.0 %RH
+BMP280: 24.00 C  1013.0 hPa | SHT31: 24.00 C  55.0 %RH
+```
+BMP280 data wire (SDA) removed:
+```text
+BMP280 not found - check SDA/SCL wiring
+```
+
+## Common problems
+- The temperature reads about −50 °C: The pin is reading 0 V. The TMP36 output is not on GPIO34, or the sensor has no power.
+- The sketch does not compile on a real ESP32: You probably have version 2 of the ESP32 core. The calls `timerBegin(1000000)` and `timerAlarm()` need version 3.
+- The readings jump about on real hardware: The ESP32 converter is noisy. Average 16 readings per sample.
+- The alert flickers near 8 °C: Switch on above 8.0 °C and off below 7.5 °C.
+
+## Ideas for extending it
+- Add hysteresis to the alert.
+- Raise the alert only after the temperature has been high for five samples in a row.
+- Combine both sketches and print the TMP36 and BMP280 readings side by side.
+
+## Circuit file (diagram.json)
+```json
+{&quot;version&quot;:1,&quot;parts&quot;:[{&quot;type&quot;:&quot;wokwi-esp32-devkit-v1&quot;,&quot;id&quot;:&quot;esp1&quot;,&quot;top&quot;:0,&quot;left&quot;:0,&quot;attrs&quot;:{}},{&quot;type&quot;:&quot;les-tmp36&quot;,&quot;id&quot;:&quot;t1&quot;,&quot;top&quot;:-120,&quot;left&quot;:70,&quot;attrs&quot;:{&quot;temperature&quot;:&quot;4&quot;}},{&quot;type&quot;:&quot;wokwi-resistor&quot;,&quot;id&quot;:&quot;r1&quot;,&quot;top&quot;:-40,&quot;left&quot;:175,&quot;attrs&quot;:{&quot;value&quot;:&quot;330&quot;}},{&quot;type&quot;:&quot;wokwi-led&quot;,&quot;id&quot;:&quot;led1&quot;,&quot;top&quot;:-125,&quot;left&quot;:265,&quot;attrs&quot;:{&quot;color&quot;:&quot;red&quot;}},{&quot;type&quot;:&quot;les-bmp280&quot;,&quot;id&quot;:&quot;b1&quot;,&quot;top&quot;:200,&quot;left&quot;:20,&quot;attrs&quot;:{&quot;temperature&quot;:&quot;24&quot;,&quot;pressure&quot;:&quot;1013&quot;,&quot;address&quot;:&quot;0x76&quot;}}],&quot;connections&quot;:[[&quot;t1:VCC&quot;,&quot;esp1:3V3&quot;,&quot;red&quot;,[]],[&quot;t1:GND&quot;,&quot;esp1:GND.1&quot;,&quot;black&quot;,[]],[&quot;t1:OUT&quot;,&quot;esp1:D34&quot;,&quot;blue&quot;,[]],[&quot;esp1:D13&quot;,&quot;r1:1&quot;,&quot;red&quot;,[]],[&quot;r1:2&quot;,&quot;led1:A&quot;,&quot;red&quot;,[]],[&quot;led1:C&quot;,&quot;esp1:GND.1&quot;,&quot;black&quot;,[]],[&quot;b1:VCC&quot;,&quot;esp1:3V3&quot;,&quot;red&quot;,[]],[&quot;b1:GND&quot;,&quot;esp1:GND.2&quot;,&quot;black&quot;,[]],[&quot;b1:SDA&quot;,&quot;esp1:D21&quot;,&quot;green&quot;,[]],[&quot;b1:SCL&quot;,&quot;esp1:D22&quot;,&quot;yellow&quot;,[]]]}
+```
+
+## My question
+</pre></details></div><section id="learn"><h2>What you will learn</h2><ul><li>Configure a hardware timer to fire at a fixed rate (1 Hz).</li><li>Convert an ADC count to temperature with the sensor equation.</li><li>Raise an alert at an exact boundary (T &gt; 8 °C).</li><li>Produce well-formed JSON output.</li></ul></section><section id="idea"><h2>The idea</h2><p>Vaccines and fresh food travel in a cold chain, where the usual upper limit is 8 °C. A monitor must take readings at a steady rate. If the loop uses <code>delay(1000)</code>, each pass takes one second plus the time spent working, and the readings slowly slip.</p><p>A hardware timer counts on its own, whatever the program is doing. Here it counts one million ticks a second and calls a function every million ticks. That function only raises a flag, and the main loop does the work.</p><p>The TMP36 sensor gives 10 mV per degree, with 0.5 V added so that it can show temperatures below zero. Turning volts into degrees is therefore (volts − 0.5) × 100.</p></section><section id="circuit"><h2>The circuit</h2><figure class="paper"><svg class="circuit" viewBox="-34 -165 404 465" role="img" aria-label="Circuit for Exp 4 · Cold-chain node (timer + TMP36 + I2C)"><g transform="translate(0 0)"><rect width="330" height="120" rx="6" fill="#1b1f23" stroke="#444" stroke-width="1.5"></rect><rect x="26" y="26" width="86" height="68" rx="3" fill="#b0b0b0" stroke="#707070"></rect><text x="69" y="62" text-anchor="middle" font-size="9" fill="#333" font-weight="700">ESP32-WROOM</text><path d="M124 38h30v14h-30zM124 62h30v14h-30zM124 82h30v8h-30z" fill="none" stroke="#c9a227" stroke-width="1.4"></path><rect x="290" y="44" width="30" height="32" rx="3" fill="#cfd8dc" stroke="#546e7a"></rect><circle cx="274" cy="30" r="4" fill="#37474f"></circle><circle cx="274" cy="92" r="4" fill="#4caf50"></circle><text x="165" y="80" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">ESP32 DevKit</text><text x="324" y="92" text-anchor="end" font-size="8" fill="#9e9e9e">ESP32</text><text x="0" y="-8" class="part-label">esp1</text></g><g transform="translate(70 -120)"><path d="M10 34V14a25 14 0 0 1 50 0v20z" fill="#222" stroke="#555" stroke-width="1.2"></path><text x="35" y="30" text-anchor="middle" font-size="9" fill="#ddd">TMP36</text><line x1="15" y1="34" x2="15" y2="52" stroke="#b0b0b0" stroke-width="2"></line><line x1="35" y1="34" x2="35" y2="52" stroke="#b0b0b0" stroke-width="2"></line><line x1="55" y1="34" x2="55" y2="52" stroke="#b0b0b0" stroke-width="2"></line><g style="cursor:ew-resize"><rect x="4" y="74" width="62" height="16" fill="transparent"></rect><rect x="8" y="80" width="54" height="4" rx="2" fill="#8e8e93"></rect><circle cx="25.018181818181816" cy="82" r="6" fill="#ff9500" stroke="#fff" stroke-width="1.2"></circle></g><text x="35" y="96" text-anchor="middle" font-size="9" fill="var(--fg-2)" pointer-events="none" class="num">12°C</text><text x="0" y="-8" class="part-label">t1</text></g><g transform="translate(175 -40)"><line x1="0" y1="8" x2="80" y2="8" stroke="#b0b0b0" stroke-width="2"></line><rect x="14" y="1" width="52" height="14" rx="6" fill="#e8cfa0" stroke="#8d6e63" stroke-width="1"></rect><rect x="22" y="1" width="4.5" height="14" fill="#ff8a00"></rect><rect x="31" y="1" width="4.5" height="14" fill="#ff8a00"></rect><rect x="40" y="1" width="4.5" height="14" fill="#7b4a24"></rect><rect x="49" y="1" width="4.5" height="14" fill="#c9a227"></rect><text x="0" y="-8" class="part-label">r1 330 Ω</text></g><g transform="translate(265 -125)"><defs><radialGradient id="c4-glow-led1"><stop offset="0%" stop-color="#ff3b30" stop-opacity="0.9"></stop><stop offset="100%" stop-color="#ff3b30" stop-opacity="0"></stop></radialGradient></defs><circle cx="20" cy="20" r="27.11415237825741" fill="url(#c4-glow-led1)" opacity="0.6057076189128704"></circle><line x1="12" y1="36" x2="12" y2="56" stroke="#b0b0b0" stroke-width="2.4"></line><line x1="28" y1="34" x2="28" y2="56" stroke="#b0b0b0" stroke-width="2.4"></line><path d="M6 26a14 14 0 0 1 28 0v12H6z" fill="#ff3b30" fill-opacity="0.6650684285107917" stroke="#ffffff55" stroke-width="1.2"></path><rect x="4" y="34" width="32" height="5" rx="1.5" fill="#ff3b30" fill-opacity="0.9"></rect><ellipse cx="15" cy="17" rx="4" ry="6" fill="#fff" opacity="0.2650684285107917"></ellipse><text x="0" y="-8" class="part-label">led1</text></g><g transform="translate(20 200)"><rect x="2" y="4" width="66" height="54" rx="4" fill="#6a3fa0" stroke="#222" stroke-width="1.2"></rect><rect x="22" y="9" width="26" height="14" rx="2" fill="#c0c4c8"></rect><text x="35" y="19" text-anchor="middle" font-size="7" fill="#333">BMP280</text><circle cx="60" cy="12" r="3" fill="#4cff6a"></circle><text x="35" y="31" text-anchor="middle" font-size="7" fill="#fff" class="num">24°C · 1013 hPa</text><text x="35" y="40" text-anchor="middle" font-size="7" fill="#cfc" class="num">I2C 0x76</text><g style="cursor:ew-resize"><rect x="4" y="42" width="62" height="16" fill="transparent"></rect><rect x="8" y="48" width="54" height="4" rx="2" fill="#8e8e93"></rect><circle cx="35.647999999999996" cy="50" r="6" fill="#ff9500" stroke="#fff" stroke-width="1.2"></circle></g><text x="0" y="-8" class="part-label">b1</text></g><path d="M85 -68 C85 2 225 120 295 120" stroke="#e5484d" class="wire"></path><path d="M125 -68 C125 -1.3133638723879812 255 -66.68663612761202 255 0" stroke="#3a3a3c" class="wire"></path><path d="M105 -68 C105 -34.216537861705376 75 -33.783462138294624 75 0" stroke="#2f7bff" class="wire"></path><path d="M275 0 C275 -47.725108176024314 222.72510817602432 -32 175 -32" stroke="#e5484d" class="wire"></path><path d="M255 -32 C279 -32 277 -45 277 -69" stroke="#e5484d" class="wire"></path><path d="M293 -69 C293 -33.1946261939855 255 -35.8053738060145 255 0" stroke="#3a3a3c" class="wire"></path><path d="M32 200 C32 130 295 190 295 120" stroke="#e5484d" class="wire"></path><path d="M46 200 C46 130 275 190 275 120" stroke="#3a3a3c" class="wire"></path><path d="M60 200 C60 160.30852455324322 95 159.69147544675678 95 120" stroke="#2fb344" class="wire"></path><path d="M74 200 C74 159.54545454545456 35 160.45454545454544 35 120" stroke="#e0b400" class="wire"></path><g transform="translate(0 0)"><g><circle cx="15" cy="0" r="3.6" class="pin"></circle><text transform="translate(18 8) rotate(-90)" text-anchor="end" class="pin-label mcu">EN</text></g><g><circle cx="35" cy="0" r="3.6" class="pin"></circle><text transform="translate(38 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VP</text></g><g><circle cx="55" cy="0" r="3.6" class="pin"></circle><text transform="translate(58 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VN</text></g><g><circle cx="75" cy="0" r="3.6" class="pin used"></circle><text transform="translate(78 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D34</text></g><g><circle cx="95" cy="0" r="3.6" class="pin"></circle><text transform="translate(98 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D35</text></g><g><circle cx="115" cy="0" r="3.6" class="pin"></circle><text transform="translate(118 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D32</text></g><g><circle cx="135" cy="0" r="3.6" class="pin"></circle><text transform="translate(138 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D33</text></g><g><circle cx="155" cy="0" r="3.6" class="pin"></circle><text transform="translate(158 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D25</text></g><g><circle cx="175" cy="0" r="3.6" class="pin"></circle><text transform="translate(178 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D26</text></g><g><circle cx="195" cy="0" r="3.6" class="pin"></circle><text transform="translate(198 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D27</text></g><g><circle cx="215" cy="0" r="3.6" class="pin"></circle><text transform="translate(218 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D14</text></g><g><circle cx="235" cy="0" r="3.6" class="pin"></circle><text transform="translate(238 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D12</text></g><g><circle cx="255" cy="0" r="3.6" class="pin used"></circle><text transform="translate(258 8) rotate(-90)" text-anchor="end" class="pin-label mcu">G1</text></g><g><circle cx="275" cy="0" r="3.6" class="pin used"></circle><text transform="translate(278 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D13</text></g><g><circle cx="295" cy="0" r="3.6" class="pin"></circle><text transform="translate(298 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VIN</text></g><g><circle cx="15" cy="120" r="3.6" class="pin"></circle><text transform="translate(18 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D23</text></g><g><circle cx="35" cy="120" r="3.6" class="pin used"></circle><text transform="translate(38 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D22</text></g><g><circle cx="55" cy="120" r="3.6" class="pin"></circle><text transform="translate(58 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX0</text></g><g><circle cx="75" cy="120" r="3.6" class="pin"></circle><text transform="translate(78 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX0</text></g><g><circle cx="95" cy="120" r="3.6" class="pin used"></circle><text transform="translate(98 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D21</text></g><g><circle cx="115" cy="120" r="3.6" class="pin"></circle><text transform="translate(118 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D19</text></g><g><circle cx="135" cy="120" r="3.6" class="pin"></circle><text transform="translate(138 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D18</text></g><g><circle cx="155" cy="120" r="3.6" class="pin"></circle><text transform="translate(158 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D5</text></g><g><circle cx="175" cy="120" r="3.6" class="pin"></circle><text transform="translate(178 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX2</text></g><g><circle cx="195" cy="120" r="3.6" class="pin"></circle><text transform="translate(198 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX2</text></g><g><circle cx="215" cy="120" r="3.6" class="pin"></circle><text transform="translate(218 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D4</text></g><g><circle cx="235" cy="120" r="3.6" class="pin"></circle><text transform="translate(238 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D2</text></g><g><circle cx="255" cy="120" r="3.6" class="pin"></circle><text transform="translate(258 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D15</text></g><g><circle cx="275" cy="120" r="3.6" class="pin used"></circle><text transform="translate(278 112) rotate(-90)" text-anchor="start" class="pin-label mcu">G2</text></g><g><circle cx="295" cy="120" r="3.6" class="pin used"></circle><text transform="translate(298 112) rotate(-90)" text-anchor="start" class="pin-label mcu">3V3</text></g></g><g transform="translate(70 -120)"><g><circle cx="15" cy="52" r="3.6" class="pin used"></circle><text x="20" y="64" class="pin-label">VCC</text></g><g><circle cx="35" cy="52" r="3.6" class="pin used"></circle><text x="40" y="64" class="pin-label">OUT</text></g><g><circle cx="55" cy="52" r="3.6" class="pin used"></circle><text x="60" y="64" class="pin-label">GND</text></g></g><g transform="translate(175 -40)"><g><circle cx="0" cy="8" r="3.6" class="pin used"></circle><text x="5" y="11" class="pin-label">1</text></g><g><circle cx="80" cy="8" r="3.6" class="pin used"></circle><text x="85" y="11" class="pin-label">2</text></g></g><g transform="translate(265 -125)"><g><circle cx="12" cy="56" r="3.6" class="pin used"></circle><text x="17" y="68" class="pin-label">A</text></g><g><circle cx="28" cy="56" r="3.6" class="pin used"></circle><text x="33" y="68" class="pin-label">C</text></g></g><g transform="translate(20 200)"><g><circle cx="12" cy="0" r="3.6" class="pin used"></circle><text x="17" y="-6" class="pin-label">VCC</text></g><g><circle cx="26" cy="0" r="3.6" class="pin used"></circle><text x="31" y="-6" class="pin-label">GND</text></g><g><circle cx="40" cy="0" r="3.6" class="pin used"></circle><text x="45" y="-6" class="pin-label">SDA</text></g><g><circle cx="54" cy="0" r="3.6" class="pin used"></circle><text x="59" y="-6" class="pin-label">SCL</text></g></g></svg><figcaption>The circuit while the program is running. Labels match the tables below.</figcaption></figure><p>The TMP36 output goes to GPIO34, an analog input. The alert LED is on GPIO13 through a 330 Ω resistor.</p><p>The circuit also contains a BMP280 on the I2C pins, GPIO21 and GPIO22. The first sketch starts the bus but does not read that sensor. The second sketch in this practicum does.</p>
+<h3>Parts</h3><div class="scroll"><table class=""><thead><tr><th scope="col">Label</th><th scope="col">Part</th><th scope="col">Settings</th></tr></thead><tbody><tr><td>esp1</td><td>ESP32 DevKit V1</td><td>none</td></tr><tr><td>t1</td><td>TMP36 temperature sensor (500 mV + 10 mV/°C)</td><td>4 °C</td></tr><tr><td>r1</td><td>Resistor</td><td>330 Ω</td></tr><tr><td>led1</td><td>LED</td><td>red</td></tr><tr><td>b1</td><td>BMP280 pressure/temperature (I2C)</td><td>24 °C, 1013 hPa, address 0x76</td></tr></tbody></table></div><h3>Wiring</h3><div class="scroll"><table class=""><thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Wire</th></tr></thead><tbody><tr><td>t1 VCC</td><td>esp1 3V3</td><td>red</td></tr><tr><td>t1 GND</td><td>esp1 GND.1</td><td>black</td></tr><tr><td>t1 OUT</td><td>esp1 D34</td><td>blue</td></tr><tr><td>esp1 D13</td><td>r1 1</td><td>red</td></tr><tr><td>r1 2</td><td>led1 A</td><td>red</td></tr><tr><td>led1 C</td><td>esp1 GND.1</td><td>black</td></tr><tr><td>b1 VCC</td><td>esp1 3V3</td><td>red</td></tr><tr><td>b1 GND</td><td>esp1 GND.2</td><td>black</td></tr><tr><td>b1 SDA</td><td>esp1 D21</td><td>green</td></tr><tr><td>b1 SCL</td><td>esp1 D22</td><td>yellow</td></tr></tbody></table></div>
+<div class="row"><button type="button" class="btn" data-copy="dia-7">Copy circuit file</button><p class="hint">Paste it into the <b>diagram.json</b> tab in LES and press <b>Apply</b>.</p></div><pre hidden id="dia-7">{
+  &quot;version&quot;: 1,
+  &quot;parts&quot;: [
+    {
+      &quot;type&quot;: &quot;wokwi-esp32-devkit-v1&quot;,
+      &quot;id&quot;: &quot;esp1&quot;,
+      &quot;top&quot;: 0,
+      &quot;left&quot;: 0,
+      &quot;attrs&quot;: {}
+    },
+    {
+      &quot;type&quot;: &quot;les-tmp36&quot;,
+      &quot;id&quot;: &quot;t1&quot;,
+      &quot;top&quot;: -120,
+      &quot;left&quot;: 70,
+      &quot;attrs&quot;: {
+        &quot;temperature&quot;: &quot;4&quot;
+      }
+    },
+    {
+      &quot;type&quot;: &quot;wokwi-resistor&quot;,
+      &quot;id&quot;: &quot;r1&quot;,
+      &quot;top&quot;: -40,
+      &quot;left&quot;: 175,
+      &quot;attrs&quot;: {
+        &quot;value&quot;: &quot;330&quot;
+      }
+    },
+    {
+      &quot;type&quot;: &quot;wokwi-led&quot;,
+      &quot;id&quot;: &quot;led1&quot;,
+      &quot;top&quot;: -125,
+      &quot;left&quot;: 265,
+      &quot;attrs&quot;: {
+        &quot;color&quot;: &quot;red&quot;
+      }
+    },
+    {
+      &quot;type&quot;: &quot;les-bmp280&quot;,
+      &quot;id&quot;: &quot;b1&quot;,
+      &quot;top&quot;: 200,
+      &quot;left&quot;: 20,
+      &quot;attrs&quot;: {
+        &quot;temperature&quot;: &quot;24&quot;,
+        &quot;pressure&quot;: &quot;1013&quot;,
+        &quot;address&quot;: &quot;0x76&quot;
+      }
+    }
+  ],
+  &quot;connections&quot;: [
+    [
+      &quot;t1:VCC&quot;,
+      &quot;esp1:3V3&quot;,
+      &quot;red&quot;,
+      []
+    ],
+    [
+      &quot;t1:GND&quot;,
+      &quot;esp1:GND.1&quot;,
+      &quot;black&quot;,
+      []
+    ],
+    [
+      &quot;t1:OUT&quot;,
+      &quot;esp1:D34&quot;,
+      &quot;blue&quot;,
+      []
+    ],
+    [
+      &quot;esp1:D13&quot;,
+      &quot;r1:1&quot;,
+      &quot;red&quot;,
+      []
+    ],
+    [
+      &quot;r1:2&quot;,
+      &quot;led1:A&quot;,
+      &quot;red&quot;,
+      []
+    ],
+    [
+      &quot;led1:C&quot;,
+      &quot;esp1:GND.1&quot;,
+      &quot;black&quot;,
+      []
+    ],
+    [
+      &quot;b1:VCC&quot;,
+      &quot;esp1:3V3&quot;,
+      &quot;red&quot;,
+      []
+    ],
+    [
+      &quot;b1:GND&quot;,
+      &quot;esp1:GND.2&quot;,
+      &quot;black&quot;,
+      []
+    ],
+    [
+      &quot;b1:SDA&quot;,
+      &quot;esp1:D21&quot;,
+      &quot;green&quot;,
+      []
+    ],
+    [
+      &quot;b1:SCL&quot;,
+      &quot;esp1:D22&quot;,
+      &quot;yellow&quot;,
+      []
+    ]
+  ]
+}</pre></section><section id="code"><h2>The code</h2><figure class="file"><figcaption><span>sketch.ino</span><button type="button" class="btn" data-copy="code-8">Copy code</button></figcaption><pre tabindex="0" id="code-8"><code>#<b>include</b> &lt;Wire.h&gt;
+
+<b>const</b> <b>int</b> ANALOG_TEMP_PIN = 34;
+<b>const</b> <b>int</b> ALERT_LED = 13;
+hw_timer_t *sampleTimer = <b>NULL</b>;
+<b>volatile</b> <b>bool</b> sampleFlag = <b>false</b>;
+
+<b>void</b> IRAM_ATTR onTimer() {
+  sampleFlag = <b>true</b>;
+}
+
+<b>void</b> setup() {
+  Serial.begin(115200);
+  Wire.begin();
+  pinMode(ALERT_LED, OUTPUT);
+
+  sampleTimer = timerBegin(1000000); <i>// 1 MHz tick</i>
+  timerAttachInterrupt(sampleTimer, &amp;onTimer);
+  timerAlarm(sampleTimer, 1000000, <b>true</b>, 0); <i>// 1 second period</i>
+}
+
+<b>void</b> loop() {
+  <b>if</b> (sampleFlag) {
+    sampleFlag = <b>false</b>;
+    <b>int</b> raw = analogRead(ANALOG_TEMP_PIN);
+    <b>float</b> voltage = (raw / 4095.0) * 3.3;
+    <b>float</b> tempC = (voltage - 0.5) * 100.0;
+
+    <b>bool</b> alert = (tempC &gt; 8.0);
+    digitalWrite(ALERT_LED, alert ? HIGH : LOW);
+
+    Serial.printf(<s>&quot;{\&quot;node\&quot;:\&quot;CS-01\&quot;,\&quot;temp_c\&quot;:%.2f,\&quot;alert\&quot;:%s}\n&quot;</s>,
+    tempC, alert ? <s>&quot;true&quot;</s> : <s>&quot;false&quot;</s>);
+  }
+}</code></pre></figure></section><section id="walk"><h2>How the code works</h2><ol class="walk"><li><pre tabindex="0"><code><b>volatile</b> <b>bool</b> sampleFlag = <b>false</b>;</code></pre><p>The message from the timer to the loop. It is <code>volatile</code> because an interrupt changes it.</p></li><li><pre tabindex="0"><code>sampleTimer = timerBegin(1000000); <i>// 1 MHz tick</i></code></pre><p>Start a timer that ticks a million times a second. This is the form used by version 3 of the ESP32 Arduino core; version 2 takes different arguments.</p></li><li><pre tabindex="0"><code>timerAlarm(sampleTimer, 1000000, <b>true</b>, 0); <i>// 1 second period</i></code></pre><p>Fire after 1 000 000 ticks, which is one second, and repeat for ever.</p></li><li><pre tabindex="0"><code>sampleFlag = <b>false</b>;</code></pre><p>Clear the flag first, then do the work. If the work ran long, the next tick would still be noticed.</p></li><li><pre tabindex="0"><code><b>float</b> voltage = (raw / 4095.0) * 3.3;</code></pre><p>Convert the count back to volts at the pin.</p></li><li><pre tabindex="0"><code><b>bool</b> alert = (tempC &gt; 8.0);</code></pre><p>Strictly above 8 °C. Exactly 8 °C is still acceptable.</p></li><li><pre tabindex="0"><code>tempC, alert ? <s>&quot;true&quot;</s> : <s>&quot;false&quot;</s>);</code></pre><p>Print one line of JSON per sample. <code>true</code> and <code>false</code> have no quotes, so other programs read them as real true/false values.</p></li></ol></section><section id="sums"><h2>Check it by hand</h2><ol class="sums"><li>At 12 °C the TMP36 gives 0.5 + 12 × 0.01 = 0.62 V.</li><li>Count = 0.62 / 3.3 × 4095 = 769</li><li>Back again: (769 / 4095 × 3.3 − 0.5) × 100 = 11.97 °C</li><li>One count is worth 0.08 °C, so 11.97 instead of 12.00 is as close as this converter gets.</li></ol></section><section id="try"><h2>Build it and test it</h2><ol><li>On the Home screen, open the EXP 4 card and enter the code your teacher gave your batch. To build it yourself instead, choose “Blank · ESP32 DevKit V1”.</li><li>Add the parts and wires from the tables above, or paste the circuit file into the diagram.json tab.</li><li>Put the program in the sketch.ino tab.</li><li>Press Start with the sensor at 4 °C. One JSON line appears every second with <code>&quot;alert&quot;:false</code>.</li><li>Raise the sensor to 12 °C. The LED lights and the line says <code>&quot;alert&quot;:true</code>.</li><li>Move slowly through 8 °C and find the first reading that triggers the alert.</li></ol></section><section id="output"><h2>What you should see</h2><p class="hint">Recorded from the LES simulator. Your numbers can differ slightly.</p><div class="run"><h3>Sensor at 4 °C</h3><pre tabindex="0"><code>{&quot;node&quot;:&quot;CS-01&quot;,&quot;temp_c&quot;:3.99,&quot;alert&quot;:false}
+{&quot;node&quot;:&quot;CS-01&quot;,&quot;temp_c&quot;:3.99,&quot;alert&quot;:false}
+{&quot;node&quot;:&quot;CS-01&quot;,&quot;temp_c&quot;:3.99,&quot;alert&quot;:false}</code></pre></div><div class="run"><h3>Sensor raised to 12 °C: alert</h3><pre tabindex="0"><code>{&quot;node&quot;:&quot;CS-01&quot;,&quot;temp_c&quot;:11.97,&quot;alert&quot;:true}</code></pre></div></section><section id="second"><h2>Second build: two sensors on one I2C bus</h2><p>I2C lets many chips share two wires: SDA carries the data and SCL carries the clock. Each chip has an address, and it answers only when it hears its own. The BMP280 (temperature and pressure) is at 0x76 and the SHT31 (temperature and humidity) is at 0x44.</p><p>Both sensors connect to the same two pins. You do not need a separate wire for each chip.</p><figure class="paper"><svg class="circuit" viewBox="-34 -40 404 340" role="img" aria-label="Circuit for Exp 4 · I2C sensors (BMP280 + SHT31 library)"><g transform="translate(0 0)"><rect width="330" height="120" rx="6" fill="#1b1f23" stroke="#444" stroke-width="1.5"></rect><rect x="26" y="26" width="86" height="68" rx="3" fill="#b0b0b0" stroke="#707070"></rect><text x="69" y="62" text-anchor="middle" font-size="9" fill="#333" font-weight="700">ESP32-WROOM</text><path d="M124 38h30v14h-30zM124 62h30v14h-30zM124 82h30v8h-30z" fill="none" stroke="#c9a227" stroke-width="1.4"></path><rect x="290" y="44" width="30" height="32" rx="3" fill="#cfd8dc" stroke="#546e7a"></rect><circle cx="274" cy="30" r="4" fill="#37474f"></circle><circle cx="274" cy="92" r="4" fill="#4caf50"></circle><text x="165" y="80" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">ESP32 DevKit</text><text x="324" y="92" text-anchor="end" font-size="8" fill="#9e9e9e">ESP32</text><text x="0" y="-8" class="part-label">esp1</text></g><g transform="translate(20 200)"><rect x="2" y="4" width="66" height="54" rx="4" fill="#6a3fa0" stroke="#222" stroke-width="1.2"></rect><rect x="22" y="9" width="26" height="14" rx="2" fill="#c0c4c8"></rect><text x="35" y="19" text-anchor="middle" font-size="7" fill="#333">BMP280</text><circle cx="60" cy="12" r="3" fill="#4cff6a"></circle><text x="35" y="31" text-anchor="middle" font-size="7" fill="#fff" class="num">24°C · 1013 hPa</text><text x="35" y="40" text-anchor="middle" font-size="7" fill="#cfc" class="num">I2C 0x76</text><g style="cursor:ew-resize"><rect x="4" y="42" width="62" height="16" fill="transparent"></rect><rect x="8" y="48" width="54" height="4" rx="2" fill="#8e8e93"></rect><circle cx="35.647999999999996" cy="50" r="6" fill="#ff9500" stroke="#fff" stroke-width="1.2"></circle></g><text x="0" y="-8" class="part-label">b1</text></g><g transform="translate(120 200)"><rect x="2" y="4" width="66" height="54" rx="4" fill="#1f7a5c" stroke="#222" stroke-width="1.2"></rect><rect x="22" y="9" width="26" height="14" rx="2" fill="#c0c4c8"></rect><text x="35" y="19" text-anchor="middle" font-size="7" fill="#333">SHT31</text><circle cx="60" cy="12" r="3" fill="#4cff6a"></circle><text x="35" y="31" text-anchor="middle" font-size="7" fill="#fff" class="num">24°C · 55 %RH</text><text x="35" y="40" text-anchor="middle" font-size="7" fill="#cfc" class="num">I2C 0x44</text><g style="cursor:ew-resize"><rect x="4" y="42" width="62" height="16" fill="transparent"></rect><rect x="8" y="48" width="54" height="4" rx="2" fill="#8e8e93"></rect><circle cx="28.945454545454545" cy="50" r="6" fill="#ff9500" stroke="#fff" stroke-width="1.2"></circle></g><text x="0" y="-8" class="part-label">h1</text></g><path d="M32 200 C32 130 295 190 295 120" stroke="#e5484d" class="wire"></path><path d="M46 200 C46 130 275 190 275 120" stroke="#3a3a3c" class="wire"></path><path d="M60 200 C60 160.30852455324322 95 159.69147544675678 95 120" stroke="#2fb344" class="wire"></path><path d="M74 200 C74 159.54545454545456 35 160.45454545454544 35 120" stroke="#e0b400" class="wire"></path><path d="M132 200 C132 130 295 190 295 120" stroke="#e5484d" class="wire"></path><path d="M146 200 C146 131.0033537765592 275 188.9966462234408 275 120" stroke="#3a3a3c" class="wire"></path><path d="M160 200 C160 153.1465269816175 95 166.8534730183825 95 120" stroke="#2fb344" class="wire"></path><path d="M174 200 C174 130 35 190 35 120" stroke="#e0b400" class="wire"></path><g transform="translate(0 0)"><g><circle cx="15" cy="0" r="3.6" class="pin"></circle><text transform="translate(18 8) rotate(-90)" text-anchor="end" class="pin-label mcu">EN</text></g><g><circle cx="35" cy="0" r="3.6" class="pin"></circle><text transform="translate(38 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VP</text></g><g><circle cx="55" cy="0" r="3.6" class="pin"></circle><text transform="translate(58 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VN</text></g><g><circle cx="75" cy="0" r="3.6" class="pin"></circle><text transform="translate(78 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D34</text></g><g><circle cx="95" cy="0" r="3.6" class="pin"></circle><text transform="translate(98 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D35</text></g><g><circle cx="115" cy="0" r="3.6" class="pin"></circle><text transform="translate(118 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D32</text></g><g><circle cx="135" cy="0" r="3.6" class="pin"></circle><text transform="translate(138 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D33</text></g><g><circle cx="155" cy="0" r="3.6" class="pin"></circle><text transform="translate(158 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D25</text></g><g><circle cx="175" cy="0" r="3.6" class="pin"></circle><text transform="translate(178 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D26</text></g><g><circle cx="195" cy="0" r="3.6" class="pin"></circle><text transform="translate(198 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D27</text></g><g><circle cx="215" cy="0" r="3.6" class="pin"></circle><text transform="translate(218 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D14</text></g><g><circle cx="235" cy="0" r="3.6" class="pin"></circle><text transform="translate(238 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D12</text></g><g><circle cx="255" cy="0" r="3.6" class="pin"></circle><text transform="translate(258 8) rotate(-90)" text-anchor="end" class="pin-label mcu">G1</text></g><g><circle cx="275" cy="0" r="3.6" class="pin"></circle><text transform="translate(278 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D13</text></g><g><circle cx="295" cy="0" r="3.6" class="pin"></circle><text transform="translate(298 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VIN</text></g><g><circle cx="15" cy="120" r="3.6" class="pin"></circle><text transform="translate(18 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D23</text></g><g><circle cx="35" cy="120" r="3.6" class="pin used"></circle><text transform="translate(38 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D22</text></g><g><circle cx="55" cy="120" r="3.6" class="pin"></circle><text transform="translate(58 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX0</text></g><g><circle cx="75" cy="120" r="3.6" class="pin"></circle><text transform="translate(78 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX0</text></g><g><circle cx="95" cy="120" r="3.6" class="pin used"></circle><text transform="translate(98 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D21</text></g><g><circle cx="115" cy="120" r="3.6" class="pin"></circle><text transform="translate(118 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D19</text></g><g><circle cx="135" cy="120" r="3.6" class="pin"></circle><text transform="translate(138 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D18</text></g><g><circle cx="155" cy="120" r="3.6" class="pin"></circle><text transform="translate(158 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D5</text></g><g><circle cx="175" cy="120" r="3.6" class="pin"></circle><text transform="translate(178 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX2</text></g><g><circle cx="195" cy="120" r="3.6" class="pin"></circle><text transform="translate(198 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX2</text></g><g><circle cx="215" cy="120" r="3.6" class="pin"></circle><text transform="translate(218 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D4</text></g><g><circle cx="235" cy="120" r="3.6" class="pin"></circle><text transform="translate(238 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D2</text></g><g><circle cx="255" cy="120" r="3.6" class="pin"></circle><text transform="translate(258 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D15</text></g><g><circle cx="275" cy="120" r="3.6" class="pin used"></circle><text transform="translate(278 112) rotate(-90)" text-anchor="start" class="pin-label mcu">G2</text></g><g><circle cx="295" cy="120" r="3.6" class="pin used"></circle><text transform="translate(298 112) rotate(-90)" text-anchor="start" class="pin-label mcu">3V3</text></g></g><g transform="translate(20 200)"><g><circle cx="12" cy="0" r="3.6" class="pin used"></circle><text x="17" y="-6" class="pin-label">VCC</text></g><g><circle cx="26" cy="0" r="3.6" class="pin used"></circle><text x="31" y="-6" class="pin-label">GND</text></g><g><circle cx="40" cy="0" r="3.6" class="pin used"></circle><text x="45" y="-6" class="pin-label">SDA</text></g><g><circle cx="54" cy="0" r="3.6" class="pin used"></circle><text x="59" y="-6" class="pin-label">SCL</text></g></g><g transform="translate(120 200)"><g><circle cx="12" cy="0" r="3.6" class="pin used"></circle><text x="17" y="-6" class="pin-label">VCC</text></g><g><circle cx="26" cy="0" r="3.6" class="pin used"></circle><text x="31" y="-6" class="pin-label">GND</text></g><g><circle cx="40" cy="0" r="3.6" class="pin used"></circle><text x="45" y="-6" class="pin-label">SDA</text></g><g><circle cx="54" cy="0" r="3.6" class="pin used"></circle><text x="59" y="-6" class="pin-label">SCL</text></g></g></svg><figcaption>The circuit while the program is running. Labels match the tables below.</figcaption></figure>
+<h3>Parts</h3><div class="scroll"><table class=""><thead><tr><th scope="col">Label</th><th scope="col">Part</th><th scope="col">Settings</th></tr></thead><tbody><tr><td>esp1</td><td>ESP32 DevKit V1</td><td>none</td></tr><tr><td>b1</td><td>BMP280 pressure/temperature (I2C)</td><td>24 °C, 1013 hPa, address 0x76</td></tr><tr><td>h1</td><td>SHT31 temperature/humidity (I2C)</td><td>24 °C, 55 %RH, address 0x44</td></tr></tbody></table></div><h3>Wiring</h3><div class="scroll"><table class=""><thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Wire</th></tr></thead><tbody><tr><td>b1 VCC</td><td>esp1 3V3</td><td>red</td></tr><tr><td>b1 GND</td><td>esp1 GND.2</td><td>black</td></tr><tr><td>b1 SDA</td><td>esp1 D21</td><td>green</td></tr><tr><td>b1 SCL</td><td>esp1 D22</td><td>yellow</td></tr><tr><td>h1 VCC</td><td>esp1 3V3</td><td>red</td></tr><tr><td>h1 GND</td><td>esp1 GND.2</td><td>black</td></tr><tr><td>h1 SDA</td><td>esp1 D21</td><td>green</td></tr><tr><td>h1 SCL</td><td>esp1 D22</td><td>yellow</td></tr></tbody></table></div>
+<div class="row"><button type="button" class="btn" data-copy="dia-9">Copy circuit file</button><p class="hint">Paste it into the <b>diagram.json</b> tab in LES and press <b>Apply</b>.</p></div><pre hidden id="dia-9">{
+  &quot;version&quot;: 1,
+  &quot;parts&quot;: [
+    {
+      &quot;type&quot;: &quot;wokwi-esp32-devkit-v1&quot;,
+      &quot;id&quot;: &quot;esp1&quot;,
+      &quot;top&quot;: 0,
+      &quot;left&quot;: 0,
+      &quot;attrs&quot;: {}
+    },
+    {
+      &quot;type&quot;: &quot;les-bmp280&quot;,
+      &quot;id&quot;: &quot;b1&quot;,
+      &quot;top&quot;: 200,
+      &quot;left&quot;: 20,
+      &quot;attrs&quot;: {
+        &quot;temperature&quot;: &quot;24&quot;,
+        &quot;pressure&quot;: &quot;1013&quot;,
+        &quot;address&quot;: &quot;0x76&quot;
+      }
+    },
+    {
+      &quot;type&quot;: &quot;les-sht31&quot;,
+      &quot;id&quot;: &quot;h1&quot;,
+      &quot;top&quot;: 200,
+      &quot;left&quot;: 120,
+      &quot;attrs&quot;: {
+        &quot;temperature&quot;: &quot;24&quot;,
+        &quot;humidity&quot;: &quot;55&quot;,
+        &quot;address&quot;: &quot;0x44&quot;
+      }
+    }
+  ],
+  &quot;connections&quot;: [
+    [
+      &quot;b1:VCC&quot;,
+      &quot;esp1:3V3&quot;,
+      &quot;red&quot;,
+      []
+    ],
+    [
+      &quot;b1:GND&quot;,
+      &quot;esp1:GND.2&quot;,
+      &quot;black&quot;,
+      []
+    ],
+    [
+      &quot;b1:SDA&quot;,
+      &quot;esp1:D21&quot;,
+      &quot;green&quot;,
+      []
+    ],
+    [
+      &quot;b1:SCL&quot;,
+      &quot;esp1:D22&quot;,
+      &quot;yellow&quot;,
+      []
+    ],
+    [
+      &quot;h1:VCC&quot;,
+      &quot;esp1:3V3&quot;,
+      &quot;red&quot;,
+      []
+    ],
+    [
+      &quot;h1:GND&quot;,
+      &quot;esp1:GND.2&quot;,
+      &quot;black&quot;,
+      []
+    ],
+    [
+      &quot;h1:SDA&quot;,
+      &quot;esp1:D21&quot;,
+      &quot;green&quot;,
+      []
+    ],
+    [
+      &quot;h1:SCL&quot;,
+      &quot;esp1:D22&quot;,
+      &quot;yellow&quot;,
+      []
+    ]
+  ]
+}</pre><h3>Code</h3><figure class="file"><figcaption><span>sensors.ino</span><button type="button" class="btn" data-copy="code-10">Copy code</button></figcaption><pre tabindex="0" id="code-10"><code><i>// Reads two I2C sensors on one bus (BMP280 at 0x76, SHT31 at 0x44) the way the Adafruit libraries do.</i>
+<i>// Change the temperature/humidity in the part's properties, or unplug SDA/SCL: begin() then fails, like real hardware.</i>
+#<b>include</b> &lt;Wire.h&gt;
+#<b>include</b> &lt;Adafruit_BMP280.h&gt;
+#<b>include</b> &lt;Adafruit_SHT31.h&gt;
+
+Adafruit_BMP280 bmp;
+Adafruit_SHT31 sht31 = Adafruit_SHT31();
+
+<b>void</b> setup() {
+  Serial.begin(115200);
+  Wire.begin();
+  <b>if</b> (!bmp.begin(0x76)) Serial.println(<s>&quot;BMP280 not found - check SDA/SCL wiring&quot;</s>);
+  <b>if</b> (!sht31.begin(0x44)) Serial.println(<s>&quot;SHT31 not found - check SDA/SCL wiring&quot;</s>);
+}
+
+<b>void</b> loop() {
+  Serial.printf(<s>&quot;BMP280: %.2f C  %.1f hPa | SHT31: %.2f C  %.1f %%RH\n&quot;</s>, bmp.readTemperature(), bmp.readPressure() / 100.0, sht31.readTemperature(), sht31.readHumidity());
+  delay(1000);
+}</code></pre></figure><ol class="walk"><li><pre tabindex="0"><code><b>if</b> (!bmp.begin(0x76)) Serial.println(<s>&quot;BMP280 not found - check SDA/SCL wiring&quot;</s>);</code></pre><p><code>begin()</code> calls the address and checks for an answer. If nobody answers it returns false, and the program says so instead of printing wrong numbers.</p></li><li><pre tabindex="0"><code>bmp.readPressure() / 100.0</code></pre><p>The library returns pascals. Dividing by 100 gives hectopascals, the unit used in weather reports.</p></li></ol><div class="run"><h3>Both sensors wired</h3><pre tabindex="0"><code>BMP280: 24.00 C  1013.0 hPa | SHT31: 24.00 C  55.0 %RH
+BMP280: 24.00 C  1013.0 hPa | SHT31: 24.00 C  55.0 %RH</code></pre></div><div class="run"><h3>BMP280 data wire (SDA) removed</h3><pre tabindex="0"><code>BMP280 not found - check SDA/SCL wiring</code></pre></div></section><section id="wrong"><h2>When it goes wrong</h2><dl class="faq"><div><dt>The temperature reads about −50 °C</dt><dd>The pin is reading 0 V. The TMP36 output is not on GPIO34, or the sensor has no power.</dd></div><div><dt>The sketch does not compile on a real ESP32</dt><dd>You probably have version 2 of the ESP32 core. The calls <code>timerBegin(1000000)</code> and <code>timerAlarm()</code> need version 3.</dd></div><div><dt>The readings jump about on real hardware</dt><dd>The ESP32 converter is noisy. Average 16 readings per sample.</dd></div><div><dt>The alert flickers near 8 °C</dt><dd>Switch on above 8.0 °C and off below 7.5 °C.</dd></div></dl></section><section id="next"><h2>Go further</h2><ul><li>Add hysteresis to the alert.</li><li>Raise the alert only after the temperature has been high for five samples in a row.</li><li>Combine both sketches and print the TMP36 and BMP280 readings side by side.</li></ul></section><section id="viva"><h2>Viva questions</h2><details><summary>Why use a hardware timer instead of delay(1000)?</summary><p>The timer keeps a fixed period regardless of how long the rest of the loop takes, while delay() adds to the processing time.</p></details><details><summary>Write the conversion from an ADC count to temperature used here.</summary><p>T = (raw / 4095 × 3.3 − 0.5) × 100 °C.</p></details><details><summary>What makes a JSON line invalid?</summary><p>Missing quotes around keys, trailing commas, unbalanced braces or unquoted strings.</p></details><details><summary>What does “boundary tested” mean for the alert?</summary><p>The values just below, exactly at and just above the limit are tried to prove &gt; versus &gt;=.</p></details><details><summary>Why keep the timer ISR short?</summary><p>A long ISR blocks other interrupts and the main loop; set a flag and do the work outside it.</p></details></section><section id="safety"><h2>Safety and references</h2><ul><li>Keep the laptop charged or on mains power before starting, and save your sketch and circuit often.</li><li>Use undamaged chargers and cables; keep food and liquids away from the laptop.</li><li>Sit with good posture and take short breaks during long simulation runs.</li><li>Before building on real hardware: disconnect power while wiring and check polarity of LEDs, diodes and capacitors.</li><li>ESP32 GPIO pins are 3.3 V only and must not be driven with 5 V; never draw more than about 12 mA from one pin.</li></ul><h3>References</h3><ul><li>ESP32 Technical Reference Manual and ESP32 Series Datasheet, Espressif Systems (docs.espressif.com).</li><li>Arduino language reference: https://www.arduino.cc/reference/en/</li><li>Lohit Embedded Studio help (Help tab) and the Info tab of this practicum.</li></ul></section><nav class="pn" aria-label="Other practicums"><a href="../practicum-3/"><span>Previous</span><b>3. Energy meter with NVM</b></a><a href="../practicum-5/"><span>Next</span><b>5. I2C master + slave MCU</b></a></nav></article></main>
+<footer class="foot"><p><b>Created by AarushLohit</b></p><p>Tutorials for 25CS211 Embedded Systems. Program output on this site comes from the Lohit Embedded Studio simulator and engines, not from physical hardware. Ask your faculty before using it as your record.</p></footer></body></html>

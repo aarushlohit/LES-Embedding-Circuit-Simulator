@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practicum 14: Quantized inference</title><meta name="description" content="Run a tiny decision in 8-bit whole numbers, the way neural networks run on microcontrollers."><link rel="canonical" href="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-14/">
+<meta property="og:title" content="Practicum 14: Quantized inference"><meta property="og:description" content="Run a tiny decision in 8-bit whole numbers, the way neural networks run on microcontrollers."><meta property="og:type" content="article"><meta property="og:url" content="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-14/">
+<meta name="color-scheme" content="light dark"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css">
+<script>try{const t=localStorage.getItem('les-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script><script src="../site.js" defer></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="top"><a class="brand" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6"/><path d="M8.5 6v12h7.5" fill="none" stroke-width="3"/></svg><span>Lohit Embedded Studio</span></a><nav aria-label="Site"><a href="../#practicums">Practicums</a><a href="../ai/">AI prompts</a><a href="https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator">GitHub</a><button type="button" id="theme">Theme</button></nav></header>
+<main id="main" class="post"><div class="head"><p class="crumb"><a href="../#practicums">All practicums</a> / Practicum 14</p><h1>Quantized inference</h1><p class="lede">Run a tiny decision in 8-bit whole numbers, the way neural networks run on microcontrollers.</p><svg class="signal-trace" viewBox="0 0 240 56" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g><path d="M0.64 29.9Q5.25 30.06 10.54 29.77L9.98 29.78Q10.12 27.76 9.91 25.1L9.91 25.36Q14.86 25.47 20.13 24.7L19.55 24.74Q19.59 22.13 19.33 18.77L19.34 19.11Q24.76 20.1 30.64 20.57L30 20.48Q29.58 17.8 29.47 15.18L29.5 15.48Q35.21 15.41 40.63 14.29L40 14.36Q40.27 11.84 40.37 8.84L40.35 9.15Q65.31 9.88 91.59 9.66L90.29 9.65Q89.96 12.22 89.63 15.13L89.67 14.82Q94.83 14.93 100.24 14.72L99.64 14.72Q100.09 17.22 100.58 20.35L100.52 20.03Q105.22 20.34 110.17 20.07L109.62 20.07Q110.06 22.52 110.52 25.19L110.47 24.9Q114.98 24.73 120.29 24.28L119.74 24.32Q120.09 27.67 120.73 30.93L120.67 30.56Q124.87 30.02 129.92 29.41L129.39 29.47Q129.89 32.56 130.55 36.11L130.49 35.74Q134.54 35.17 139.87 35.23L139.34 35.26Q140.06 37.71 140.37 40.41L140.32 40.12Q150.2 40.09 160.6 39.64L159.45 39.67Q159.11 42.98 159.29 46.24L159.3 45.87Q169.69 45.94 181.42 45.35L180.17 45.38Q180 47.63 179.84 50.02L179.86 49.76Q184.39 50.07 189.87 50.46L189.3 50.42Q189.66 47.25 190.16 44.1L190.11 44.45Q199.58 44.56 211.12 44.17L209.93 44.19Q209.79 42.03 209.84 39.47L209.84 39.73Q219.8 40.59 231.35 39.44L230.14 39.46Q230 37.55 229.55 35.54L229.58 35.76Q234.59 35.43 240.43 35.63L239.82 35.63"></path><path d="M-0.31 29.14Q5.24 29.24 11.37 29.7L10.4 29.66Q10.35 27.36 9.52 23.81L9.59 24.29Q14.29 25.58 21.3 25.61L20.33 25.5Q20.44 23.21 19.85 19.96L19.89 20.42Q25.5 20.17 30.91 20.82L30 20.79Q30.23 18.72 30.64 15.77L30.59 16.18Q35.29 14.54 40.15 13.45L39.36 13.68Q39.32 12 39.2 9.79L39.21 10.11Q66.33 10.1 92.51 10.85L90.56 10.82Q90.54 13.69 89.8 16.32L89.86 15.87Q95.23 15.15 101.5 14.71L100.54 14.81Q100.48 17.46 100.85 20.77L100.82 20.27Q106.07 20.94 110.85 20.55L110.02 20.53Q110.56 23.16 110.57 25.88L110.53 25.44Q115.28 25.4 121.22 23.9L120.33 24.03Q119.75 27.44 119.77 31.49L119.82 30.87Q125.78 30.43 131.37 30.24L130.41 30.3Q130.32 32.56 130.89 36.01L130.85 35.54Q135.75 35.98 141.75 36.08L140.85 36.03Q140.39 38.49 140.24 41.19L140.29 40.77Q151.02 40.83 162.57 41.15L160.73 41.12Q159.94 42.6 159.08 44.34L159.22 44.08Q169.98 43.57 181.13 44.07L179.32 44.08Q179.9 46.46 179.74 49.7L179.7 49.24Q185.32 49.17 191.49 50.1L190.52 50.03Q190.75 47.98 190.87 45.08L190.84 45.49Q200.88 46.26 210.86 44.7L209.21 44.77Q209.7 42.62 210.07 39.9L210 40.3Q219.89 39.93 232.23 38.76L230.39 38.88Q230.42 37.17 230.51 34.91L230.5 35.23Q236.22 35.25 241.73 35.25L240.8 35.25" class="again"></path></g></svg>
+<dl class="facts"><div><dt>Board</dt><dd>ESP32 DevKit V1</dd></div><div><dt>Language</dt><dd>Arduino C++</dd></div></dl></div>
+<aside class="toc"><nav aria-label="On this page"><ul><li><a href="#learn">What you will learn</a></li><li><a href="#idea">The idea</a></li><li><a href="#circuit">The circuit</a></li><li><a href="#code">The code</a></li><li><a href="#walk">How the code works</a></li><li><a href="#sums">Check it by hand</a></li><li><a href="#try">Build it and test it</a></li><li><a href="#output">What you should see</a></li><li><a href="#wrong">When it goes wrong</a></li><li><a href="#next">Go further</a></li><li><a href="#viva">Viva questions</a></li><li><a href="#limits">What this simulation does not show</a></li><li><a href="#safety">Safety and references</a></li></ul></nav></aside>
+<article><div class="prompt"><h2>Ask an AI about this practicum</h2><p>This prompt gives ChatGPT, Claude or Gemini the circuit, the code, the expected output and the common mistakes. Paste it, then type your question at the end.</p><p class="row"><button type="button" class="btn solid" data-copy="agent-prompt">Copy agent prompt</button><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a><a class="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></p><details><summary>Read the prompt</summary><pre tabindex="0" id="agent-prompt">You are a patient embedded systems lab tutor. I am a student doing Practicum 14, &quot;Quantized inference&quot;, in the course 25CS211 Embedded Systems. Everything you need is below. My question is at the very end.
+
+## How to help me
+- Use simple English and short steps. Explain any new term the first time you use it.
+- Work from the circuit and code below. Do not change pin numbers or parts without telling me and giving the reason.
+- If something is wrong, ask me for my serial output or what I see, then name the most likely cause first.
+- When you suggest a code change, show only the changed lines and say why. Give a full program only if I ask.
+- Help me understand it. If I ask for a viva practice, ask one question at a time and wait for my answer.
+- You cannot run the simulator. Never say that you tested something. Say what I should see and how I can check it.
+- If you are not sure, say so.
+
+## The tool
+I use Lohit Embedded Studio (LES), an offline desktop simulator created by AarushLohit.
+ESP32 sketches use the Arduino language. Circuits are stored as diagram.json (version 1, Wokwi-style). Output is simulated, not measured on hardware. FreeRTOS tasks, Bluetooth, web servers and LiquidCrystal_I2C are not supported.
+Limits: No trained neural network runs in this sketch, and the TensorFlow Lite conversion on the PC is not part of the simulation.
+
+## Goal
+Convert a small neural network to a full-INT8 model and compare its size, latency, accuracy and quantisation error with the float model.
+Run a tiny decision in 8-bit whole numbers, the way neural networks run on microcontrollers.
+
+## What I should learn
+- Explain what scale and zero-point mean.
+- Convert a decimal value to int8 and back.
+- Predict the size of the rounding error.
+- Tell the difference between a fixed rule and a trained model.
+
+## Key ideas
+Neural networks are trained with 32-bit decimal numbers. A microcontroller has little memory, and it is faster with small whole numbers. Quantisation stores each value in 8 bits, which cuts the size to a quarter.
+The rule is: whole number = value / scale + zero-point, rounded. The scale is the size of one step. Here it is 0.007843, which is 2 / 255, so the range from −1 to +1 fits into 255 steps.
+Be clear about what this sketch is. It quantises two real inputs correctly, but the “network” is one fixed comparison, not a trained model. It teaches the number format and how to time the calculation. Training and converting a real model happens on a PC with TensorFlow Lite.
+
+## Circuit
+Parts:
+- esp1: ESP32 DevKit V1 (wokwi-esp32-devkit-v1)
+- pot1: Potentiometer (wokwi-potentiometer); value 800
+- pot2: Potentiometer (wokwi-potentiometer); value 300
+
+Wires:
+- pot1:VCC to esp1:3V3 (red)
+- pot1:GND to esp1:GND.1 (black)
+- pot1:SIG to esp1:D34 (blue)
+- pot2:VCC to esp1:3V3 (red)
+- pot2:GND to esp1:GND.1 (black)
+- pot2:SIG to esp1:D35 (purple)
+
+Two potentiometers act as the two inputs of the model, on GPIO34 and GPIO35. Each one connects between 3.3 V and ground, with its middle pin going to the ESP32.
+
+## Code
+File: sketch.ino
+```cpp
+#include &lt;Arduino.h&gt;
+
+const float INPUT_SCALE = 0.007843f;
+const int8_t INPUT_ZERO_POINT = 0;
+
+int8_t quantizeFloat(float val) {
+  int32_t q = round(val / INPUT_SCALE) + INPUT_ZERO_POINT;
+  return (int8_t)constrain(q, -128, 127);
+}
+
+void setup() {
+  Serial.begin(115200);
+}
+
+void loop() {
+  float feat1 = (analogRead(34) / 4095.0) * 2.0 - 1.0;
+  float feat2 = (analogRead(35) / 4095.0) * 2.0 - 1.0;
+
+  unsigned long t0 = micros();
+  int8_t q_in[2] = {quantizeFloat(feat1), quantizeFloat(feat2)};
+  int8_t q_score = (abs(q_in[0]) + abs(q_in[1])) &gt; 90 ? 110 : -100;
+  unsigned long inferTime = micros() - t0;
+
+  Serial.printf(&quot;Quantized Input: [%d, %d] | Output Score: %d | Latency: %lu us\n&quot;,
+  q_in[0], q_in[1], q_score, inferTime);
+  delay(500);
+}
+```
+
+## What each important line does
+- `const float INPUT_SCALE = 0.007843f;`: The real value of one step. A smaller scale gives finer steps but covers a smaller range.
+- `int32_t q = round(val / INPUT_SCALE) + INPUT_ZERO_POINT;`: Divide by the step size and round to the nearest whole number. It uses 32 bits here, so an over-large result is not lost yet.
+- `return (int8_t)constrain(q, -128, 127);`: Clamp to the int8 range before converting. Without this, 128 would wrap round to −128.
+- `float feat1 = (analogRead(34) / 4095.0) * 2.0 - 1.0;`: Rescale the reading to the range −1 to +1 that the model expects.
+- `int8_t q_score = (abs(q_in[0]) + abs(q_in[1])) &gt; 90 ? 110 : -100;`: The stand-in for the network: if the two inputs are large enough together, give a high score, otherwise a low one.
+- `unsigned long inferTime = micros() - t0;`: Measure how long the calculation took. In LES this is simulator time, not the speed of a real chip.
+
+## Worked example
+- The first potentiometer is at 800: value = 800 / 1023 × 2 − 1 = 0.564
+- 0.564 / 0.007843 = 71.9, which rounds to 72.
+- Back again: 72 × 0.007843 = 0.565, an error of 0.001.
+- The error can never be more than half a step, about 0.004.
+- 72 + 53 = 125, which is above 90, so the score is 110.
+
+## Known good output (recorded from the LES simulator)
+Potentiometers at 800 and 300:
+```text
+Quantized Input: [72, -53] | Output Score: 110 | Latency: 15 us
+```
+Both potentiometers centred at 512:
+```text
+Quantized Input: [0, 0] | Output Score: -100 | Latency: 15 us
+```
+First potentiometer turned to 0:
+```text
+Quantized Input: [-128, 0] | Output Score: 110 | Latency: 15 us
+```
+
+## Common problems
+- A large positive input turns negative: The value was not clamped before it was converted to int8.
+- Both inputs are always −128: The pins read 0. Check the potentiometers’ middle pins and their 3.3 V supply.
+- The latency differs from a friend’s: It is measured in simulator time and depends on the engine. Do not report it as a hardware result.
+- The score has only two values: That is correct for this sketch. The rule can only answer 110 or −100.
+
+## Ideas for extending it
+- Convert the int8 value back to a decimal and print the error.
+- Make the scale ten times larger and see how coarse the steps become.
+- Replace the rule with two weights and a bias in int8, and add up the products in an int32.
+
+## Circuit file (diagram.json)
+```json
+{&quot;version&quot;:1,&quot;parts&quot;:[{&quot;type&quot;:&quot;wokwi-esp32-devkit-v1&quot;,&quot;id&quot;:&quot;esp1&quot;,&quot;top&quot;:0,&quot;left&quot;:0,&quot;attrs&quot;:{}},{&quot;type&quot;:&quot;wokwi-potentiometer&quot;,&quot;id&quot;:&quot;pot1&quot;,&quot;top&quot;:-130,&quot;left&quot;:40,&quot;attrs&quot;:{&quot;value&quot;:&quot;800&quot;}},{&quot;type&quot;:&quot;wokwi-potentiometer&quot;,&quot;id&quot;:&quot;pot2&quot;,&quot;top&quot;:-130,&quot;left&quot;:160,&quot;attrs&quot;:{&quot;value&quot;:&quot;300&quot;}}],&quot;connections&quot;:[[&quot;pot1:VCC&quot;,&quot;esp1:3V3&quot;,&quot;red&quot;,[]],[&quot;pot1:GND&quot;,&quot;esp1:GND.1&quot;,&quot;black&quot;,[]],[&quot;pot1:SIG&quot;,&quot;esp1:D34&quot;,&quot;blue&quot;,[]],[&quot;pot2:VCC&quot;,&quot;esp1:3V3&quot;,&quot;red&quot;,[]],[&quot;pot2:GND&quot;,&quot;esp1:GND.1&quot;,&quot;black&quot;,[]],[&quot;pot2:SIG&quot;,&quot;esp1:D35&quot;,&quot;purple&quot;,[]]]}
+```
+
+## My question
+</pre></details></div><section id="learn"><h2>What you will learn</h2><ul><li>Explain what scale and zero-point mean.</li><li>Convert a decimal value to int8 and back.</li><li>Predict the size of the rounding error.</li><li>Tell the difference between a fixed rule and a trained model.</li></ul></section><section id="idea"><h2>The idea</h2><p>Neural networks are trained with 32-bit decimal numbers. A microcontroller has little memory, and it is faster with small whole numbers. Quantisation stores each value in 8 bits, which cuts the size to a quarter.</p><p>The rule is: whole number = value / scale + zero-point, rounded. The scale is the size of one step. Here it is 0.007843, which is 2 / 255, so the range from −1 to +1 fits into 255 steps.</p><p>Be clear about what this sketch is. It quantises two real inputs correctly, but the “network” is one fixed comparison, not a trained model. It teaches the number format and how to time the calculation. Training and converting a real model happens on a PC with TensorFlow Lite.</p></section><section id="circuit"><h2>The circuit</h2><figure class="paper"><svg class="circuit" viewBox="-34 -170 404 330" role="img" aria-label="Circuit for Exp 14 · Quantized inference (int8)"><g transform="translate(0 0)"><rect width="330" height="120" rx="6" fill="#1b1f23" stroke="#444" stroke-width="1.5"></rect><rect x="26" y="26" width="86" height="68" rx="3" fill="#b0b0b0" stroke="#707070"></rect><text x="69" y="62" text-anchor="middle" font-size="9" fill="#333" font-weight="700">ESP32-WROOM</text><path d="M124 38h30v14h-30zM124 62h30v14h-30zM124 82h30v8h-30z" fill="none" stroke="#c9a227" stroke-width="1.4"></path><rect x="290" y="44" width="30" height="32" rx="3" fill="#cfd8dc" stroke="#546e7a"></rect><circle cx="274" cy="30" r="4" fill="#37474f"></circle><circle cx="274" cy="92" r="4" fill="#4caf50"></circle><text x="165" y="80" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">ESP32 DevKit</text><text x="324" y="92" text-anchor="end" font-size="8" fill="#9e9e9e">ESP32</text><text x="0" y="-8" class="part-label">esp1</text></g><g transform="translate(40 -130)"><rect x="6" y="4" width="68" height="58" rx="6" fill="#2d5da8" stroke="#1b3a6e" stroke-width="1.2"></rect><circle cx="40" cy="30" r="22" fill="#e5e7ea" stroke="#8e8e93" stroke-width="2" style="cursor:grab"></circle><g transform="rotate(76.14369501466274 40 30)" pointer-events="none"><line x1="40" y1="30" x2="40" y2="11" stroke="#d32f2f" stroke-width="3.5" stroke-linecap="round"></line><circle cx="40" cy="30" r="3" fill="#555"></circle></g><text x="78" y="-8" text-anchor="end" font-size="10" fill="var(--fg-2)" pointer-events="none" class="num">800</text><text x="0" y="-8" class="part-label">pot1</text></g><g transform="translate(160 -130)"><rect x="6" y="4" width="68" height="58" rx="6" fill="#2d5da8" stroke="#1b3a6e" stroke-width="1.2"></rect><circle cx="40" cy="30" r="22" fill="#e5e7ea" stroke="#8e8e93" stroke-width="2" style="cursor:grab"></circle><g transform="rotate(-55.82111436950146 40 30)" pointer-events="none"><line x1="40" y1="30" x2="40" y2="11" stroke="#d32f2f" stroke-width="3.5" stroke-linecap="round"></line><circle cx="40" cy="30" r="3" fill="#555"></circle></g><text x="78" y="-8" text-anchor="end" font-size="10" fill="var(--fg-2)" pointer-events="none" class="num">300</text><text x="0" y="-8" class="part-label">pot2</text></g><path d="M100 -60 C100 10 225 120 295 120" stroke="#e5484d" class="wire"></path><path d="M60 -60 C60 10 255 -70 255 0" stroke="#3a3a3c" class="wire"></path><path d="M80 -60 C80 -32.63273959365388 75 -27.36726040634612 75 0" stroke="#2f7bff" class="wire"></path><path d="M220 -60 C220 10 295 50 295 120" stroke="#e5484d" class="wire"></path><path d="M180 -60 C180 -16.34233474477604 255 -43.65766525522396 255 0" stroke="#3a3a3c" class="wire"></path><path d="M200 -60 C200 -5.030060807055349 95 -54.96993919294465 95 0" stroke="#9b59b6" class="wire"></path><g transform="translate(0 0)"><g><circle cx="15" cy="0" r="3.6" class="pin"></circle><text transform="translate(18 8) rotate(-90)" text-anchor="end" class="pin-label mcu">EN</text></g><g><circle cx="35" cy="0" r="3.6" class="pin"></circle><text transform="translate(38 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VP</text></g><g><circle cx="55" cy="0" r="3.6" class="pin"></circle><text transform="translate(58 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VN</text></g><g><circle cx="75" cy="0" r="3.6" class="pin used"></circle><text transform="translate(78 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D34</text></g><g><circle cx="95" cy="0" r="3.6" class="pin used"></circle><text transform="translate(98 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D35</text></g><g><circle cx="115" cy="0" r="3.6" class="pin"></circle><text transform="translate(118 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D32</text></g><g><circle cx="135" cy="0" r="3.6" class="pin"></circle><text transform="translate(138 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D33</text></g><g><circle cx="155" cy="0" r="3.6" class="pin"></circle><text transform="translate(158 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D25</text></g><g><circle cx="175" cy="0" r="3.6" class="pin"></circle><text transform="translate(178 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D26</text></g><g><circle cx="195" cy="0" r="3.6" class="pin"></circle><text transform="translate(198 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D27</text></g><g><circle cx="215" cy="0" r="3.6" class="pin"></circle><text transform="translate(218 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D14</text></g><g><circle cx="235" cy="0" r="3.6" class="pin"></circle><text transform="translate(238 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D12</text></g><g><circle cx="255" cy="0" r="3.6" class="pin used"></circle><text transform="translate(258 8) rotate(-90)" text-anchor="end" class="pin-label mcu">G1</text></g><g><circle cx="275" cy="0" r="3.6" class="pin"></circle><text transform="translate(278 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D13</text></g><g><circle cx="295" cy="0" r="3.6" class="pin"></circle><text transform="translate(298 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VIN</text></g><g><circle cx="15" cy="120" r="3.6" class="pin"></circle><text transform="translate(18 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D23</text></g><g><circle cx="35" cy="120" r="3.6" class="pin"></circle><text transform="translate(38 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D22</text></g><g><circle cx="55" cy="120" r="3.6" class="pin"></circle><text transform="translate(58 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX0</text></g><g><circle cx="75" cy="120" r="3.6" class="pin"></circle><text transform="translate(78 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX0</text></g><g><circle cx="95" cy="120" r="3.6" class="pin"></circle><text transform="translate(98 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D21</text></g><g><circle cx="115" cy="120" r="3.6" class="pin"></circle><text transform="translate(118 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D19</text></g><g><circle cx="135" cy="120" r="3.6" class="pin"></circle><text transform="translate(138 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D18</text></g><g><circle cx="155" cy="120" r="3.6" class="pin"></circle><text transform="translate(158 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D5</text></g><g><circle cx="175" cy="120" r="3.6" class="pin"></circle><text transform="translate(178 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX2</text></g><g><circle cx="195" cy="120" r="3.6" class="pin"></circle><text transform="translate(198 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX2</text></g><g><circle cx="215" cy="120" r="3.6" class="pin"></circle><text transform="translate(218 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D4</text></g><g><circle cx="235" cy="120" r="3.6" class="pin"></circle><text transform="translate(238 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D2</text></g><g><circle cx="255" cy="120" r="3.6" class="pin"></circle><text transform="translate(258 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D15</text></g><g><circle cx="275" cy="120" r="3.6" class="pin"></circle><text transform="translate(278 112) rotate(-90)" text-anchor="start" class="pin-label mcu">G2</text></g><g><circle cx="295" cy="120" r="3.6" class="pin used"></circle><text transform="translate(298 112) rotate(-90)" text-anchor="start" class="pin-label mcu">3V3</text></g></g><g transform="translate(40 -130)"><g><circle cx="20" cy="70" r="3.6" class="pin used"></circle><text x="25" y="82" class="pin-label">GND</text></g><g><circle cx="40" cy="70" r="3.6" class="pin used"></circle><text x="45" y="82" class="pin-label">SIG</text></g><g><circle cx="60" cy="70" r="3.6" class="pin used"></circle><text x="65" y="82" class="pin-label">VCC</text></g></g><g transform="translate(160 -130)"><g><circle cx="20" cy="70" r="3.6" class="pin used"></circle><text x="25" y="82" class="pin-label">GND</text></g><g><circle cx="40" cy="70" r="3.6" class="pin used"></circle><text x="45" y="82" class="pin-label">SIG</text></g><g><circle cx="60" cy="70" r="3.6" class="pin used"></circle><text x="65" y="82" class="pin-label">VCC</text></g></g></svg><figcaption>The circuit while the program is running. Labels match the tables below.</figcaption></figure><p>Two potentiometers act as the two inputs of the model, on GPIO34 and GPIO35. Each one connects between 3.3 V and ground, with its middle pin going to the ESP32.</p>
+<h3>Parts</h3><div class="scroll"><table class=""><thead><tr><th scope="col">Label</th><th scope="col">Part</th><th scope="col">Settings</th></tr></thead><tbody><tr><td>esp1</td><td>ESP32 DevKit V1</td><td>none</td></tr><tr><td>pot1</td><td>Potentiometer</td><td>knob at 800 of 1023</td></tr><tr><td>pot2</td><td>Potentiometer</td><td>knob at 300 of 1023</td></tr></tbody></table></div><h3>Wiring</h3><div class="scroll"><table class=""><thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Wire</th></tr></thead><tbody><tr><td>pot1 VCC</td><td>esp1 3V3</td><td>red</td></tr><tr><td>pot1 GND</td><td>esp1 GND.1</td><td>black</td></tr><tr><td>pot1 SIG</td><td>esp1 D34</td><td>blue</td></tr><tr><td>pot2 VCC</td><td>esp1 3V3</td><td>red</td></tr><tr><td>pot2 GND</td><td>esp1 GND.1</td><td>black</td></tr><tr><td>pot2 SIG</td><td>esp1 D35</td><td>purple</td></tr></tbody></table></div>
+<div class="row"><button type="button" class="btn" data-copy="dia-30">Copy circuit file</button><p class="hint">Paste it into the <b>diagram.json</b> tab in LES and press <b>Apply</b>.</p></div><pre hidden id="dia-30">{
+  &quot;version&quot;: 1,
+  &quot;parts&quot;: [
+    {
+      &quot;type&quot;: &quot;wokwi-esp32-devkit-v1&quot;,
+      &quot;id&quot;: &quot;esp1&quot;,
+      &quot;top&quot;: 0,
+      &quot;left&quot;: 0,
+      &quot;attrs&quot;: {}
+    },
+    {
+      &quot;type&quot;: &quot;wokwi-potentiometer&quot;,
+      &quot;id&quot;: &quot;pot1&quot;,
+      &quot;top&quot;: -130,
+      &quot;left&quot;: 40,
+      &quot;attrs&quot;: {
+        &quot;value&quot;: &quot;800&quot;
+      }
+    },
+    {
+      &quot;type&quot;: &quot;wokwi-potentiometer&quot;,
+      &quot;id&quot;: &quot;pot2&quot;,
+      &quot;top&quot;: -130,
+      &quot;left&quot;: 160,
+      &quot;attrs&quot;: {
+        &quot;value&quot;: &quot;300&quot;
+      }
+    }
+  ],
+  &quot;connections&quot;: [
+    [
+      &quot;pot1:VCC&quot;,
+      &quot;esp1:3V3&quot;,
+      &quot;red&quot;,
+      []
+    ],
+    [
+      &quot;pot1:GND&quot;,
+      &quot;esp1:GND.1&quot;,
+      &quot;black&quot;,
+      []
+    ],
+    [
+      &quot;pot1:SIG&quot;,
+      &quot;esp1:D34&quot;,
+      &quot;blue&quot;,
+      []
+    ],
+    [
+      &quot;pot2:VCC&quot;,
+      &quot;esp1:3V3&quot;,
+      &quot;red&quot;,
+      []
+    ],
+    [
+      &quot;pot2:GND&quot;,
+      &quot;esp1:GND.1&quot;,
+      &quot;black&quot;,
+      []
+    ],
+    [
+      &quot;pot2:SIG&quot;,
+      &quot;esp1:D35&quot;,
+      &quot;purple&quot;,
+      []
+    ]
+  ]
+}</pre></section><section id="code"><h2>The code</h2><figure class="file"><figcaption><span>sketch.ino</span><button type="button" class="btn" data-copy="code-31">Copy code</button></figcaption><pre tabindex="0" id="code-31"><code>#<b>include</b> &lt;Arduino.h&gt;
+
+<b>const</b> <b>float</b> INPUT_SCALE = 0.007843f;
+<b>const</b> <b>int8_t</b> INPUT_ZERO_POINT = 0;
+
+<b>int8_t</b> quantizeFloat(<b>float</b> val) {
+  <b>int32_t</b> q = round(val / INPUT_SCALE) + INPUT_ZERO_POINT;
+  <b>return</b> (<b>int8_t</b>)constrain(q, -128, 127);
+}
+
+<b>void</b> setup() {
+  Serial.begin(115200);
+}
+
+<b>void</b> loop() {
+  <b>float</b> feat1 = (analogRead(34) / 4095.0) * 2.0 - 1.0;
+  <b>float</b> feat2 = (analogRead(35) / 4095.0) * 2.0 - 1.0;
+
+  <b>unsigned</b> <b>long</b> t0 = micros();
+  <b>int8_t</b> q_in[2] = {quantizeFloat(feat1), quantizeFloat(feat2)};
+  <b>int8_t</b> q_score = (abs(q_in[0]) + abs(q_in[1])) &gt; 90 ? 110 : -100;
+  <b>unsigned</b> <b>long</b> inferTime = micros() - t0;
+
+  Serial.printf(<s>&quot;Quantized Input: [%d, %d] | Output Score: %d | Latency: %lu us\n&quot;</s>,
+  q_in[0], q_in[1], q_score, inferTime);
+  delay(500);
+}</code></pre></figure></section><section id="walk"><h2>How the code works</h2><ol class="walk"><li><pre tabindex="0"><code><b>const</b> <b>float</b> INPUT_SCALE = 0.007843f;</code></pre><p>The real value of one step. A smaller scale gives finer steps but covers a smaller range.</p></li><li><pre tabindex="0"><code><b>int32_t</b> q = round(val / INPUT_SCALE) + INPUT_ZERO_POINT;</code></pre><p>Divide by the step size and round to the nearest whole number. It uses 32 bits here, so an over-large result is not lost yet.</p></li><li><pre tabindex="0"><code><b>return</b> (<b>int8_t</b>)constrain(q, -128, 127);</code></pre><p>Clamp to the int8 range before converting. Without this, 128 would wrap round to −128.</p></li><li><pre tabindex="0"><code><b>float</b> feat1 = (analogRead(34) / 4095.0) * 2.0 - 1.0;</code></pre><p>Rescale the reading to the range −1 to +1 that the model expects.</p></li><li><pre tabindex="0"><code><b>int8_t</b> q_score = (abs(q_in[0]) + abs(q_in[1])) &gt; 90 ? 110 : -100;</code></pre><p>The stand-in for the network: if the two inputs are large enough together, give a high score, otherwise a low one.</p></li><li><pre tabindex="0"><code><b>unsigned</b> <b>long</b> inferTime = micros() - t0;</code></pre><p>Measure how long the calculation took. In LES this is simulator time, not the speed of a real chip.</p></li></ol></section><section id="sums"><h2>Check it by hand</h2><ol class="sums"><li>The first potentiometer is at 800: value = 800 / 1023 × 2 − 1 = 0.564</li><li>0.564 / 0.007843 = 71.9, which rounds to 72.</li><li>Back again: 72 × 0.007843 = 0.565, an error of 0.001.</li><li>The error can never be more than half a step, about 0.004.</li><li>72 + 53 = 125, which is above 90, so the score is 110.</li></ol></section><section id="try"><h2>Build it and test it</h2><ol><li>On the Home screen, open the EXP 14 card and enter the code your teacher gave your batch. To build it yourself instead, choose “Blank · ESP32 DevKit V1”.</li><li>Add the parts and wires from the tables above, or paste the circuit file into the diagram.json tab.</li><li>Put the program in the sketch.ino tab.</li><li>Press Start and compare the quantised inputs with the calculation above.</li><li>Centre both potentiometers. The inputs become 0 and the score becomes −100.</li><li>Turn one to its end. It reaches −128 or 127 and stops there.</li><li>Find the position where the score changes, and add up the two inputs by hand.</li></ol></section><section id="output"><h2>What you should see</h2><p class="hint">Recorded from the LES simulator. Your numbers can differ slightly.</p><div class="run"><h3>Potentiometers at 800 and 300</h3><pre tabindex="0"><code>Quantized Input: [72, -53] | Output Score: 110 | Latency: 15 us</code></pre></div><div class="run"><h3>Both potentiometers centred at 512</h3><pre tabindex="0"><code>Quantized Input: [0, 0] | Output Score: -100 | Latency: 15 us</code></pre></div><div class="run"><h3>First potentiometer turned to 0</h3><pre tabindex="0"><code>Quantized Input: [-128, 0] | Output Score: 110 | Latency: 15 us</code></pre></div></section><section id="wrong"><h2>When it goes wrong</h2><dl class="faq"><div><dt>A large positive input turns negative</dt><dd>The value was not clamped before it was converted to int8.</dd></div><div><dt>Both inputs are always −128</dt><dd>The pins read 0. Check the potentiometers’ middle pins and their 3.3 V supply.</dd></div><div><dt>The latency differs from a friend’s</dt><dd>It is measured in simulator time and depends on the engine. Do not report it as a hardware result.</dd></div><div><dt>The score has only two values</dt><dd>That is correct for this sketch. The rule can only answer 110 or −100.</dd></div></dl></section><section id="next"><h2>Go further</h2><ul><li>Convert the int8 value back to a decimal and print the error.</li><li>Make the scale ten times larger and see how coarse the steps become.</li><li>Replace the rule with two weights and a bias in int8, and add up the products in an int32.</li></ul></section><section id="viva"><h2>Viva questions</h2><details><summary>What is quantisation?</summary><p>Representing weights and activations with fewer bits (for example int8 instead of float32) using a scale and zero-point.</p></details><details><summary>What are scale and zero-point?</summary><p>The scale is the real-value step per integer; the zero-point is the integer that represents real 0.</p></details><details><summary>Why is INT8 attractive on microcontrollers?</summary><p>It cuts model size about four times and uses fast integer arithmetic.</p></details><details><summary>What is the price of quantisation?</summary><p>A small loss in accuracy caused by rounding error.</p></details><details><summary>What is a representative dataset used for?</summary><p>To observe the ranges of activations so scales and zero-points can be chosen.</p></details></section><section id="limits"><h2>What this simulation does not show</h2><p>No trained neural network runs in this sketch, and the TensorFlow Lite conversion on the PC is not part of the simulation.</p></section><section id="safety"><h2>Safety and references</h2><ul><li>Keep the laptop charged or on mains power before starting, and save your sketch and circuit often.</li><li>Use undamaged chargers and cables; keep food and liquids away from the laptop.</li><li>Sit with good posture and take short breaks during long simulation runs.</li></ul><h3>References</h3><ul><li>Pete Warden and Daniel Situnayake, “TinyML”, O’Reilly Media.</li><li>TensorFlow Lite for Microcontrollers documentation: https://www.tensorflow.org/lite/microcontrollers</li><li>Lohit Embedded Studio help (Help tab) and the Info tab of this practicum.</li></ul></section><nav class="pn" aria-label="Other practicums"><a href="../practicum-13/"><span>Previous</span><b>13. Vibration feature (RMS)</b></a><a href="../practicum-15/"><span>Next</span><b>15. Predictive-maintenance alarm</b></a></nav></article></main>
+<footer class="foot"><p><b>Created by AarushLohit</b></p><p>Tutorials for 25CS211 Embedded Systems. Program output on this site comes from the Lohit Embedded Studio simulator and engines, not from physical hardware. Ask your faculty before using it as your record.</p></footer></body></html>

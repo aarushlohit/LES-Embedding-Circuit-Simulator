@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practicum 15: Predictive-maintenance alarm</title><meta name="description" content="Raise an alarm only when a fault lasts, and keep it on until someone acknowledges it."><link rel="canonical" href="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-15/">
+<meta property="og:title" content="Practicum 15: Predictive-maintenance alarm"><meta property="og:description" content="Raise an alarm only when a fault lasts, and keep it on until someone acknowledges it."><meta property="og:type" content="article"><meta property="og:url" content="https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/practicum-15/">
+<meta name="color-scheme" content="light dark"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css">
+<script>try{const t=localStorage.getItem('les-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script><script src="../site.js" defer></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="top"><a class="brand" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6"/><path d="M8.5 6v12h7.5" fill="none" stroke-width="3"/></svg><span>Lohit Embedded Studio</span></a><nav aria-label="Site"><a href="../#practicums">Practicums</a><a href="../ai/">AI prompts</a><a href="https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator">GitHub</a><button type="button" id="theme">Theme</button></nav></header>
+<main id="main" class="post"><div class="head"><p class="crumb"><a href="../#practicums">All practicums</a> / Practicum 15</p><h1>Predictive-maintenance alarm</h1><p class="lede">Raise an alarm only when a fault lasts, and keep it on until someone acknowledges it.</p><svg class="signal-trace" viewBox="0 0 240 56" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g><path d="M0 27.62L1 25.82L2 24.25L3 23.11L4 22.5L5 22.42L6 22.77L7 23.4L8 24.09L9 24.69L10 25.08L11 25.21L12 25.15L13 25.04L14 25.04L15 25.3L16 25.93L17 26.95L18 28.3L19 29.8L20 31.25L21 32.41L22 33.1L23 33.21L24 32.75L25 31.79L26 30.53L27 29.17L28 27.95L29 27L30 26.45L31 26.26L32 26.33L33 26.52L34 26.65L35 26.59L36 26.27L37 25.72L38 25.03L39 24.39L40 23.98L41 23.98L42 24.5L43 25.54L44 27.01L45 28.74L46 30.49L47 32.03L48 33.16L49 33.77L50 33.84L51 33.47L52 32.8L53 32.04L54 31.36L55 30.88L56 30.66L57 30.63L58 30.67L59 30.62L60 30.33L61 29.67L62 28.61L63 27.22L64 25.66L65 24.13L66 22.86L67 22.05L68 21.82L69 22.19L70 23.06L71 24.28L72 25.63L73 26.87L74 27.86L75 28.48L76 28.74L77 28.75L78 28.62L79 28.54L80 28.65L81 29.02L82 29.66L83 30.43L84 31.19L85 31.74L86 31.9L87 31.54L88 30.65L89 29.32L90 27.7L91 26.03L92 24.54L93 23.42L94 22.82L95 22.75L96 23.13L97 23.82L98 24.61L99 25.34L100 25.87L101 26.15L102 26.21L103 26.18L104 26.21L105 26.48L106 27.11L107 28.12L108 31.76L109 37.48L110 43.16L111 47.93L112 51.02L113 51.94L114 50.54L115 47.13L116 42.32L117 36.92L118 31.79L119 27.62L120 24.81L121 23.39L122 23.06L123 23.25L124 23.33L125 22.74L126 21.18L127 18.65L128 15.5L129 12.38L130 10.02L131 9.14L132 10.21L133 13.38L134 18.37L135 24.57L136 31.13L137 37.14L138 41.8L139 44.59L140 45.38L141 44.4L142 42.2L143 39.53L144 37.06L145 35.33L146 34.57L147 34.65L148 35.14L149 35.43L150 34.87L151 32.98L152 29.56L153 24.77L154 19.13L155 13.42L156 8.52L157 5.21L158 4.05L159 5.2L160 8.41L161 13.12L162 18.51L163 23.72L164 28.06L165 31.08L166 32.71L167 33.22L168 33.14L169 33.12L170 33.72L171 35.29L172 37.84L173 41.05L174 44.32L175 46.9L176 48.05L177 47.28L178 44.38L179 39.59L180 33.47L181 26.87L182 20.71L183 15.8L184 12.68L185 11.56L186 12.22L187 14.15L188 16.66L189 19.01L190 20.66L191 21.36L192 21.2L193 20.58L194 20.11L195 20.42L196 22.06L197 25.24L198 29.85L199 35.39L200 41.13L201 46.16L202 49.68L203 51.13L204 50.28L205 47.3L206 42.77L207 37.45L208 32.22L209 27.78L210 24.63L211 22.87L212 22.26L213 22.28L214 22.32L215 21.79L216 20.3L217 17.81L218 14.6L219 11.27L220 8.56L221 7.2L222 7.74L223 10.43L224 15.06L225 21.13L226 27.79L227 34.14L228 39.34L229 42.8L230 44.28L231 43.94L232 42.28L233 39.98L234 37.75L235 36.16L236 35.51L237 35.73L238 36.45L239 37.07L240 36.94"></path><path d="M0 26.51L1 24.87L2 23.47L3 22.5L4 22.07L5 22.17L6 22.71L7 23.52L8 24.4L9 25.18L10 25.74L11 26.05L12 26.15L13 26.2L14 26.35L15 26.75L16 27.5L17 28.64L18 30.08L19 31.67L20 33.19L21 34.4L22 35.14L23 35.27L24 34.81L25 33.84L26 32.55L27 31.15L28 29.86L29 28.84L30 28.2L31 27.9L32 27.85L33 27.91L34 27.91L35 27.69L36 27.21L37 26.49L38 25.62L39 24.8L40 24.21L41 24.03L42 24.36L43 25.22L44 26.51L45 28.06L46 29.64L47 31.01L48 31.98L49 32.44L50 32.38L51 31.89L52 31.11L53 30.24L54 29.48L55 28.94L56 28.66L57 28.59L58 28.61L59 28.56L60 28.28L61 27.65L62 26.64L63 25.31L64 23.83L65 22.39L66 21.23L67 20.54L68 20.44L69 20.95L70 21.98L71 23.36L72 24.87L73 26.3L74 27.46L75 28.26L76 28.71L77 28.9L78 28.96L79 29.06L80 29.35L81 29.89L82 30.69L83 31.62L84 32.53L85 33.21L86 33.5L87 33.25L88 32.46L89 31.21L90 29.65L91 28.03L92 26.58L93 25.48L94 24.88L95 24.8L96 25.14L97 25.79L98 26.52L99 27.17L100 27.6L101 27.77L102 27.71L103 27.54L104 27.44L105 27.56L106 28.01L107 28.86L108 32.32L109 37.86L110 43.36L111 47.95L112 50.85L113 51.58L114 50L115 46.42L116 41.43L117 35.87L118 30.59L119 26.27L120 23.32L121 21.78L122 21.34L123 21.44L124 21.43L125 20.79L126 19.18L127 16.61L128 13.44L129 10.32L130 7.98L131 7.13L132 8.25L133 11.48L134 16.55L135 22.85L136 29.52L137 35.65L138 40.44L139 43.38L140 44.32L141 43.5L142 41.48L143 38.98L144 36.7L145 35.15L146 34.58L147 34.84L148 35.51L149 35.98L150 35.61L151 33.88L152 30.62L153 25.99L154 20.5L155 14.92L156 10.13L157 6.94L158 5.87L159 7.1L160 10.38L161 15.13L162 20.55L163 25.78L164 30.12L165 33.12L166 34.71L167 35.17L168 35.03L169 34.93L170 35.43L171 36.89L172 39.31L173 42.4L174 45.52L175 47.94L176 48.93L177 47.98L178 44.91L179 39.94L180 33.63L181 26.85L182 20.5L183 15.41L184 12.11L185 10.81L186 11.3L187 13.08L188 15.43L189 17.63L190 19.16L191 19.73L192 19.47L193 18.76L194 18.2L195 18.45L196 20.05L197 23.2L198 27.79L199 33.33L200 39.09L201 44.15L202 47.73L203 49.25L204 48.48L205 45.6L206 41.18L207 35.99L208 30.89L209 26.6L210 23.6L211 22.01L212 21.57L213 21.77L214 21.99L215 21.65L216 20.34L217 18.03L218 15.01L219 11.86L220 9.32L221 8.13L222 8.84L223 11.68L224 16.45L225 22.65L226 29.43L227 35.89L228 41.18L229 44.71L230 46.26L231 45.96L232 44.33L233 42.04L234 39.8L235 38.2L236 37.51L237 37.67L238 38.33L239 38.86L240 38.63" class="again"></path></g><path d="M-0.22 9.76Q120.56 10.53 241.19 10.73L239.89 10.72" class="ref"></path></svg>
+<dl class="facts"><div><dt>Board</dt><dd>ESP32 DevKit V1</dd></div><div><dt>Language</dt><dd>Arduino C++</dd></div></dl></div>
+<aside class="toc"><nav aria-label="On this page"><ul><li><a href="#learn">What you will learn</a></li><li><a href="#idea">The idea</a></li><li><a href="#circuit">The circuit</a></li><li><a href="#code">The code</a></li><li><a href="#walk">How the code works</a></li><li><a href="#sums">Check it by hand</a></li><li><a href="#try">Build it and test it</a></li><li><a href="#output">What you should see</a></li><li><a href="#wrong">When it goes wrong</a></li><li><a href="#next">Go further</a></li><li><a href="#viva">Viva questions</a></li><li><a href="#limits">What this simulation does not show</a></li><li><a href="#safety">Safety and references</a></li></ul></nav></aside>
+<article><div class="prompt"><h2>Ask an AI about this practicum</h2><p>This prompt gives ChatGPT, Claude or Gemini the circuit, the code, the expected output and the common mistakes. Paste it, then type your question at the end.</p><p class="row"><button type="button" class="btn solid" data-copy="agent-prompt">Copy agent prompt</button><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a><a class="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></p><details><summary>Read the prompt</summary><pre tabindex="0" id="agent-prompt">You are a patient embedded systems lab tutor. I am a student doing Practicum 15, &quot;Predictive-maintenance alarm&quot;, in the course 25CS211 Embedded Systems. Everything you need is below. My question is at the very end.
+
+## How to help me
+- Use simple English and short steps. Explain any new term the first time you use it.
+- Work from the circuit and code below. Do not change pin numbers or parts without telling me and giving the reason.
+- If something is wrong, ask me for my serial output or what I see, then name the most likely cause first.
+- When you suggest a code change, show only the changed lines and say why. Give a full program only if I ask.
+- Help me understand it. If I ask for a viva practice, ask one question at a time and wait for my answer.
+- You cannot run the simulator. Never say that you tested something. Say what I should see and how I can check it.
+- If you are not sure, say so.
+
+## The tool
+I use Lohit Embedded Studio (LES), an offline desktop simulator created by AarushLohit.
+ESP32 sketches use the Arduino language. Circuits are stored as diagram.json (version 1, Wokwi-style). Output is simulated, not measured on hardware. FreeRTOS tasks, Bluetooth, web servers and LiquidCrystal_I2C are not supported.
+Limits: The score is a fixed formula, not a trained model, and the vibration signal is generated by the simulator.
+
+## Goal
+Latch an alarm when the score stays at or above 0.80 for three consecutive windows, hold it until ACK, and clear it on ACK.
+Raise an alarm only when a fault lasts, and keep it on until someone acknowledges it.
+
+## What I should learn
+- Compute or read an anomaly score between 0 and 1.
+- Require three consecutive high windows before alarming.
+- Latch the alarm until an acknowledge (ACK).
+- Reset the streak and latch correctly on ACK.
+
+## Key ideas
+A useful alarm must avoid two mistakes. It must not sound for a single bump, and it must not go quiet before anyone has seen it.
+The first is solved by counting. The program scores each block of vibration from 0 to 1, and only three high scores in a row raise the alarm. One normal block sets the count back to zero.
+The second is solved by a latch. Once on, the alarm stays on even if the machine calms down. Only the acknowledge button clears it.
+The score comes from a logistic function. It adds up the evidence and squeezes the result into the range 0 to 1. The weights here are fixed numbers chosen for the lab; they were not learned from data.
+
+## Circuit
+Parts:
+- esp1: ESP32 DevKit V1 (wokwi-esp32-devkit-v1)
+- v1: Vibration sensor (analog, mid-supply output) (les-vibration); level 80, freq 12.5
+- btn1: Push button (wokwi-pushbutton)
+- r1: Resistor (wokwi-resistor); value 330
+- led1: LED (wokwi-led); color red
+- bz1: Buzzer (wokwi-buzzer)
+
+Wires:
+- v1:VCC to esp1:3V3 (red)
+- v1:GND to esp1:GND.1 (black)
+- v1:OUT to esp1:D34 (blue)
+- btn1:1.l to esp1:D4 (blue)
+- btn1:2.l to esp1:GND.2 (black)
+- esp1:D18 to r1:1 (red)
+- r1:2 to led1:A (red)
+- led1:C to esp1:GND.2 (black)
+- esp1:D19 to bz1:1 (orange)
+- bz1:2 to esp1:GND.2 (black)
+
+The vibration sensor feeds GPIO34. The alarm drives a red LED on GPIO18, through 330 Ω, and a buzzer on GPIO19.
+The acknowledge button joins GPIO4 to ground and uses the internal pull-up, so pressed reads LOW.
+
+## Code
+File: sketch.ino
+```cpp
+#include &lt;Arduino.h&gt;
+#include &lt;math.h&gt;
+
+const int SENSOR_PIN = 34;
+const int ALARM_LED = 18;
+const int BUZZER_PIN = 19;
+const int ACK_BTN = 4;
+
+int faultStreak = 0;
+bool latchedAlarm = false;
+
+float runEmbeddedInference(float rmsVib, float peakVib) {
+  float logit = (4.5f * rmsVib) + (2.2f * peakVib) - 2.8f;
+  return 1.0f / (1.0f + expf(-logit));
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(ALARM_LED, OUTPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(ACK_BTN, INPUT_PULLUP);
+}
+
+void loop() {
+  float sumSq = 0.0, peak = 0.0;
+  for (int i = 0; i &lt; 32; i++) {
+    float val = abs((analogRead(SENSOR_PIN) / 4095.0f) * 2.0f - 1.0f);
+    sumSq += val * val;
+    if (val &gt; peak) peak = val;
+    delay(5);
+  }
+  float rms = sqrtf(sumSq / 32.0f);
+  float confidence = runEmbeddedInference(rms, peak);
+
+  if (confidence &gt;= 0.80f) {
+    faultStreak++;
+    if (faultStreak &gt;= 3) latchedAlarm = true;
+  } else {
+    faultStreak = 0;
+  }
+
+  if (digitalRead(ACK_BTN) == LOW) {
+    latchedAlarm = false;
+    faultStreak = 0;
+  }
+
+  digitalWrite(ALARM_LED, latchedAlarm ? HIGH : LOW);
+  digitalWrite(BUZZER_PIN, latchedAlarm ? HIGH : LOW);
+
+  Serial.printf(&quot;RMS: %.3f | Peak: %.3f | Fault Conf: %.2f | Alarm: %d\n&quot;,
+  rms, peak, confidence, latchedAlarm);
+}
+```
+
+## What each important line does
+- `float logit = (4.5f * rmsVib) + (2.2f * peakVib) - 2.8f;`: Weigh the two measurements and subtract a bias. Zero here means undecided.
+- `return 1.0f / (1.0f + expf(-logit));`: The logistic function: large positive values approach 1 and large negative values approach 0.
+- `if (val &gt; peak) peak = val;`: Keep the largest swing in this block. A sharp knock raises the peak more than the RMS.
+- `if (faultStreak &gt;= 3) latchedAlarm = true;`: Set the latch after three high blocks. No line here ever sets it back to false.
+- `faultStreak = 0;`: A normal block breaks the streak. The latch is not touched, so an alarm that is already on stays on.
+- `if (digitalRead(ACK_BTN) == LOW) {`: The only way to clear the alarm. It also clears the streak, so a machine that is still faulty needs three new blocks to raise it again.
+
+## Worked example
+- At 80 % vibration, RMS = 0.564 and peak = 0.80.
+- logit = 4.5 × 0.564 + 2.2 × 0.80 − 2.8 = 1.50
+- score = 1 / (1 + e^−1.50) = 0.82, which is above 0.80.
+- One block takes 32 × 5 ms = 0.16 s, so three blocks take about half a second.
+
+## Known good output (recorded from the LES simulator)
+Vibration level 80 %: the third window in a row latches the alarm:
+```text
+RMS: 0.564 | Peak: 0.800 | Fault Conf: 0.82 | Alarm: 0
+RMS: 0.564 | Peak: 0.797 | Fault Conf: 0.82 | Alarm: 0
+RMS: 0.564 | Peak: 0.789 | Fault Conf: 0.81 | Alarm: 1
+RMS: 0.564 | Peak: 0.795 | Fault Conf: 0.82 | Alarm: 1
+```
+Vibration lowered to 10 %: the alarm holds:
+```text
+RMS: 0.071 | Peak: 0.100 | Fault Conf: 0.09 | Alarm: 1
+RMS: 0.071 | Peak: 0.099 | Fault Conf: 0.09 | Alarm: 1
+```
+Acknowledge button pressed:
+```text
+RMS: 0.071 | Peak: 0.100 | Fault Conf: 0.09 | Alarm: 0
+```
+
+## Common problems
+- The alarm never comes on: The level is too low. Below about 78 % the score stays under 0.80.
+- The alarm returns straight after acknowledging: The vibration is still high. The button clears the alarm, not the fault.
+- The acknowledge button seems slow: It is read once per block, every 0.16 s. Hold it a little longer.
+- The alarm goes off when the vibration stops: The latch is being cleared in the wrong place. Only the acknowledge branch may set it to false.
+
+## Ideas for extending it
+- Add a warning level at 0.60 that blinks the LED without the buzzer.
+- Require five high blocks out of the last eight, instead of three in a row.
+- Store the number of alarms in flash with `Preferences`, as in Practicum 3.
+
+## Circuit file (diagram.json)
+```json
+{&quot;version&quot;:1,&quot;parts&quot;:[{&quot;type&quot;:&quot;wokwi-esp32-devkit-v1&quot;,&quot;id&quot;:&quot;esp1&quot;,&quot;top&quot;:0,&quot;left&quot;:0,&quot;attrs&quot;:{}},{&quot;type&quot;:&quot;les-vibration&quot;,&quot;id&quot;:&quot;v1&quot;,&quot;top&quot;:-120,&quot;left&quot;:70,&quot;attrs&quot;:{&quot;level&quot;:&quot;80&quot;,&quot;freq&quot;:&quot;12.5&quot;}},{&quot;type&quot;:&quot;wokwi-pushbutton&quot;,&quot;id&quot;:&quot;btn1&quot;,&quot;top&quot;:215,&quot;left&quot;:330,&quot;attrs&quot;:{}},{&quot;type&quot;:&quot;wokwi-resistor&quot;,&quot;id&quot;:&quot;r1&quot;,&quot;top&quot;:160,&quot;left&quot;:20,&quot;attrs&quot;:{&quot;value&quot;:&quot;330&quot;}},{&quot;type&quot;:&quot;wokwi-led&quot;,&quot;id&quot;:&quot;led1&quot;,&quot;top&quot;:230,&quot;left&quot;:60,&quot;attrs&quot;:{&quot;color&quot;:&quot;red&quot;}},{&quot;type&quot;:&quot;wokwi-buzzer&quot;,&quot;id&quot;:&quot;bz1&quot;,&quot;top&quot;:200,&quot;left&quot;:100,&quot;attrs&quot;:{}}],&quot;connections&quot;:[[&quot;v1:VCC&quot;,&quot;esp1:3V3&quot;,&quot;red&quot;,[]],[&quot;v1:GND&quot;,&quot;esp1:GND.1&quot;,&quot;black&quot;,[]],[&quot;v1:OUT&quot;,&quot;esp1:D34&quot;,&quot;blue&quot;,[]],[&quot;btn1:1.l&quot;,&quot;esp1:D4&quot;,&quot;blue&quot;,[]],[&quot;btn1:2.l&quot;,&quot;esp1:GND.2&quot;,&quot;black&quot;,[]],[&quot;esp1:D18&quot;,&quot;r1:1&quot;,&quot;red&quot;,[]],[&quot;r1:2&quot;,&quot;led1:A&quot;,&quot;red&quot;,[]],[&quot;led1:C&quot;,&quot;esp1:GND.2&quot;,&quot;black&quot;,[]],[&quot;esp1:D19&quot;,&quot;bz1:1&quot;,&quot;orange&quot;,[]],[&quot;bz1:2&quot;,&quot;esp1:GND.2&quot;,&quot;black&quot;,[]]]}
+```
+
+## My question
+</pre></details></div><section id="learn"><h2>What you will learn</h2><ul><li>Compute or read an anomaly score between 0 and 1.</li><li>Require three consecutive high windows before alarming.</li><li>Latch the alarm until an acknowledge (ACK).</li><li>Reset the streak and latch correctly on ACK.</li></ul></section><section id="idea"><h2>The idea</h2><p>A useful alarm must avoid two mistakes. It must not sound for a single bump, and it must not go quiet before anyone has seen it.</p><p>The first is solved by counting. The program scores each block of vibration from 0 to 1, and only three high scores in a row raise the alarm. One normal block sets the count back to zero.</p><p>The second is solved by a latch. Once on, the alarm stays on even if the machine calms down. Only the acknowledge button clears it.</p><p>The score comes from a logistic function. It adds up the evidence and squeezes the result into the range 0 to 1. The weights here are fixed numbers chosen for the lab; they were not learned from data.</p></section><section id="circuit"><h2>The circuit</h2><figure class="paper"><svg class="circuit" viewBox="-34 -160 464 486" role="img" aria-label="Circuit for Exp 15 · Predictive-maintenance alarm"><g transform="translate(0 0)"><rect width="330" height="120" rx="6" fill="#1b1f23" stroke="#444" stroke-width="1.5"></rect><rect x="26" y="26" width="86" height="68" rx="3" fill="#b0b0b0" stroke="#707070"></rect><text x="69" y="62" text-anchor="middle" font-size="9" fill="#333" font-weight="700">ESP32-WROOM</text><path d="M124 38h30v14h-30zM124 62h30v14h-30zM124 82h30v8h-30z" fill="none" stroke="#c9a227" stroke-width="1.4"></path><rect x="290" y="44" width="30" height="32" rx="3" fill="#cfd8dc" stroke="#546e7a"></rect><circle cx="274" cy="30" r="4" fill="#37474f"></circle><circle cx="274" cy="92" r="4" fill="#4caf50"></circle><text x="165" y="80" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">ESP32 DevKit</text><text x="324" y="92" text-anchor="end" font-size="8" fill="#9e9e9e">ESP32</text><text x="0" y="-8" class="part-label">esp1</text></g><g transform="translate(70 -120)"><rect x="4" y="2" width="62" height="40" rx="4" fill="#1f3b5f" stroke="#12263f" stroke-width="1.2"></rect><path d="M8 22 L10 26.859497878116652 L12 30.756512603641937 L14 32.919192616436426 L16 32.919192616436426 L18 30.756512603641937 L20 26.859497878116652 L22 22 L24 17.14050212188335 L26 13.243487396358066 L28 11.080807383563574 L30 11.080807383563574 L32 13.243487396358063 L34 17.140502121883344 L36 21.999999999999996 L38 26.85949787811665 L40 30.756512603641934 L42 32.91919261643642 L44 32.919192616436426 L46 30.756512603641937 L48 26.859497878116656 L50 22.000000000000004 L52 17.14050212188335 L54 13.243487396358068 L56 11.080807383563576 L58 11.080807383563574 L60 13.243487396358063 L62 17.140502121883344 L64 21.999999999999993" fill="none" stroke="#8fe3ff" stroke-width="1.6"></path><text x="35" y="13" text-anchor="middle" font-size="7" fill="#cfe8ff">VIBRATION</text><line x1="15" y1="42" x2="15" y2="50" stroke="#b0b0b0" stroke-width="2"></line><line x1="35" y1="42" x2="35" y2="50" stroke="#b0b0b0" stroke-width="2"></line><line x1="55" y1="42" x2="55" y2="50" stroke="#b0b0b0" stroke-width="2"></line><g style="cursor:ew-resize"><rect x="4" y="72" width="62" height="16" fill="transparent"></rect><rect x="8" y="78" width="54" height="4" rx="2" fill="#8e8e93"></rect><circle cx="51.2" cy="80" r="6" fill="#ff9500" stroke="#fff" stroke-width="1.2"></circle></g><text x="35" y="94" text-anchor="middle" font-size="9" fill="var(--fg-2)" pointer-events="none" class="num">80%</text><text x="0" y="-8" class="part-label">v1</text></g><g transform="translate(330 215)"><rect x="10" y="2" width="40" height="46" rx="5" fill="#dcdcde" stroke="#8e8e93" stroke-width="1.2"></rect><circle cx="14" cy="6" r="2" fill="#8e8e93"></circle><circle cx="46" cy="6" r="2" fill="#8e8e93"></circle><circle cx="14" cy="44" r="2" fill="#8e8e93"></circle><circle cx="46" cy="44" r="2" fill="#8e8e93"></circle><circle cx="30" cy="25" r="15" fill="#e02424" stroke="#7f1010" stroke-width="1.5" style="cursor:pointer"></circle><ellipse cx="26" cy="20" rx="4" ry="3" fill="#fff" opacity="0.35" pointer-events="none"></ellipse><text x="0" y="-8" class="part-label">btn1</text></g><g transform="translate(20 160)"><line x1="0" y1="8" x2="80" y2="8" stroke="#b0b0b0" stroke-width="2"></line><rect x="14" y="1" width="52" height="14" rx="6" fill="#e8cfa0" stroke="#8d6e63" stroke-width="1"></rect><rect x="22" y="1" width="4.5" height="14" fill="#ff8a00"></rect><rect x="31" y="1" width="4.5" height="14" fill="#ff8a00"></rect><rect x="40" y="1" width="4.5" height="14" fill="#7b4a24"></rect><rect x="49" y="1" width="4.5" height="14" fill="#c9a227"></rect><text x="0" y="-8" class="part-label">r1 330 Ω</text></g><g transform="translate(60 230)"><defs><radialGradient id="c15-glow-led1"><stop offset="0%" stop-color="#ff3b30" stop-opacity="0.9"></stop><stop offset="100%" stop-color="#ff3b30" stop-opacity="0"></stop></radialGradient></defs><circle cx="20" cy="20" r="27.11415237825741" fill="url(#c15-glow-led1)" opacity="0.6057076189128704"></circle><line x1="12" y1="36" x2="12" y2="56" stroke="#b0b0b0" stroke-width="2.4"></line><line x1="28" y1="34" x2="28" y2="56" stroke="#b0b0b0" stroke-width="2.4"></line><path d="M6 26a14 14 0 0 1 28 0v12H6z" fill="#ff3b30" fill-opacity="0.6650684285107917" stroke="#ffffff55" stroke-width="1.2"></path><rect x="4" y="34" width="32" height="5" rx="1.5" fill="#ff3b30" fill-opacity="0.9"></rect><ellipse cx="15" cy="17" rx="4" ry="6" fill="#fff" opacity="0.2650684285107917"></ellipse><text x="0" y="-8" class="part-label">led1</text></g><g transform="translate(100 200)"><circle cx="28" cy="28" r="30" fill="none" stroke="#4caf50" stroke-width="2" class="les-wave" style="animation-delay:0s"></circle><circle cx="28" cy="28" r="30" fill="none" stroke="#4caf50" stroke-width="2" class="les-wave" style="animation-delay:0.25s"></circle><circle cx="28" cy="28" r="30" fill="none" stroke="#4caf50" stroke-width="2" class="les-wave" style="animation-delay:0.5s"></circle><circle cx="28" cy="28" r="26" fill="#1c1c1e" stroke="#4caf50" stroke-width="2"></circle><circle cx="28" cy="28" r="7" fill="#3a3a3c"></circle><text x="13" y="16" font-size="10" fill="#ddd">+</text><text x="28" y="-6" text-anchor="middle" font-size="9" fill="#4caf50" class="num">2300 Hz</text><text x="0" y="-8" class="part-label">bz1</text></g><path d="M85 -70 C85 0 225 120 295 120" stroke="#e5484d" class="wire"></path><path d="M105 -70 C105 0 255 -70 255 0" stroke="#3a3a3c" class="wire"></path><path d="M125 -70 C125 -30.898521513442603 75 -39.1014784865574 75 0" stroke="#2f7bff" class="wire"></path><path d="M330 225 C260 225 215 190 215 120" stroke="#2f7bff" class="wire"></path><path d="M330 255 C263.7391830131216 255 275 186.2608169868784 275 120" stroke="#3a3a3c" class="wire"></path><path d="M135 120 C135 176.64336743503307 76.64336743503307 168 20 168" stroke="#e5484d" class="wire"></path><path d="M100 168 C100 223.125701584711 72 230.874298415289 72 286" stroke="#e5484d" class="wire"></path><path d="M88 286 C158 286 275 190 275 120" stroke="#3a3a3c" class="wire"></path><path d="M115 120 C115 181.8332200959809 118 194.1667799040191 118 256" stroke="#ff9500" class="wire"></path><path d="M138 256 C208 256 275 190 275 120" stroke="#3a3a3c" class="wire"></path><g transform="translate(0 0)"><g><circle cx="15" cy="0" r="3.6" class="pin"></circle><text transform="translate(18 8) rotate(-90)" text-anchor="end" class="pin-label mcu">EN</text></g><g><circle cx="35" cy="0" r="3.6" class="pin"></circle><text transform="translate(38 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VP</text></g><g><circle cx="55" cy="0" r="3.6" class="pin"></circle><text transform="translate(58 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VN</text></g><g><circle cx="75" cy="0" r="3.6" class="pin used"></circle><text transform="translate(78 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D34</text></g><g><circle cx="95" cy="0" r="3.6" class="pin"></circle><text transform="translate(98 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D35</text></g><g><circle cx="115" cy="0" r="3.6" class="pin"></circle><text transform="translate(118 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D32</text></g><g><circle cx="135" cy="0" r="3.6" class="pin"></circle><text transform="translate(138 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D33</text></g><g><circle cx="155" cy="0" r="3.6" class="pin"></circle><text transform="translate(158 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D25</text></g><g><circle cx="175" cy="0" r="3.6" class="pin"></circle><text transform="translate(178 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D26</text></g><g><circle cx="195" cy="0" r="3.6" class="pin"></circle><text transform="translate(198 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D27</text></g><g><circle cx="215" cy="0" r="3.6" class="pin"></circle><text transform="translate(218 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D14</text></g><g><circle cx="235" cy="0" r="3.6" class="pin"></circle><text transform="translate(238 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D12</text></g><g><circle cx="255" cy="0" r="3.6" class="pin used"></circle><text transform="translate(258 8) rotate(-90)" text-anchor="end" class="pin-label mcu">G1</text></g><g><circle cx="275" cy="0" r="3.6" class="pin"></circle><text transform="translate(278 8) rotate(-90)" text-anchor="end" class="pin-label mcu">D13</text></g><g><circle cx="295" cy="0" r="3.6" class="pin"></circle><text transform="translate(298 8) rotate(-90)" text-anchor="end" class="pin-label mcu">VIN</text></g><g><circle cx="15" cy="120" r="3.6" class="pin"></circle><text transform="translate(18 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D23</text></g><g><circle cx="35" cy="120" r="3.6" class="pin"></circle><text transform="translate(38 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D22</text></g><g><circle cx="55" cy="120" r="3.6" class="pin"></circle><text transform="translate(58 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX0</text></g><g><circle cx="75" cy="120" r="3.6" class="pin"></circle><text transform="translate(78 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX0</text></g><g><circle cx="95" cy="120" r="3.6" class="pin"></circle><text transform="translate(98 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D21</text></g><g><circle cx="115" cy="120" r="3.6" class="pin used"></circle><text transform="translate(118 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D19</text></g><g><circle cx="135" cy="120" r="3.6" class="pin used"></circle><text transform="translate(138 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D18</text></g><g><circle cx="155" cy="120" r="3.6" class="pin"></circle><text transform="translate(158 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D5</text></g><g><circle cx="175" cy="120" r="3.6" class="pin"></circle><text transform="translate(178 112) rotate(-90)" text-anchor="start" class="pin-label mcu">TX2</text></g><g><circle cx="195" cy="120" r="3.6" class="pin"></circle><text transform="translate(198 112) rotate(-90)" text-anchor="start" class="pin-label mcu">RX2</text></g><g><circle cx="215" cy="120" r="3.6" class="pin used"></circle><text transform="translate(218 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D4</text></g><g><circle cx="235" cy="120" r="3.6" class="pin"></circle><text transform="translate(238 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D2</text></g><g><circle cx="255" cy="120" r="3.6" class="pin"></circle><text transform="translate(258 112) rotate(-90)" text-anchor="start" class="pin-label mcu">D15</text></g><g><circle cx="275" cy="120" r="3.6" class="pin used"></circle><text transform="translate(278 112) rotate(-90)" text-anchor="start" class="pin-label mcu">G2</text></g><g><circle cx="295" cy="120" r="3.6" class="pin used"></circle><text transform="translate(298 112) rotate(-90)" text-anchor="start" class="pin-label mcu">3V3</text></g></g><g transform="translate(70 -120)"><g><circle cx="15" cy="50" r="3.6" class="pin used"></circle><text x="20" y="62" class="pin-label">VCC</text></g><g><circle cx="35" cy="50" r="3.6" class="pin used"></circle><text x="40" y="62" class="pin-label">GND</text></g><g><circle cx="55" cy="50" r="3.6" class="pin used"></circle><text x="60" y="62" class="pin-label">OUT</text></g></g><g transform="translate(330 215)"><g><circle cx="0" cy="10" r="3.6" class="pin used"></circle><text x="5" y="13" class="pin-label">1.l</text></g><g><circle cx="60" cy="10" r="3.6" class="pin"></circle><text x="65" y="13" class="pin-label">1.r</text></g><g><circle cx="0" cy="40" r="3.6" class="pin used"></circle><text x="5" y="43" class="pin-label">2.l</text></g><g><circle cx="60" cy="40" r="3.6" class="pin"></circle><text x="65" y="43" class="pin-label">2.r</text></g></g><g transform="translate(20 160)"><g><circle cx="0" cy="8" r="3.6" class="pin used"></circle><text x="5" y="11" class="pin-label">1</text></g><g><circle cx="80" cy="8" r="3.6" class="pin used"></circle><text x="85" y="11" class="pin-label">2</text></g></g><g transform="translate(60 230)"><g><circle cx="12" cy="56" r="3.6" class="pin used"></circle><text x="17" y="68" class="pin-label">A</text></g><g><circle cx="28" cy="56" r="3.6" class="pin used"></circle><text x="33" y="68" class="pin-label">C</text></g></g><g transform="translate(100 200)"><g><circle cx="18" cy="56" r="3.6" class="pin used"></circle><text x="23" y="68" class="pin-label">1</text></g><g><circle cx="38" cy="56" r="3.6" class="pin used"></circle><text x="43" y="68" class="pin-label">2</text></g></g></svg><figcaption>The circuit while the program is running. Labels match the tables below.</figcaption></figure><p>The vibration sensor feeds GPIO34. The alarm drives a red LED on GPIO18, through 330 Ω, and a buzzer on GPIO19.</p><p>The acknowledge button joins GPIO4 to ground and uses the internal pull-up, so pressed reads LOW.</p>
+<h3>Parts</h3><div class="scroll"><table class=""><thead><tr><th scope="col">Label</th><th scope="col">Part</th><th scope="col">Settings</th></tr></thead><tbody><tr><td>esp1</td><td>ESP32 DevKit V1</td><td>none</td></tr><tr><td>v1</td><td>Vibration sensor (analog, mid-supply output)</td><td>level 80 %, 12.5 Hz</td></tr><tr><td>btn1</td><td>Push button</td><td>none</td></tr><tr><td>r1</td><td>Resistor</td><td>330 Ω</td></tr><tr><td>led1</td><td>LED</td><td>red</td></tr><tr><td>bz1</td><td>Buzzer</td><td>none</td></tr></tbody></table></div><h3>Wiring</h3><div class="scroll"><table class=""><thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Wire</th></tr></thead><tbody><tr><td>v1 VCC</td><td>esp1 3V3</td><td>red</td></tr><tr><td>v1 GND</td><td>esp1 GND.1</td><td>black</td></tr><tr><td>v1 OUT</td><td>esp1 D34</td><td>blue</td></tr><tr><td>btn1 1.l</td><td>esp1 D4</td><td>blue</td></tr><tr><td>btn1 2.l</td><td>esp1 GND.2</td><td>black</td></tr><tr><td>esp1 D18</td><td>r1 1</td><td>red</td></tr><tr><td>r1 2</td><td>led1 A</td><td>red</td></tr><tr><td>led1 C</td><td>esp1 GND.2</td><td>black</td></tr><tr><td>esp1 D19</td><td>bz1 1</td><td>orange</td></tr><tr><td>bz1 2</td><td>esp1 GND.2</td><td>black</td></tr></tbody></table></div>
+<div class="row"><button type="button" class="btn" data-copy="dia-32">Copy circuit file</button><p class="hint">Paste it into the <b>diagram.json</b> tab in LES and press <b>Apply</b>.</p></div><pre hidden id="dia-32">{
+  &quot;version&quot;: 1,
+  &quot;parts&quot;: [
+    {
+      &quot;type&quot;: &quot;wokwi-esp32-devkit-v1&quot;,
+      &quot;id&quot;: &quot;esp1&quot;,
+      &quot;top&quot;: 0,
+      &quot;left&quot;: 0,
+      &quot;attrs&quot;: {}
+    },
+    {
+      &quot;type&quot;: &quot;les-vibration&quot;,
+      &quot;id&quot;: &quot;v1&quot;,
+      &quot;top&quot;: -120,
+      &quot;left&quot;: 70,
+      &quot;attrs&quot;: {
+        &quot;level&quot;: &quot;80&quot;,
+        &quot;freq&quot;: &quot;12.5&quot;
+      }
+    },
+    {
+      &quot;type&quot;: &quot;wokwi-pushbutton&quot;,
+      &quot;id&quot;: &quot;btn1&quot;,
+      &quot;top&quot;: 215,
+      &quot;left&quot;: 330,
+      &quot;attrs&quot;: {}
+    },
+    {
+      &quot;type&quot;: &quot;wokwi-resistor&quot;,
+      &quot;id&quot;: &quot;r1&quot;,
+      &quot;top&quot;: 160,
+      &quot;left&quot;: 20,
+      &quot;attrs&quot;: {
+        &quot;value&quot;: &quot;330&quot;
+      }
+    },
+    {
+      &quot;type&quot;: &quot;wokwi-led&quot;,
+      &quot;id&quot;: &quot;led1&quot;,
+      &quot;top&quot;: 230,
+      &quot;left&quot;: 60,
+      &quot;attrs&quot;: {
+        &quot;color&quot;: &quot;red&quot;
+      }
+    },
+    {
+      &quot;type&quot;: &quot;wokwi-buzzer&quot;,
+      &quot;id&quot;: &quot;bz1&quot;,
+      &quot;top&quot;: 200,
+      &quot;left&quot;: 100,
+      &quot;attrs&quot;: {}
+    }
+  ],
+  &quot;connections&quot;: [
+    [
+      &quot;v1:VCC&quot;,
+      &quot;esp1:3V3&quot;,
+      &quot;red&quot;,
+      []
+    ],
+    [
+      &quot;v1:GND&quot;,
+      &quot;esp1:GND.1&quot;,
+      &quot;black&quot;,
+      []
+    ],
+    [
+      &quot;v1:OUT&quot;,
+      &quot;esp1:D34&quot;,
+      &quot;blue&quot;,
+      []
+    ],
+    [
+      &quot;btn1:1.l&quot;,
+      &quot;esp1:D4&quot;,
+      &quot;blue&quot;,
+      []
+    ],
+    [
+      &quot;btn1:2.l&quot;,
+      &quot;esp1:GND.2&quot;,
+      &quot;black&quot;,
+      []
+    ],
+    [
+      &quot;esp1:D18&quot;,
+      &quot;r1:1&quot;,
+      &quot;red&quot;,
+      []
+    ],
+    [
+      &quot;r1:2&quot;,
+      &quot;led1:A&quot;,
+      &quot;red&quot;,
+      []
+    ],
+    [
+      &quot;led1:C&quot;,
+      &quot;esp1:GND.2&quot;,
+      &quot;black&quot;,
+      []
+    ],
+    [
+      &quot;esp1:D19&quot;,
+      &quot;bz1:1&quot;,
+      &quot;orange&quot;,
+      []
+    ],
+    [
+      &quot;bz1:2&quot;,
+      &quot;esp1:GND.2&quot;,
+      &quot;black&quot;,
+      []
+    ]
+  ]
+}</pre></section><section id="code"><h2>The code</h2><figure class="file"><figcaption><span>sketch.ino</span><button type="button" class="btn" data-copy="code-33">Copy code</button></figcaption><pre tabindex="0" id="code-33"><code>#<b>include</b> &lt;Arduino.h&gt;
+#<b>include</b> &lt;math.h&gt;
+
+<b>const</b> <b>int</b> SENSOR_PIN = 34;
+<b>const</b> <b>int</b> ALARM_LED = 18;
+<b>const</b> <b>int</b> BUZZER_PIN = 19;
+<b>const</b> <b>int</b> ACK_BTN = 4;
+
+<b>int</b> faultStreak = 0;
+<b>bool</b> latchedAlarm = <b>false</b>;
+
+<b>float</b> runEmbeddedInference(<b>float</b> rmsVib, <b>float</b> peakVib) {
+  <b>float</b> logit = (4.5f * rmsVib) + (2.2f * peakVib) - 2.8f;
+  <b>return</b> 1.0f / (1.0f + expf(-logit));
+}
+
+<b>void</b> setup() {
+  Serial.begin(115200);
+  pinMode(ALARM_LED, OUTPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(ACK_BTN, INPUT_PULLUP);
+}
+
+<b>void</b> loop() {
+  <b>float</b> sumSq = 0.0, peak = 0.0;
+  <b>for</b> (<b>int</b> i = 0; i &lt; 32; i++) {
+    <b>float</b> val = abs((analogRead(SENSOR_PIN) / 4095.0f) * 2.0f - 1.0f);
+    sumSq += val * val;
+    <b>if</b> (val &gt; peak) peak = val;
+    delay(5);
+  }
+  <b>float</b> rms = sqrtf(sumSq / 32.0f);
+  <b>float</b> confidence = runEmbeddedInference(rms, peak);
+
+  <b>if</b> (confidence &gt;= 0.80f) {
+    faultStreak++;
+    <b>if</b> (faultStreak &gt;= 3) latchedAlarm = <b>true</b>;
+  } <b>else</b> {
+    faultStreak = 0;
+  }
+
+  <b>if</b> (digitalRead(ACK_BTN) == LOW) {
+    latchedAlarm = <b>false</b>;
+    faultStreak = 0;
+  }
+
+  digitalWrite(ALARM_LED, latchedAlarm ? HIGH : LOW);
+  digitalWrite(BUZZER_PIN, latchedAlarm ? HIGH : LOW);
+
+  Serial.printf(<s>&quot;RMS: %.3f | Peak: %.3f | Fault Conf: %.2f | Alarm: %d\n&quot;</s>,
+  rms, peak, confidence, latchedAlarm);
+}</code></pre></figure></section><section id="walk"><h2>How the code works</h2><ol class="walk"><li><pre tabindex="0"><code><b>float</b> logit = (4.5f * rmsVib) + (2.2f * peakVib) - 2.8f;</code></pre><p>Weigh the two measurements and subtract a bias. Zero here means undecided.</p></li><li><pre tabindex="0"><code><b>return</b> 1.0f / (1.0f + expf(-logit));</code></pre><p>The logistic function: large positive values approach 1 and large negative values approach 0.</p></li><li><pre tabindex="0"><code><b>if</b> (val &gt; peak) peak = val;</code></pre><p>Keep the largest swing in this block. A sharp knock raises the peak more than the RMS.</p></li><li><pre tabindex="0"><code><b>if</b> (faultStreak &gt;= 3) latchedAlarm = <b>true</b>;</code></pre><p>Set the latch after three high blocks. No line here ever sets it back to false.</p></li><li><pre tabindex="0"><code>faultStreak = 0;</code></pre><p>A normal block breaks the streak. The latch is not touched, so an alarm that is already on stays on.</p></li><li><pre tabindex="0"><code><b>if</b> (digitalRead(ACK_BTN) == LOW) {</code></pre><p>The only way to clear the alarm. It also clears the streak, so a machine that is still faulty needs three new blocks to raise it again.</p></li></ol></section><section id="sums"><h2>Check it by hand</h2><ol class="sums"><li>At 80 % vibration, RMS = 0.564 and peak = 0.80.</li><li>logit = 4.5 × 0.564 + 2.2 × 0.80 − 2.8 = 1.50</li><li>score = 1 / (1 + e^−1.50) = 0.82, which is above 0.80.</li><li>One block takes 32 × 5 ms = 0.16 s, so three blocks take about half a second.</li></ol></section><section id="try"><h2>Build it and test it</h2><ol><li>On the Home screen, open the EXP 15 card and enter the code your teacher gave your batch. To build it yourself instead, choose “Blank · ESP32 DevKit V1”.</li><li>Add the parts and wires from the tables above, or paste the circuit file into the diagram.json tab.</li><li>Put the program in the sketch.ino tab.</li><li>Press Start at 80 %. The third line shows the alarm turning on.</li><li>Lower the vibration to 10 %. The score falls to about 0.09 but the alarm stays on.</li><li>Press the acknowledge button. The LED and buzzer stop.</li><li>Find the lowest level that raises the alarm. By calculation it is about 78 %.</li></ol></section><section id="output"><h2>What you should see</h2><p class="hint">Recorded from the LES simulator. Your numbers can differ slightly.</p><div class="run"><h3>Vibration level 80 %: the third window in a row latches the alarm</h3><pre tabindex="0"><code>RMS: 0.564 | Peak: 0.800 | Fault Conf: 0.82 | Alarm: 0
+RMS: 0.564 | Peak: 0.797 | Fault Conf: 0.82 | Alarm: 0
+RMS: 0.564 | Peak: 0.789 | Fault Conf: 0.81 | Alarm: 1
+RMS: 0.564 | Peak: 0.795 | Fault Conf: 0.82 | Alarm: 1</code></pre></div><div class="run"><h3>Vibration lowered to 10 %: the alarm holds</h3><pre tabindex="0"><code>RMS: 0.071 | Peak: 0.100 | Fault Conf: 0.09 | Alarm: 1
+RMS: 0.071 | Peak: 0.099 | Fault Conf: 0.09 | Alarm: 1</code></pre></div><div class="run"><h3>Acknowledge button pressed</h3><pre tabindex="0"><code>RMS: 0.071 | Peak: 0.100 | Fault Conf: 0.09 | Alarm: 0</code></pre></div></section><section id="wrong"><h2>When it goes wrong</h2><dl class="faq"><div><dt>The alarm never comes on</dt><dd>The level is too low. Below about 78 % the score stays under 0.80.</dd></div><div><dt>The alarm returns straight after acknowledging</dt><dd>The vibration is still high. The button clears the alarm, not the fault.</dd></div><div><dt>The acknowledge button seems slow</dt><dd>It is read once per block, every 0.16 s. Hold it a little longer.</dd></div><div><dt>The alarm goes off when the vibration stops</dt><dd>The latch is being cleared in the wrong place. Only the acknowledge branch may set it to false.</dd></div></dl></section><section id="next"><h2>Go further</h2><ul><li>Add a warning level at 0.60 that blinks the LED without the buzzer.</li><li>Require five high blocks out of the last eight, instead of three in a row.</li><li>Store the number of alarms in flash with <code>Preferences</code>, as in Practicum 3.</li></ul></section><section id="viva"><h2>Viva questions</h2><details><summary>Why require three consecutive windows?</summary><p>To ignore one-off noise spikes and avoid false alarms.</p></details><details><summary>What is a latch?</summary><p>A state that stays set after the condition disappears until it is explicitly reset.</p></details><details><summary>What happens to the streak when a normal window arrives?</summary><p>It resets to zero.</p></details><details><summary>Is ≥ 0.80 different from &gt; 0.80?</summary><p>Yes: exactly 0.80 counts as anomalous with ≥.</p></details><details><summary>Is the score from a trained model here?</summary><p>No, it uses a fixed logistic formula, so it only demonstrates the alarm logic.</p></details></section><section id="limits"><h2>What this simulation does not show</h2><p>The score is a fixed formula, not a trained model, and the vibration signal is generated by the simulator.</p></section><section id="safety"><h2>Safety and references</h2><ul><li>Keep the laptop charged or on mains power before starting, and save your sketch and circuit often.</li><li>Use undamaged chargers and cables; keep food and liquids away from the laptop.</li><li>Sit with good posture and take short breaks during long simulation runs.</li><li>Before building on real hardware: disconnect power while wiring and check polarity of LEDs, diodes and capacitors.</li><li>ESP32 GPIO pins are 3.3 V only and must not be driven with 5 V; never draw more than about 12 mA from one pin.</li></ul><h3>References</h3><ul><li>Pete Warden and Daniel Situnayake, “TinyML”, O’Reilly Media.</li><li>TensorFlow Lite for Microcontrollers documentation: https://www.tensorflow.org/lite/microcontrollers</li><li>Lohit Embedded Studio help (Help tab) and the Info tab of this practicum.</li></ul></section><nav class="pn" aria-label="Other practicums"><a href="../practicum-14/"><span>Previous</span><b>14. Quantized inference</b></a><span></span></nav></article></main>
+<footer class="foot"><p><b>Created by AarushLohit</b></p><p>Tutorials for 25CS211 Embedded Systems. Program output on this site comes from the Lohit Embedded Studio simulator and engines, not from physical hardware. Ask your faculty before using it as your record.</p></footer></body></html>
