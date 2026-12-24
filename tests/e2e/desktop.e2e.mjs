@@ -5,6 +5,7 @@
 // Run: source tools/les-dev-env.sh && node tests/e2e/desktop.e2e.mjs        (locale is taken from LANG / LC_ALL)
 // Needs a display, tauri-driver on PATH and the E2E app: `node tests/e2e/build-e2e-app.mjs` (production code + generated test practicum codes; or LES_APP + LES_E2E_CODES).
 // ngspice/GHDL checks FAIL (never skip) when those engines are unavailable.
+import { APP, CODES, folders, driverArgs, inside, killApp } from './os.mjs';
 import { spawn } from 'node:child_process';
 import { writeFileSync, existsSync, readFileSync, mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -14,21 +15,17 @@ import assert from 'node:assert/strict';
 
 // The app under test is the E2E build (tests/e2e/build-e2e-app.mjs): the production code with a freshly generated TEST code table, so the
 // practicum lock is exercised, never bypassed. LES_APP / LES_E2E_CODES override the paths.
-const APP = process.env.LES_APP ?? new URL('../../apps/desktop/src-tauri/target/e2e-build/debug/lohit-studio', import.meta.url).pathname;
-const CODES_FILE = process.env.LES_E2E_CODES ?? new URL('../../apps/desktop/src-tauri/target/e2e-build/codes.json', import.meta.url).pathname;
+const CODES_FILE = CODES;
 if (!existsSync(APP) || !existsSync(CODES_FILE)) throw new Error(`E2E app or its generated test codes missing (${APP}, ${CODES_FILE}). Run: source tools/les-dev-env.sh && node tests/e2e/build-e2e-app.mjs`);
 const TEST_CODES = JSON.parse(readFileSync(CODES_FILE, 'utf8'));
 const OUT = resolve(process.env.LES_E2E_OUT ?? mkdtempSync(join(tmpdir(), 'les-e2e-')));
-const HOME = join(OUT, 'home'), DATA = join(HOME, '.local/share'), CONF = join(HOME, '.config'), CACHE = join(HOME, '.cache'), DL = join(HOME, 'Downloads');
-for (const d of [DATA, CONF, CACHE, DL]) mkdirSync(d, { recursive: true, mode: 0o700 });
-writeFileSync(join(CONF, 'user-dirs.dirs'), 'XDG_DOWNLOAD_DIR="$HOME/Downloads"\n');
+const { HOME, DL, DATA, env } = folders(OUT);
 const PROJECTS = join(DATA, 'studio.lohit.embedded', 'projects');
 
 const freePort = () => new Promise((res, rej) => { const s = createServer(); s.on('error', rej); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const PORT = await freePort(); let NATIVE = await freePort(); while (NATIVE === PORT) NATIVE = await freePort();
-const env = { ...process.env, HOME, XDG_DATA_HOME: DATA, XDG_CONFIG_HOME: CONF, XDG_CACHE_HOME: CACHE };
 const driverLog = [];
-const driver = spawn('tauri-driver', ['--port', String(PORT), '--native-port', String(NATIVE)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+const driver = spawn('tauri-driver', driverArgs(PORT, NATIVE), { env, stdio: ['ignore', 'pipe', 'pipe'] });
 driver.stdout.on('data', (b) => driverLog.push(String(b))); driver.stderr.on('data', (b) => driverLog.push(String(b)));
 let driverExit = null; driver.on('exit', (c, s) => { driverExit = `exit ${c ?? s}`; });
 
@@ -246,7 +243,7 @@ try {
     const msg = await until('a new export message', STATUS, (t) => t != null && t !== prev, 10_000, title);
     assert.match(msg, /^Saved raw samples to /);
     const p = msg.replace(/^Saved raw samples to /, ''); assert.ok(existsSync(p), msg);
-    assert.ok(realpathSync(p).startsWith(realpathSync(DL) + '/'), `export escaped the isolated Downloads dir: ${p}`);
+    assert.ok(inside(p, DL), `export escaped the isolated Downloads dir: ${p}`);
     return p;
   };
   await check('CSV export: per-row quality/raw columns, isolated Downloads, second export does not overwrite (T05/T06/T10)', async () => {
@@ -267,7 +264,7 @@ try {
         t => t?.startsWith('Saved ' + fmt) || t?.startsWith('Export failed'));
       assert.ok(msg.startsWith('Saved '), msg);
       const path = msg.slice(('Saved ' + fmt + ' to ').length);
-      assert.ok(realpathSync(path).startsWith(realpathSync(DL) + '/'));
+      assert.ok(inside(path, DL));
       const data = readFileSync(path);
       if (fmt === 'SVG') {
         assert.match(data.toString(), /Created by AarushLohit.*HDL simulation/);
@@ -347,7 +344,7 @@ try {
     assert.ok(await rowAct('e2e-test-project', 'Export file'));
     const msg = await until('export status', `return [...document.querySelectorAll('[role=status],.note')].map(x=>x.textContent).find(t=>/Exported to|Export failed/.test(t))`, Boolean, 10_000);
     assert.match(msg, /Exported to /); const p = msg.replace(/^.*Exported to /, '').trim();
-    assert.ok(realpathSync(p).startsWith(realpathSync(DL) + '/'), p);
+    assert.ok(inside(p, DL), p);
     const b = readFileSync(p); assert.equal(b.subarray(0, 4).toString('hex'), '504b0304', 'ZIP signature');
     assert.ok(b.includes('project.json') && b.includes('diagram.json'));
     return { path: p, bytes: b.length };
@@ -372,7 +369,7 @@ try {
         t => t?.startsWith(prefix) || t?.startsWith('Save failed'));
       assert.ok(msg.startsWith(prefix), msg);
       const path = msg.slice(prefix.length);
-      assert.ok(realpathSync(path).startsWith(realpathSync(DL) + '/'));
+      assert.ok(inside(path, DL));
       const data = readFileSync(path);
       if (path.endsWith('.zip')) assert.ok(data.includes('context.json') && data.includes('prompt.md'));
       else assert.ok(JSON.parse(data).registry.length > 0);
@@ -575,8 +572,7 @@ try {
     await until('tab', `return [...document.querySelectorAll('[role=tab]')].some(b=>b.textContent==='k.h')`, Boolean, 5000); await setEditorFor('k.h', '#define K 7\n');
     await js(`const sel=[...document.querySelectorAll('select')].find(x=>/Execution/.test(x.getAttribute('aria-label')??'')||[...x.options].some(o=>/Interpreter/.test(o.textContent))); const set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set; set.call(sel,'interp'); sel.dispatchEvent(new Event('change',{bubbles:true}));`);
     await sleep(4000);   // let WebKit flush localStorage to disk
-    const { readdirSync } = await import('node:fs'); let killed = 0;
-    for (const pid of readdirSync('/proc').filter((x) => /^\d+$/.test(x))) { try { const env = readFileSync(`/proc/${pid}/environ`, 'utf8'); const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8'); if (env.includes(`HOME=${HOME}\0`) && cmd.includes('lohit-studio')) { process.kill(Number(pid), 'SIGKILL'); killed++; } } catch { /* process gone or not ours */ } }
+    const killed = killApp(HOME);
     assert.ok(killed >= 1, 'found no app process to kill');
     await wd('DELETE', `/session/${sid}`).catch(() => {});
     sid = (await wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: APP } } } })).sessionId;

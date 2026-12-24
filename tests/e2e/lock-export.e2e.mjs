@@ -2,6 +2,7 @@
 // The app under test is built by tests/e2e/build-e2e-app.mjs with freshly generated TEST codes; the production lock code runs unchanged.
 // Run: source tools/les-dev-env.sh && node tests/e2e/build-e2e-app.mjs && xvfb-run -a -s '-screen 0 1600x1000x24' env -u WAYLAND_DISPLAY GDK_BACKEND=x11 node tests/e2e/lock-export.e2e.mjs
 import assert from 'node:assert/strict';
+import { zipList, zipRead, zipTest, xmlCheck, findFiles, inside } from './os.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { createHarness, loadTestCodes, sleep } from './harness.mjs';
@@ -42,8 +43,8 @@ const stored = () => js(`return JSON.parse(localStorage.getItem('les.practicumUn
 const unlockUi = async (n, code) => { await openGate(n); await tryCode(n, code); await until('unlocked', `return !document.querySelector('${GATE(n)}') && !!document.querySelector('.wokwi-split')`, Boolean, 8000); };
 
 // ---- Word export helpers ----
-const zipList = (f) => execFileSync('unzip', ['-Z1', f], { encoding: 'utf8' }).split('\n').filter(Boolean);
-const zipRead = (f, p) => execFileSync('unzip', ['-p', f, p.replace(/[[\]*?]/g, '\\$&')], { maxBuffer: 64 << 20 }); // unzip globs: escape [Content_Types].xml
+
+
 const textOf = (xml) => xml.replace(/<\/w:p>/g, '\n').replace(/<w:tab\/>/g, '\t').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 async function exportRecord(reg, name) {
   await click('Export record'); await until('record dialog', `return !!document.querySelector('${REC}')`);
@@ -173,27 +174,27 @@ try {
     await setArea('sketch.ino code editor', SKETCH); assert.equal(await exportDisabled(), false, 'back to exactly what ran');
   });
   await check('Word export: register number validation (empty, wrong prefix, lower case, too short, too long, markup) is refused with a message; nothing is written', async () => {
-    const before = existsSync(h.DL) ? execFileSync('find', [h.DL, '-name', '*.docx'], { encoding: 'utf8' }).trim() : '';
+    const before = existsSync(h.DL) ? findFiles(h.DL, '.docx') : '';
     for (const bad of ['', 'abc', 'urk25cs6024', 'URK1', 'URK25CS6024XXXXXXXXXX', 'URK25<b>CS', 'XYZ25CS6024', 'URK 25CS6024']) {
       await exportRecord(bad); await until('alert', `return document.querySelector('${REC} [role=alert]')?.textContent`, (t) => /URK/.test(t ?? ''), 4000, bad);
       assert.equal(await js(`return !!document.querySelector('${REC} [role=status]')?.textContent`), false, `status shown for ${JSON.stringify(bad)}`); await closeRecord(); await until('closed', `return !document.querySelector('${REC}')`);
     }
     await click('Export record'); await until('dlg', `return !!document.querySelector('${REC}')`); await setInput(`${REC} input:not([placeholder])`, '   '); await setInput(`${REC} input[placeholder="URK25CS6024"]`, 'URK25CS6024'); assert.ok(await click('Export .docx'));
     assert.match(await until('name alert', `return document.querySelector('${REC} [role=alert]')?.textContent`, Boolean, 4000), /name/i); await closeRecord();
-    const after = execFileSync('find', [h.DL, '-name', '*.docx'], { encoding: 'utf8' }).trim(); assert.equal(after, before, 'a refused export must not write a file');
+    const after = findFiles(h.DL, '.docx'); assert.equal(after, before, 'a refused export must not write a file');
   });
   let docx;
   await check('Word export: a valid student writes practicum-record.docx into the isolated Downloads; a second export does not overwrite it', async () => {
     await exportRecord('URK25CS6024', 'Asha'); const m = await recordResult(); assert.match(m, /^Saved: /, m); docx = m.replace(/^Saved:\s*/, '').trim();
-    assert.ok(existsSync(docx)); assert.ok(realpathSync(docx).startsWith(realpathSync(h.DL) + '/')); assert.match(docx, /practicum-record.*\.docx$/);
+    assert.ok(existsSync(docx)); assert.ok(inside(docx, h.DL)); assert.match(docx, /practicum-record.*\.docx$/);
     await closeRecord(); await exportRecord('URK25CS6024', 'Asha'); const m2 = (await recordResult()).replace(/^Saved:\s*/, '').trim(); assert.notEqual(m2, docx, 'second export reused the first path'); await closeRecord();
     assert.equal(readFileSync(docx).subarray(0, 2).toString(), 'PK'); return docx;
   });
   await check('DOCX package is valid: ZIP integrity, required OOXML parts, every XML part well-formed, relationships and content types resolve', async () => {
-    execFileSync('unzip', ['-tq', docx]); const parts = zipList(docx);
+    zipTest(docx); const parts = zipList(docx);
     for (const p of ['[Content_Types].xml', '_rels/.rels', 'word/document.xml', 'word/_rels/document.xml.rels', 'word/media/circuit.png']) assert.ok(parts.includes(p), `missing part ${p}`);
     assert.equal(new Set(parts).size, parts.length, 'duplicate zip entries');
-    for (const p of parts.filter((x) => /\.(xml|rels)$/.test(x))) { try { execFileSync('xmllint', ['--noout', '-'], { input: zipRead(docx, p), stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { throw new Error(`part ${p} is not well-formed XML: ${e.stderr?.toString().slice(0, 200)}`); } }
+    for (const p of parts.filter((x) => /\.(xml|rels)$/.test(x))) { try { xmlCheck(zipRead(docx, p)); } catch (e) { throw new Error(`part ${p} is not well-formed XML: ${e.stderr?.toString().slice(0, 200)}`); } }
     const ct = zipRead(docx, '[Content_Types].xml').toString(); assert.match(ct, /Extension="png"|PartName="\/word\/media\/circuit\.png"/); assert.match(ct, /wordprocessingml\.document\.main\+xml/);
     const rels = zipRead(docx, 'word/_rels/document.xml.rels').toString(); const rid = /Id="([^"]+)"[^>]*Target="media\/circuit\.png"|Target="media\/circuit\.png"[^>]*Id="([^"]+)"/.exec(rels); assert.ok(rid, 'document.xml.rels does not reference circuit.png');
     const doc = zipRead(docx, 'word/document.xml').toString(); assert.ok(doc.includes(`r:embed="${rid[1] ?? rid[2]}"`), 'document.xml does not embed the circuit image'); assert.match(doc, /<w:drawing>/);

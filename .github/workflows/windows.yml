@@ -207,3 +207,49 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: les-windows-msi-full, path: "dist/\nself-test.json\ninstall.log", if-no-files-found: warn, compression-level: 0 }
+
+  # The app itself, clicked through on Windows: every practicum, projects, Word export, locks, restart.
+  e2e:
+    needs: [firmware, avr-programs]
+    if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+    runs-on: windows-latest
+    env: { LES_E2E_REAL_PROFILE: '1' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: "apps/desktop/src-tauri -> target/e2e-build", shared-key: e2e }
+      - uses: actions/download-artifact@v4
+        with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
+      - uses: actions/download-artifact@v4
+        with: { name: arm-firmware, path: engines/arm/fw/build }
+      - uses: actions/download-artifact@v4
+        with: { name: avr-win64, path: avr-win64 }
+      - uses: actions/cache/restore@v4
+        with: { path: '${{ runner.temp }}/tc-cache', key: "tc-${{ hashFiles('tools/deps.lock.json') }}" }
+      - name: build the test app and pack the compilers
+        shell: bash
+        run: |
+          npm ci && cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml && node tools/license-inventory.mjs | head -1
+          node tools/assemble-toolchains.mjs --platform windows-x86_64 --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache" --avr-programs avr-win64
+          node tests/e2e/build-e2e-app.mjs; cargo install tauri-driver --locked
+      - name: Edge driver for the installed WebView2
+        shell: pwsh
+        run: |
+          robocopy build\bundled-toolchains "$env:ProgramFiles\LES CI\toolchains" /E /COPY:DT /MT:16 /NFL /NDL /NJH /NP; if ($LASTEXITCODE -ge 8) { throw 'copy failed' } else { $global:LASTEXITCODE = 0 }
+          "LES_BUNDLED_TOOLCHAINS=$env:ProgramFiles\LES CI\toolchains" >> $env:GITHUB_ENV
+          $k = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'; $v = (Get-ItemProperty $k).pv; "WebView2 $v"
+          Invoke-WebRequest "https://msedgedriver.microsoft.com/$v/edgedriver_win64.zip" -OutFile d.zip; Expand-Archive d.zip "$env:RUNNER_TEMP\edgedriver"
+          "LES_EDGE_DRIVER=$env:RUNNER_TEMP\edgedriver\msedgedriver.exe" >> $env:GITHUB_ENV
+      - name: lock and export suite
+        shell: bash
+        run: LES_E2E_OUT="$RUNNER_TEMP/e2e-lock" node tests/e2e/lock-export.e2e.mjs
+      - name: app suite
+        if: always()
+        shell: bash
+        run: LES_E2E_OUT="$RUNNER_TEMP/e2e-desktop" node tests/e2e/desktop.e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: e2e-windows, path: "${{ runner.temp }}/e2e-*", if-no-files-found: warn }

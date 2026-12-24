@@ -4,7 +4,7 @@
 // Every archive is verified against tools/deps.lock.json (sha256) BEFORE it is unpacked. Entries still marked PENDING-CI-PIN are refused, except with
 // --print-hashes, which only downloads and prints the sha256 of the exact bytes fetched so the owner can pin them (same trust model as the Linux pins).
 // The result is read by the app through deps.rs `bundled_root()`; nothing needs the network or a terminal after installation.
-import { readFileSync, writeFileSync, mkdirSync, existsSync, createWriteStream, rmSync, readdirSync, statSync, lstatSync, renameSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, createWriteStream, rmSync, readdirSync, statSync, lstatSync, renameSync, copyFileSync, cpSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { join, basename, dirname, resolve } from 'node:path';
@@ -107,5 +107,12 @@ if (existsSync(cli) && core) {
   pruneAvr(join(OUT, 'arduino15')); if (test(true) !== full) throw new Error('the trimmed AVR compiler produced different firmware'); rmSync(join(CACHE, 'selftest-build'), { recursive: true, force: true });
   rmSync(join(CACHE, 'arduino-staging'), { recursive: true, force: true }); done.push({ id: core.id, version: core.version }, { id: libs?.id, version: libs?.version });
 }
+// Licence texts and an exact list of what is packed. These tools are separate programs that LES starts; LES itself is MIT.
+cpSync(join(ROOT, 'docs/legal/tool-licenses'), join(OUT, 'licenses'), { recursive: true });
+writeFileSync(join(OUT, 'licenses/README.txt'), ['Programs packed with Lohit Embedded Studio - Created by AarushLohit', '',
+  'Lohit Embedded Studio is MIT licensed. It starts the programs below as separate programs; each keeps its own licence (texts in this folder).',
+  'The complete source of the GPL and LGPL programs is offered with each release at https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator/releases', '',
+  ...lock.components.filter((c) => done.some((d) => d.id === c.id)).flatMap((c) => { const a = c.artifacts?.[PLATFORM]; return [`${c.name} ${c.version}`, `  licence: ${c.license}`, ...(a ? [`  from:    ${a.url}`, `  sha256:  ${a.sha256}`] : []), ...(c.libs ? [`  ${c.libs.join(', ')}`] : []), '']; }),
+  ...(PLATFORM === 'windows-x86_64' ? ['The AVR compiler programs are a 64-bit build of the source Arduino publishes, with one change (tools/avr-win64-nul.patch in the LES source);', 'the source addresses and checksums are in tools/avr-win64.sources, the build script is tools/build-avr-win64.sh.', ''] : [])].join('\r\n'));
 writeFileSync(join(OUT, '.les-bundle.json'), JSON.stringify({ schema: 1, platform: PLATFORM, lockSha256: createHash('sha256').update(lockText).digest('hex'), components: done, builtAt: new Date().toISOString() }, null, 1));
 console.log(`assembled ${done.length} components for ${PLATFORM} into ${OUT} (${Math.round(du(OUT) / 1e6)} MB)`);

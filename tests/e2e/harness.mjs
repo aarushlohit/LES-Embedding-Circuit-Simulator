@@ -1,14 +1,13 @@
 // Shared WebDriver harness for the focused desktop E2E files (lock-export.e2e.mjs). Created by AarushLohit.
 // Same isolation as desktop.e2e.mjs: own HOME, XDG dirs and Downloads under LES_E2E_OUT, free ports, readiness predicates instead of sleeps.
+import { APP, CODES, folders, driverArgs } from './os.mjs';
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync, mkdtempSync, existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const here = new URL('.', import.meta.url).pathname;
-export const E2E_APP = process.env.LES_APP ?? join(here, '../../apps/desktop/src-tauri/target/e2e-build/debug/lohit-studio');
-export const E2E_CODES = process.env.LES_E2E_CODES ?? join(here, '../../apps/desktop/src-tauri/target/e2e-build/codes.json');
+export const E2E_APP = APP, E2E_CODES = CODES;
 
 /** The generated TEST codes for this build. Fails loudly (never skips) when the E2E app has not been built. */
 export function loadTestCodes() {
@@ -20,13 +19,10 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function createHarness() {
   const OUT = resolve(process.env.LES_E2E_OUT ?? mkdtempSync(join(tmpdir(), 'les-e2e-')));
-  const HOME = join(OUT, 'home'), DATA = join(HOME, '.local/share'), CONF = join(HOME, '.config'), CACHE = join(HOME, '.cache'), DL = join(HOME, 'Downloads');
-  for (const d of [DATA, CONF, CACHE, DL]) mkdirSync(d, { recursive: true, mode: 0o700 });
-  writeFileSync(join(CONF, 'user-dirs.dirs'), 'XDG_DOWNLOAD_DIR="$HOME/Downloads"\n');
+  const { HOME, DL, DATA, env } = folders(OUT);
   const PORT = await freePort(); let NATIVE = await freePort(); while (NATIVE === PORT) NATIVE = await freePort();
-  const env = { ...process.env, HOME, XDG_DATA_HOME: DATA, XDG_CONFIG_HOME: CONF, XDG_CACHE_HOME: CACHE };
   const driverLog = [];
-  const driver = spawn('tauri-driver', ['--port', String(PORT), '--native-port', String(NATIVE)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const driver = spawn('tauri-driver', driverArgs(PORT, NATIVE), { env, stdio: ['ignore', 'pipe', 'pipe'] });
   driver.stdout.on('data', (b) => driverLog.push(String(b))); driver.stderr.on('data', (b) => driverLog.push(String(b)));
   let driverExit = null; driver.on('exit', (c, s) => { driverExit = `exit ${c ?? s}`; });
 
