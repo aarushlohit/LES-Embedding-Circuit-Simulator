@@ -25,11 +25,12 @@ jobs:
       - uses: actions/checkout@v4
       - id: c
         uses: actions/cache@v4
-        with: { path: avr-win64, key: "avr-win64-${{ hashFiles('tools/build-avr-win64.sh', 'tools/avr-win64.sources', 'tools/avr-win64-nul.patch') }}" }
+        with: { path: avr-win64, key: "avr-win64-${{ hashFiles('tools/build-avr-win64.sh', 'tools/avr-win64.sources', 'tools/avr-win64-nul.patch', 'tools/build-arduino-cli-win64.sh', 'tools/arduino-cli-nul.patch') }}" }
       - if: steps.c.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix bison flex
           tools/build-avr-win64.sh "$RUNNER_TEMP/avr" avr-win64
+          tools/build-arduino-cli-win64.sh "$RUNNER_TEMP/cli" avr-win64/cli
       - uses: actions/upload-artifact@v4
         with: { name: avr-win64, path: avr-win64, if-no-files-found: error }
 

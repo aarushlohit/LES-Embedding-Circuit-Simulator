@@ -1,0 +1,34 @@
+Changed for Lohit Embedded Studio on 2026-12-25: starting a program works when the NUL device cannot be opened (Windows AppContainer).
+--- a/src/os/exec/exec.go
++++ b/src/os/exec/exec.go
+@@ -543,7 +543,13 @@
+ 	if c.Stdin == nil {
+ 		f, err := os.Open(os.DevNull)
+ 		if err != nil {
+-			return nil, err
++			// LES: a Windows AppContainer may not open NUL. A pipe whose write end is closed reads as empty too.
++			r, w, perr := os.Pipe()
++			if perr != nil {
++				return nil, err
++			}
++			w.Close()
++			f = r
+ 		}
+ 		c.childIOFiles = append(c.childIOFiles, f)
+ 		return f, nil
+@@ -591,11 +597,11 @@
+ func (c *Cmd) writerDescriptor(w io.Writer) (*os.File, error) {
+ 	if w == nil {
+ 		f, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+-		if err != nil {
+-			return nil, err
++		if err == nil {
++			c.childIOFiles = append(c.childIOFiles, f)
++			return f, nil
+ 		}
+-		c.childIOFiles = append(c.childIOFiles, f)
+-		return f, nil
++		w = io.Discard // LES: a Windows AppContainer may not open NUL; read the output and drop it
+ 	}
+ 
+ 	if f, ok := w.(*os.File); ok {

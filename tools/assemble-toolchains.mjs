@@ -42,6 +42,14 @@ function pruneWasi(dir) {
   const sys = join(dir, 'share/wasi-sysroot'); if (existsSync(sys)) { for (const g of ['include', 'lib']) { const d = join(sys, g); for (const f of existsSync(d) ? readdirSync(d) : []) if (f !== 'wasm32-wasi') rmSync(join(d, f), { recursive: true, force: true }); } }
   for (const f of existsSync(join(dir, 'share')) ? readdirSync(join(dir, 'share')) : []) if (f !== 'wasi-sysroot') rmSync(join(dir, 'share', f), { recursive: true, force: true });
 }
+/** clang for Windows needs the Visual C++ runtime, which many laptops lack. Microsoft lets programs ship these files beside themselves; they come from Visual Studio's own Redist folder. */
+function addVcRuntime(bin) {
+  if (process.platform !== 'win32') { console.log('NOT ADDED: the Visual C++ runtime (assemble on Windows for a release)'); return; }
+  const vs = spawnSync(join(process.env['ProgramFiles(x86)'], 'Microsoft Visual Studio/Installer/vswhere.exe'), ['-latest', '-products', '*', '-property', 'installationPath'], { encoding: 'utf8' }).stdout.trim();
+  const base = join(vs, 'VC/Redist/MSVC'); const crt = readdirSync(base).sort().reverse().flatMap((v) => { const x = join(base, v, 'x64'); return existsSync(x) ? readdirSync(x).filter((d) => /^Microsoft\.VC\d+\.CRT$/.test(d)).map((d) => join(x, d)) : []; })[0];
+  if (!crt) throw new Error(`no Visual C++ redistributable files under ${base}`);
+  for (const f of ['msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll']) copyFileSync(join(crt, f), join(bin, f)); console.log(`Visual C++ runtime from ${crt}`);
+}
 /** Delete every file under `dir` whose relative path matches none of the patterns in `keep`; then the folders that became empty. */
 export function keepOnly(dir, keep) {
   const res = keep.map((k) => new RegExp(`^(?:${k})$`));
@@ -50,7 +58,7 @@ export function keepOnly(dir, keep) {
 }
 /** Swap every Windows program below `dir` for the one at the same place in `from`; the originals (and their 32-bit DLLs) all go. */
 export function replacePrograms(dir, from) {
-  const list = (d, rel = '') => readdirSync(d).flatMap((f) => { const r = rel ? `${rel}/${f}` : f; return lstatSync(join(d, f)).isDirectory() ? list(join(d, f), r) : [r]; }).filter((f) => /\.(exe|dll)$/i.test(f));
+  const list = (d, rel = '') => readdirSync(d).flatMap((f) => { const r = rel ? `${rel}/${f}` : f; return lstatSync(join(d, f)).isDirectory() ? list(join(d, f), r) : [r]; }).filter((f) => /\.(exe|dll)$/i.test(f) && !f.startsWith('cli/'));
   const ours = list(from); for (const need of ['bin/avr-gcc.exe', 'bin/avr-g++.exe', 'bin/avr-objcopy.exe', 'avr/bin/ld.exe', 'avr/bin/as.exe']) if (!ours.includes(need)) throw new Error(`${need} is missing from ${from}`);
   for (const f of list(dir)) rmSync(join(dir, f)); for (const f of ours) { mkdirSync(dirname(join(dir, f)), { recursive: true }); copyFileSync(join(from, f), join(dir, f)); }
 }
@@ -59,7 +67,7 @@ export function pruneAvr(data) {
   for (const f of ['library_index.json.sig', 'package_esp32_index.json']) rmSync(join(data, f), { force: true });
   writeFileSync(join(data, 'library_index.json'), '{"libraries":[]}'); // 63 MB, only for searching and installing; when it is missing arduino-cli tries to download it on every compile
   const sub = (d) => (existsSync(d) ? readdirSync(d).map((f) => join(d, f)) : []); const a = join(data, 'packages/arduino');
-  for (const hw of sub(join(a, 'hardware/avr'))) for (const f of ['bootloaders', 'firmwares']) rmSync(join(hw, f), { recursive: true, force: true });
+  for (const hw of sub(join(a, 'hardware/avr'))) for (const f of ['bootloaders', 'firmwares', 'drivers', 'extras']) rmSync(join(hw, f), { recursive: true, force: true });
   for (const g of sub(join(a, 'tools/avr-gcc'))) {
     const chip = /^(avr\d+|avrxmega\d+|avrtiny|tiny-stack)$/;
     for (const lib of [join(g, 'avr/lib'), ...sub(join(g, 'lib/gcc/avr'))]) for (const p of sub(lib)) if (chip.test(basename(p)) && basename(p) !== 'avr5') rmSync(p, { recursive: true, force: true });
@@ -85,6 +93,7 @@ for (const c of comps) {
   const into = join(OUT, c.id === 'wasi-sdk' ? 'wasi-sdk' : c.id); extract(p, into, a.strip ?? 0);
   if (c.id === 'wasi-sdk') pruneWasi(into);
   if (a.keep) keepOnly(into, a.keep);
+  if (c.id === 'wasi-sdk' && PLATFORM === 'windows-x86_64') addVcRuntime(join(into, 'bin'));
   if (a.primary && !existsSync(join(into, a.primary))) throw new Error(`${c.id}: ${a.primary} missing after unpacking`);
   done.push({ id: c.id, version: c.version, file: a.file, sha256: a.sha256 });
 }
@@ -101,7 +110,7 @@ if (existsSync(cli) && core) {
   const full = test(true);
   if (PLATFORM === 'windows-x86_64') { // see tools/build-avr-win64.sh: Arduino's own programs cannot start inside the Windows sandbox
     const o = arg('--avr-programs', null); if (!o) throw new Error('--avr-programs <folder from tools/build-avr-win64.sh> is required for Windows');
-    const g0 = join(OUT, 'arduino15/packages/arduino/tools/avr-gcc'); replacePrograms(join(g0, readdirSync(g0)[0]), resolve(o));
+    const g0 = join(OUT, 'arduino15/packages/arduino/tools/avr-gcc'); replacePrograms(join(g0, readdirSync(g0)[0]), resolve(o)); copyFileSync(join(resolve(o), 'cli/arduino-cli.exe'), cli);
     if (test(true) !== full) throw new Error("the 64-bit AVR compiler produced different firmware from Arduino's own"); console.log('the 64-bit AVR compiler builds the same firmware as the original');
   }
   pruneAvr(join(OUT, 'arduino15')); if (test(true) !== full) throw new Error('the trimmed AVR compiler produced different firmware'); rmSync(join(CACHE, 'selftest-build'), { recursive: true, force: true });
@@ -113,6 +122,8 @@ writeFileSync(join(OUT, 'licenses/README.txt'), ['Programs packed with Lohit Emb
   'Lohit Embedded Studio is MIT licensed. It starts the programs below as separate programs; each keeps its own licence (texts in this folder).',
   'The complete source of the GPL and LGPL programs is offered with each release at https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator/releases', '',
   ...lock.components.filter((c) => done.some((d) => d.id === c.id)).flatMap((c) => { const a = c.artifacts?.[PLATFORM]; return [`${c.name} ${c.version}`, `  licence: ${c.license}`, ...(a ? [`  from:    ${a.url}`, `  sha256:  ${a.sha256}`] : []), ...(c.libs ? [`  ${c.libs.join(', ')}`] : []), '']; }),
-  ...(PLATFORM === 'windows-x86_64' ? ['The AVR compiler programs are a 64-bit build of the source Arduino publishes, with one change (tools/avr-win64-nul.patch in the LES source);', 'the source addresses and checksums are in tools/avr-win64.sources, the build script is tools/build-avr-win64.sh.', ''] : [])].join('\r\n'));
+  ...(PLATFORM === 'windows-x86_64' ? ['The AVR compiler programs are a 64-bit build of the source Arduino publishes, with one change (tools/avr-win64-nul.patch in the LES source);', 'the source addresses and checksums are in tools/avr-win64.sources, the build script is tools/build-avr-win64.sh.',
+    'arduino-cli is the published version built with one change to how it starts programs (tools/arduino-cli-nul.patch, tools/build-arduino-cli-win64.sh).',
+    'The Visual C++ runtime files beside clang are Microsoft redistributables.', ''] : [])].join('\r\n'));
 writeFileSync(join(OUT, '.les-bundle.json'), JSON.stringify({ schema: 1, platform: PLATFORM, lockSha256: createHash('sha256').update(lockText).digest('hex'), components: done, builtAt: new Date().toISOString() }, null, 1));
 console.log(`assembled ${done.length} components for ${PLATFORM} into ${OUT} (${Math.round(du(OUT) / 1e6)} MB)`);

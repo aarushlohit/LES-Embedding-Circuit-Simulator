@@ -19,7 +19,7 @@ export function peImports(b) {
 // Present in every Windows 10/11 installation. The Visual C++ runtime (vcruntime140, msvcp140, vcomp140) is deliberately NOT here.
 const WINDOWS = new Set(`advapi32 avrt bcrypt bcryptprimitives cabinet cfgmgr32 combase comctl32 comdlg32 credui crypt32 cryptbase cryptui d2d1 d3d10 d3d10_1 d3d11 d3d12 d3d9 d3dcompiler_47 dbghelp dcomp dinput8 dnsapi dsound dwmapi dwrite dxgi
  dxva2 gdi32 gdiplus hid imm32 iphlpapi kernel32 kernelbase mf mfplat mfreadwrite mmdevapi mpr msacm32 msi msimg32 msvcrt mswsock ncrypt netapi32 normaliz ntdll ole32 oleacc oleaut32 opengl32 pathcch powrprof propsys psapi rpcrt4 secur32
- setupapi shcore shell32 shlwapi synchronization ucrtbase user32 userenv usp10 uxtheme version winhttp wininet winhvplatform winmm winspool.drv winusb wldap32 ws2_32 wtsapi32`.split(/\s+/).map((x) => (x.includes('.') ? x : `${x}.dll`)));
+ setupapi shcore shell32 shlwapi synchronization ucrtbase user32 userenv usp10 uxtheme version winhttp wininet winhvplatform winmm winspool.drv winusb wintrust wldap32 ws2_32 wtsapi32`.split(/\s+/).map((x) => (x.includes('.') ? x : `${x}.dll`)));
 const inWindows = (d) => WINDOWS.has(d) || /^(api|ext)-ms-win-/.test(d);
 const walk = (p) => (statSync(p).isDirectory() ? readdirSync(p).flatMap((f) => walk(join(p, f))) : [p]);
 export function missingDlls(paths) {
