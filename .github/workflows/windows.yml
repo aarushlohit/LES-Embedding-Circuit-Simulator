@@ -41,11 +41,17 @@ jobs:
           cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml
           node tools/license-inventory.mjs | head -1
           node tools/assemble-toolchains.mjs --platform windows-x86_64 --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache"
+      # Tested where the MSI puts them. Program Files lets sandboxed programs read; the build folder does not, and the sandbox is not loosened for it.
+      - name: Put the compilers in Program Files
+        shell: pwsh
+        run: |
+          robocopy build\bundled-toolchains "$env:ProgramFiles\LES CI\toolchains" /E /COPY:DT /MT:16 /NFL /NDL /NJH /NP; if ($LASTEXITCODE -ge 8) { throw 'copy failed' } else { $global:LASTEXITCODE = 0 }
+          icacls "$env:ProgramFiles\LES CI\toolchains"
+          "LES_BUNDLED_TOOLCHAINS=$env:ProgramFiles\LES CI\toolchains" >> $env:GITHUB_ENV
       - name: Rust tests (sandbox, projects, real compiles)
         shell: bash
         env: { LES_REQUIRE_SANDBOX: '1', RUST_BACKTRACE: '1' }
         run: |
-          export LES_BUNDLED_TOOLCHAINS="$(cygpath -w "$PWD/build/bundled-toolchains")"
           cd apps/desktop/src-tauri && set -o pipefail
           cargo test --lib -- --nocapture --test-threads=4 2>&1 | tee "$RUNNER_TEMP/rust.log"
           echo "tests that did not run:"; grep LES-UNRUN "$RUNNER_TEMP/rust.log" || echo none
@@ -53,7 +59,6 @@ jobs:
         if: always()
         shell: bash
         run: |
-          export LES_BUNDLED_TOOLCHAINS="$(cygpath -w "$PWD/build/bundled-toolchains")"
           cd apps/desktop/src-tauri && cargo build --bin lohit-studio && code=0
           cargo run -q --bin lohit-studio -- --self-test "$(cygpath -w "$RUNNER_TEMP/self-test.json")" || code=$?
           cat "$RUNNER_TEMP/self-test.json"; exit $code

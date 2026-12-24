@@ -17,15 +17,18 @@ const OUT = resolve(ROOT, args.includes('--out') ? args[args.indexOf('--out') + 
 const policy = JSON.parse(readFileSync(join(ROOT, 'tools/license-policy.json'), 'utf8'));
 
 // ---- Rust ----
-const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--offline', '--manifest-path', join(ROOT, 'apps/desktop/src-tauri/Cargo.toml')], { encoding: 'utf8', maxBuffer: 1 << 28 }));
+// The list covers one platform: on Windows (or with --windows) cargo itself resolves the exact Windows dependency set; otherwise the Linux set.
+const WIN = process.platform === 'win32' || args.includes('--windows');
+const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--offline', ...(WIN ? ['--filter-platform', 'x86_64-pc-windows-msvc'] : []), '--manifest-path', join(ROOT, 'apps/desktop/src-tauri/Cargo.toml')], { encoding: 'utf8', maxBuffer: 1 << 28 }));
 const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n])); const pkgs = new Map(meta.packages.map((p) => [p.id, p]));
-const NON_LINUX = /windows|macos|target_os = "ios"|android|wasm|apple|redox|wasi|solaris|haiku|fuchsia|hermit|vxworks|openbsd|freebsd|netbsd|dragonfly|illumos/;
+const NOT_LINUX = /windows|macos|target_os = "ios"|android|wasm|apple|redox|wasi|solaris|haiku|fuchsia|hermit|vxworks|openbsd|freebsd|netbsd|dragonfly|illumos/;
+const skipTarget = (t) => !WIN && NOT_LINUX.test(t) && !/linux|unix/.test(t);
 const shippedRust = new Set(); const stack = [meta.resolve.root];
 while (stack.length) {
   const id = stack.pop(); if (shippedRust.has(id)) continue; shippedRust.add(id);
   for (const d of nodes.get(id).deps) {
     const normal = d.dep_kinds.filter((k) => k.kind === null);
-    if (!normal.length || normal.every((k) => k.target && NON_LINUX.test(k.target) && !/linux|unix/.test(k.target))) continue;
+    if (!normal.length || normal.every((k) => k.target && skipTarget(k.target))) continue;
     stack.push(d.pkg);
   }
 }

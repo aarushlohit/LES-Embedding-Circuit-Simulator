@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildRecordDocx, templateFromJson, splitBlocks, escapeXml, type RecordInput } from '../src/recordDoc.ts';
@@ -16,6 +16,11 @@ const input = (over: Partial<RecordInput> = {}): RecordInput => ({ practicum: pr
 
 function unzipAll(z: Uint8Array): { names: string[]; text: (n: string) => string } {
   const dir = mkdtempSync(join(tmpdir(), 'rd-')); const f = join(dir, 'r.docx'); writeFileSync(f, z);
+  if (process.platform === 'win32') { // Windows has no unzip; its own tar.exe reads zip files
+    const tar = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'); const x = join(dir, 'x'); mkdirSync(x);
+    const list = spawnSync(tar, ['-tf', f]); const un = spawnSync(tar, ['-xf', f, '-C', x]); assert.equal(list.status, 0, String(list.stderr)); assert.equal(un.status, 0, String(un.stderr));
+    return { names: list.stdout.toString().split(/\r?\n/).filter(Boolean), text: (n) => readFileSync(join(x, n), 'utf8') };
+  }
   const names = spawnSync('unzip', ['-Z1', f]).stdout.toString().split(/\r?\n/).filter(Boolean);
   return { names, text: (n) => spawnSync('unzip', ['-p', f, n.replace(/[[\]*?]/g, '\\$&')], { maxBuffer: 1 << 28 }).stdout.toString('utf8') };
 }

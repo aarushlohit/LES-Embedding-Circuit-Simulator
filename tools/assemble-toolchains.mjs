@@ -31,6 +31,7 @@ const TAR = process.platform === 'win32' ? `${process.env.SystemRoot ?? 'C:\\Win
 function extract(archive, into, strip) {
   mkdirSync(into, { recursive: true });
   if (/\.(zip|whl)$/.test(archive)) { const t = spawnSync(TAR, ['-xf', archive, '-C', into]); if (t.status !== 0) run('unzip', ['-q', '-o', archive, '-d', into]); }
+  else if (/\.exe$/.test(archive)) run('7z', ['x', '-y', '-bso0', '-bsp0', `-o${into}`, archive]); // QEMU's Windows build is published as an installer only; unpacked, never run
   else run(TAR, ['-xzf', archive, '-C', into, `--strip-components=${strip}`]);
 }
 /** Keep only what compiling needs from the big WASI SDK (clang, wasm-ld, runtime libraries, wasm32-wasi sysroot): the full SDK is >1 GB on Windows. */
