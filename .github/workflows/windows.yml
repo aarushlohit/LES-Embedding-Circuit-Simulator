@@ -33,7 +33,8 @@ jobs:
         with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
       - uses: actions/download-artifact@v4
         with: { name: arm-firmware, path: engines/arm/fw/build }
-      - uses: actions/cache@v4
+      - id: tc
+        uses: actions/cache/restore@v4
         with: { path: '${{ runner.temp }}/tc-cache', key: "tc-${{ hashFiles('tools/deps.lock.json') }}" }
       - shell: bash
         run: |
@@ -41,6 +42,9 @@ jobs:
           cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml
           node tools/license-inventory.mjs | head -1
           node tools/assemble-toolchains.mjs --platform windows-x86_64 --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache"
+      - if: steps.tc.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: '${{ runner.temp }}/tc-cache', key: "tc-${{ hashFiles('tools/deps.lock.json') }}" }
       # Tested where the MSI puts them. Program Files lets sandboxed programs read; the build folder does not, and the sandbox is not loosened for it.
       - name: Put the compilers in Program Files
         shell: pwsh
@@ -48,6 +52,12 @@ jobs:
           robocopy build\bundled-toolchains "$env:ProgramFiles\LES CI\toolchains" /E /COPY:DT /MT:16 /NFL /NDL /NJH /NP; if ($LASTEXITCODE -ge 8) { throw 'copy failed' } else { $global:LASTEXITCODE = 0 }
           icacls "$env:ProgramFiles\LES CI\toolchains"
           "LES_BUNDLED_TOOLCHAINS=$env:ProgramFiles\LES CI\toolchains" >> $env:GITHUB_ENV
+      - name: Probe (how the real tools behave in the sandbox; prints only)
+        if: contains(github.event.head_commit.message, '[probe]')
+        shell: pwsh
+        run: |
+          subst L: "$env:LES_BUNDLED_TOOLCHAINS"
+          cd apps/desktop/src-tauri; cargo test --lib win_sandbox::tests::probe -- --ignored --nocapture --exact
       - name: Rust tests (sandbox, projects, real compiles)
         shell: bash
         env: { LES_REQUIRE_SANDBOX: '1', RUST_BACKTRACE: '1' }
@@ -65,6 +75,7 @@ jobs:
 
   node:
     needs: firmware
+    if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -82,6 +93,7 @@ jobs:
   # The app without the compilers: small, so it can be tried on a PC early.
   msi-small:
     needs: firmware
+    if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

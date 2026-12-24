@@ -236,4 +236,47 @@ mod tests {
         let n = std::fs::metadata(&beat).expect("the background process must have run").len();
         std::thread::sleep(Duration::from_millis(700)); assert_eq!(std::fs::metadata(&beat).unwrap().len(), n, "a background process survived");
     }
+
+    /// Not a check: prints how the real tools behave in the sandbox, for the Windows CI log. Run with `--ignored`.
+    #[test]
+    #[ignore]
+    fn probe() {
+        let Some(root) = crate::deps::bundled_root() else { return };
+        let t = root.display().to_string();
+        let go = |name: &str, script: &str| {
+            let d = TempDir::new("José K").unwrap(); let j = d.path();
+            std::fs::create_dir(j.join("sketch")).unwrap();
+            std::fs::write(j.join("sketch/sketch.ino"), "#include <Servo.h>\nServo s;\nvoid setup(){ s.attach(9); go(); }\nvoid loop(){ Serial.println(analogRead(0)*1.5); }\nvoid go(){ Serial.begin(9600); }\n").unwrap();
+            std::fs::write(j.join("t.bat"), format!("@echo off\r\n{}\r\n", script.replace("{T}", &t).replace('\n', "\r\n"))).unwrap();
+            let r = run_confined(&sys("cmd.exe"), &["/d", "/c", "t.bat"], j, Duration::from_secs(60), None, &Confine { ro: vec![root.clone()], rw: j });
+            println!("PROBE {name}: {}", match r { Ok((ok, o)) => format!("ok={ok}\n{}", o.chars().take(2500).collect::<String>()), Err(e) => e });
+        };
+        go("env", "echo TEMP=%TEMP%\necho LOCAL=%LOCALAPPDATA%\necho PROFILE=%USERPROFILE%\nif exist \"%TEMP%\\\" (echo temp exists) else (echo temp MISSING)\necho x>\"%TEMP%\\w.txt\" && echo temp writable\necho -- root\ndir /b C:\\\necho -- pf\ndir /b \"C:\\Program Files\" | find /c \" \"\necho -- tools\ndir /b \"{T}\"\necho -- packages\ndir /b \"{T}\\arduino15\\packages\"");
+        let cli = "\"{T}\\arduino-cli\\arduino-cli.exe\" compile --fqbn arduino:avr:uno --build-path";
+        go("cli-absolute", &format!("set ARDUINO_DIRECTORIES_DATA={{T}}\\arduino15\nset ARDUINO_DIRECTORIES_USER={{T}}\\arduino-user\n{cli} build sketch"));
+        go("cli-relative-data", &format!("set J=%CD%\ncd /d \"{{T}}\"\nset ARDUINO_DIRECTORIES_DATA=arduino15\nset ARDUINO_DIRECTORIES_USER=arduino-user\n{cli} \"%J%\\build\" \"%J%\\sketch\""));
+        go("cli-drive-data", &format!("dir /b L:\\\nset ARDUINO_DIRECTORIES_DATA=L:\\arduino15\nset ARDUINO_DIRECTORIES_USER=L:\\arduino-user\nset ARDUINO_DIRECTORIES_DOWNLOADS=%CD%\\dl\n{cli} build sketch"));
+        go("avr-gcc", "for /d %%g in (\"{T}\\arduino15\\packages\\arduino\\tools\\avr-gcc\\*\") do set G=%%~g\necho int main(){for(;;);}>a.cpp\nmkdir tmp\nset TEMP=%CD%\\tmp\nset TMP=%CD%\\tmp\n\"%G%\\bin\\avr-g++\" -Os -flto -mmcu=atmega328p -c a.cpp -o a.o\necho compile %errorlevel%\n\"%G%\\bin\\avr-gcc\" -Os -flto -fuse-linker-plugin -Wl,--gc-sections -mmcu=atmega328p -o a.elf a.o -lm\necho link %errorlevel%\n\"%G%\\bin\\avr-objcopy\" -O ihex -R .eeprom a.elf a.hex\ntype a.hex");
+        go("ctags", "for /r \"{T}\\arduino15\\packages\\builtin\" %%f in (ctags.exe) do if exist \"%%f\" \"%%f\" -u --language-force=c++ -f - --c++-kinds=svpf --fields=KSTtzns --line-directives sketch\\sketch.ino");
+
+        let q = root.join("qemu/qemu-system-arm.exe"); let elf = crate::arm_run::fw_dir().join("exp09.elf");
+        for (name, extra, wait, keep) in [
+            ("stdio-0.5s", vec!["-monitor", "stdio"], 500u64, false), ("stdio-4s", vec!["-monitor", "stdio"], 4000, false), ("stdio-4s-stdin-open", vec!["-monitor", "stdio"], 4000, true),
+            ("tcp", vec!["-monitor", "tcp:127.0.0.1:45991,server=on,wait=off"], 3000, true),
+        ] {
+            use std::{io::{Read, Write}, process::{Command, Stdio}};
+            let d = TempDir::new("q").unwrap(); std::fs::copy(&elf, d.path().join("e.elf")).unwrap(); let t0 = Instant::now();
+            let log = |n: &str| std::fs::File::create(d.path().join(n)).unwrap();
+            let mut c = Command::new(&q).args(["-M", "versatilepb", "-cpu", "arm926", "-display", "none", "-serial", "none", "-kernel", "e.elf"]).args(&extra).current_dir(d.path())
+                .stdin(Stdio::piped()).stdout(log("o")).stderr(log("e")).spawn().unwrap();
+            let mut w = c.stdin.take(); std::thread::sleep(Duration::from_millis(wait)); let cmds = b"stop\ninfo registers\nquit\n"; let mut net = String::new();
+            if name == "tcp" {
+                match std::net::TcpStream::connect("127.0.0.1:45991") { Ok(mut s) => { let _ = s.set_read_timeout(Some(Duration::from_secs(4))); let _ = s.write_all(cmds); let mut b = Vec::new(); let _ = s.read_to_end(&mut b); net = String::from_utf8_lossy(&b).into(); } Err(e) => net = e.to_string() }
+            } else { let _ = w.as_mut().unwrap().write_all(cmds); if !keep { w = None; } }
+            let mut code = None; for _ in 0..50 { if let Some(s) = c.try_wait().unwrap() { code = Some(s); break; } std::thread::sleep(Duration::from_millis(100)); }
+            let ms = t0.elapsed().as_millis(); let _ = c.kill(); let _ = c.wait(); drop(w);
+            let rd = |n: &str| String::from_utf8_lossy(&std::fs::read(d.path().join(n)).unwrap_or_default()).chars().take(900).collect::<String>();
+            println!("PROBE qemu {name}: exit={code:?} {ms}ms\nOUT {}\nERR {}\nNET {}", rd("o"), rd("e"), net.chars().take(900).collect::<String>());
+        }
+    }
 }
