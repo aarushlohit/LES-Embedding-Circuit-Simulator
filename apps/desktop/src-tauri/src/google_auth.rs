@@ -100,7 +100,8 @@ pub async fn sign_in(ep: Endpoints, client_id: &str, scopes: &str, secret: Optio
     Ok(p)
 }
 
-fn launch(url: &str) { let _ = if cfg!(target_os = "macos") { std::process::Command::new("open").arg(url).spawn() } else if cfg!(windows) { std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn() } else { std::process::Command::new("xdg-open").arg(url).spawn() }; }
+/// Windows: not `cmd /C start`, which cuts the address at its first `&`.
+fn launch(url: &str) { let _ = if cfg!(target_os = "macos") { std::process::Command::new("open").arg(url).spawn() } else if cfg!(windows) { std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn() } else { std::process::Command::new("xdg-open").arg(url).spawn() }; }
 
 /// Where the owner can put the client secret so a menu or icon launch (no shell environment) still finds it.
 /// That is the app's own data folder (where projects live, and what the setup guide names), not the toolchain folder; LES_DATA_DIR overrides it.

@@ -128,7 +128,7 @@
         "windows-x86_64": {
           "url": "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sdk-25.0-x86_64-windows.tar.gz",
           "file": "wasi-sdk-25.0-x86_64-windows.tar.gz",
-          "sha256": "PENDING-CI-PIN",
+          "sha256": "ebd4868f95a6e764bf29283e3bdf54df0df3902a29737176da9c17da218b939b",
           "size": 520273336,
           "strip": 1,
           "primary": "bin/wasm-ld.exe",
@@ -137,7 +137,7 @@
         "macos-x86_64": {
           "url": "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sdk-25.0-x86_64-macos.tar.gz",
           "file": "wasi-sdk-25.0-x86_64-macos.tar.gz",
-          "sha256": "PENDING-CI-PIN",
+          "sha256": "55e3ff3fee1a15678a16eeccba0129276c9f6be481bc9c283e7f9f65bf055c11",
           "size": 105882293,
           "strip": 1,
           "primary": "bin/wasm-ld",
@@ -146,7 +146,7 @@
         "macos-arm64": {
           "url": "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sdk-25.0-arm64-macos.tar.gz",
           "file": "wasi-sdk-25.0-arm64-macos.tar.gz",
-          "sha256": "PENDING-CI-PIN",
+          "sha256": "e1e529ea226b1db0b430327809deae9246b580fa3cae32d31c82dfe770233587",
           "size": 104133504,
           "strip": 1,
           "primary": "bin/wasm-ld",
@@ -178,7 +178,7 @@
         "windows-x86_64": {
           "url": "https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-x86_64-windows.tar.gz",
           "file": "binaryen-version_123-x86_64-windows.tar.gz",
-          "sha256": "PENDING-CI-PIN",
+          "sha256": "7b3568424a0f871a52865d5c78177db646b1832a8c487321e27703103f936880",
           "size": 71669626,
           "strip": 1,
           "primary": "bin/wasm-opt.exe",
@@ -187,7 +187,7 @@
         "macos-x86_64": {
           "url": "https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-x86_64-macos.tar.gz",
           "file": "binaryen-version_123-x86_64-macos.tar.gz",
-          "sha256": "PENDING-CI-PIN",
+          "sha256": "cc18b14d2b673d9c66bf54f31ff2b0ceb23ba5132455b893965ae2792f9e00dd",
           "size": 8221891,
           "strip": 1,
           "primary": "bin/wasm-opt",
@@ -196,7 +196,7 @@
         "macos-arm64": {
           "url": "https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-arm64-macos.tar.gz",
           "file": "binaryen-version_123-arm64-macos.tar.gz",
-          "sha256": "PENDING-CI-PIN",
+          "sha256": "74428be348c1a09863e7b642a1fa948cabf8ec9561052233d8288e941951725b",
           "size": 6869553,
           "strip": 1,
           "primary": "bin/wasm-opt",

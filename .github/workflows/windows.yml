@@ -1,0 +1,110 @@
+name: windows
+# Builds and tests the Windows app and its MSI on a real Windows machine. Artifacts only: it never publishes. Created by AarushLohit.
+on:
+  push: { branches: [les/windows-msi] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: 'windows-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc gcc-arm-none-eabi binutils-arm-none-eabi
+      - run: npm ci && npm run build:firmware && node engines/arm/build.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
+      - uses: actions/upload-artifact@v4
+        with: { name: arm-firmware, path: engines/arm/fw/build }
+
+  # The app's host code with the real packed compilers, inside the real Windows sandbox. LES_REQUIRE_SANDBOX: a sandbox that cannot start fails the job.
+  host:
+    needs: firmware
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: apps/desktop/src-tauri }
+      - uses: actions/download-artifact@v4
+        with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
+      - uses: actions/download-artifact@v4
+        with: { name: arm-firmware, path: engines/arm/fw/build }
+      - uses: actions/cache@v4
+        with: { path: '${{ runner.temp }}/tc-cache', key: "tc-${{ hashFiles('tools/deps.lock.json') }}" }
+      - shell: bash
+        run: |
+          npm ci && npm --prefix apps/desktop run build
+          node tools/license-inventory.mjs | head -1
+          node tools/assemble-toolchains.mjs --platform windows-x86_64 --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache"
+      - name: Rust tests (sandbox, projects, real compiles)
+        shell: bash
+        env: { LES_REQUIRE_SANDBOX: '1', RUST_BACKTRACE: '1' }
+        run: |
+          export LES_BUNDLED_TOOLCHAINS="$(cygpath -w "$PWD/build/bundled-toolchains")"
+          cd apps/desktop/src-tauri && set -o pipefail
+          cargo test --lib -- --nocapture --test-threads=4 2>&1 | tee "$RUNNER_TEMP/rust.log"
+          echo "tests that did not run:"; grep LES-UNRUN "$RUNNER_TEMP/rust.log" || echo none
+
+  node:
+    needs: firmware
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
+      - uses: actions/download-artifact@v4
+        with: { name: arm-firmware, path: engines/arm/fw/build }
+      - shell: bash
+        run: |
+          npm ci && cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml && node tools/license-inventory.mjs | head -1
+          set -o pipefail; npm test 2>&1 | tee test.log | grep -aE "^\s*✖|^ℹ (tests|pass|fail|skipped)"
+
+  # The app without the compilers: small, so it can be tried on a PC early.
+  msi-small:
+    needs: firmware
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: apps/desktop/src-tauri }
+      - uses: actions/download-artifact@v4
+        with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
+      - uses: actions/download-artifact@v4
+        with: { name: arm-firmware, path: engines/arm/fw/build }
+      - shell: bash
+        run: |
+          npm ci && cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml && node tools/license-inventory.mjs | head -1
+          cd apps/desktop && npx tauri build --bundles msi
+          cd ../.. && node tools/stage-release.mjs apps/desktop/src-tauri/target/release/bundle dist windows-x64
+      - name: install it silently, start it, uninstall it
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem dist -Filter *.msi).FullName
+          $p = Start-Process msiexec -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart', '/l*v', 'install.log' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 60; throw "msiexec failed ($($p.ExitCode))" }
+          $exe = Get-ChildItem $env:ProgramFiles -Recurse -Filter lohit-studio.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw 'installed executable not found' }
+          "installed: $($exe.FullName)"
+          Start-Process $exe.FullName -ArgumentList '--self-test', "$PWD\self-test.json" -Wait; Get-Content self-test.json
+          $app = Start-Process $exe.FullName -PassThru; Start-Sleep 12; $app.Refresh()
+          if ($app.HasExited) { throw "the app closed by itself (exit $($app.ExitCode))" }
+          "window: '$($app.MainWindowTitle)'"; if (-not $app.MainWindowTitle) { throw 'no window appeared' }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $img = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($img).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $img.Save("$PWD\window.png")
+          Stop-Process -Id $app.Id; Start-Sleep 2
+          $p = Start-Process msiexec -ArgumentList '/x', "`"$msi`"", '/qn', '/norestart' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or (Test-Path $exe.FullName)) { throw "uninstall failed ($($p.ExitCode))" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: les-windows-msi-small, path: "dist/\nwindow.png\nself-test.json\ninstall.log", if-no-files-found: warn }

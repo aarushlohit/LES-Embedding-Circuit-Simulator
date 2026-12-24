@@ -196,6 +196,7 @@ mod tests {
         if c.state == "available" { let u = slot.update.lock().unwrap().clone().unwrap(); assert!(block(download_with(&u, |_, _| {})).is_err(), "signed-version mismatch must be rejected"); } else { assert_eq!(c.state, "error", "{c:?}"); }
     }
     /// Real install onto a temporary stand-in for the AppImage (never the running binary).
+    #[cfg(unix)]
     fn install_case(tamper: bool) -> (Result<(), String>, Vec<u8>) {
         use std::os::unix::fs::PermissionsExt;
         let k = test_key(); let new_pkg = { let mut v = b"\x7fELF LES-NEW-VERSION ".to_vec(); v.extend(vec![9u8; 5000]); v }; let sig = sign(&k, &new_pkg, "0.2.0");
@@ -207,10 +208,12 @@ mod tests {
         let r = block(download_with(&u, |_, _| {})).and_then(|bytes| u.install(bytes).map_err(|e| e.to_string()));
         let after = std::fs::read(&exe).unwrap(); let _ = std::fs::remove_dir_all(&dir); (r, after)
     }
+    #[cfg(unix)]
     #[test]
     fn install_replaces_the_executable_with_the_verified_package() {
         let (r, after) = install_case(false); assert!(r.is_ok(), "{r:?}"); assert!(after.starts_with(b"\x7fELF LES-NEW-VERSION"), "the file now holds the new version");
     }
+    #[cfg(unix)]
     #[test]
     fn a_tampered_package_never_touches_the_installed_executable() {
         let (r, after) = install_case(true); assert!(r.is_err()); assert_eq!(after, b"\x7fELF LES-OLD-VERSION", "the old executable is untouched");

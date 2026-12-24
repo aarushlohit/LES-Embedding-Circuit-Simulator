@@ -4,7 +4,7 @@
 //! reference programs (engines/arm/fw, built by engines/arm/build.mjs) are run, never student code (threat T4).
 //! Unicorn emulates an ARM926EJ-S core, NOT an ARM7TDMI; `steps` are executed instructions, NOT CPU cycles.
 
-use crate::tools::{run_bounded_input, JobSlot, TempDir};
+use crate::tools::{run_bounded_input, run_bounded_typed, JobSlot, TempDir};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -164,7 +164,7 @@ pub fn python() -> Option<PathBuf> {
         let p = PathBuf::from(p);
         return p.is_file().then_some(p);
     }
-    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join("python3")).find(|p| p.is_file()))
+    crate::deps::packed("python", "python").or_else(|| crate::deps::on_path("python3")).or_else(|| if cfg!(windows) { crate::deps::on_path("python") } else { None })
 }
 
 /// Built fixtures: LES_ARM_FW_DIR (dev override) or the repository's engines/arm/fw/build (from engines/arm/build.mjs).
@@ -273,7 +273,7 @@ pub fn qemu() -> Option<PathBuf> {
         let p = PathBuf::from(p);
         return p.is_file().then_some(p);
     }
-    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join("qemu-system-arm")).find(|p| p.is_file()))
+    crate::deps::packed("qemu", "qemu-system-arm").or_else(|| crate::deps::on_path("qemu-system-arm"))
 }
 
 /// Parse QEMU's `info registers` text: R00..R15 and the PSR line.
@@ -301,14 +301,9 @@ pub fn run_exp9_with(qemu: Option<&Path>, fw: &Path) -> Result<ArmOut, String> {
     let done = *elf_symbols(&elf)?.get("ex9_done").ok_or("symbol ex9_done missing from fixture exp09")?;
     let dir = TempDir::new("armq").map_err(|e| e.to_string())?;
     std::fs::write(dir.path().join("exp09.elf"), &elf).map_err(|e| e.to_string())?;
-    let q = qemu.display().to_string();
-    if q.contains('\'') || q.contains('\n') {
-        return Err("QEMU path contains characters that are not allowed".into());
-    }
     // The program loops forever at ex9_done; give it 0.5 s of host time, then stop and read the registers.
-    let script = format!("(sleep 0.5; echo stop; echo 'info registers'; echo quit) | '{q}' -M versatilepb -cpu arm926 -display none -serial none -monitor stdio -kernel exp09.elf\n");
-    std::fs::write(dir.path().join("run.sh"), script).map_err(|e| e.to_string())?;
-    let (ok, out) = run_bounded_input(Path::new("/bin/sh"), &["run.sh"], dir.path(), Duration::from_secs(15), None)?;
+    let (ok, out) = run_bounded_typed(qemu, &["-M", "versatilepb", "-cpu", "arm926", "-display", "none", "-serial", "none", "-monitor", "stdio", "-kernel", "exp09.elf"],
+        dir.path(), Duration::from_secs(15), Duration::from_millis(500), "stop\ninfo registers\nquit\n")?;
     if !ok {
         return Err(format!("QEMU failed: {}", &out[out.len().saturating_sub(300)..]));
     }

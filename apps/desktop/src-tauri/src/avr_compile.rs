@@ -59,7 +59,7 @@ pub fn check_source(src: &str) -> Result<(), String> {
             if let Some(inc) = rest.strip_prefix("include").or_else(|| rest.strip_prefix("include_next")) {
                 let inc = inc.trim();
                 let target = inc.trim_start_matches(['<', '"']).split(['>', '"']).next().unwrap_or("");
-                let bad = target.contains("..") || target.starts_with('/') || target.contains('\\') || (inc.starts_with('"') && target.contains('/'));
+                let bad = target.contains("..") || target.starts_with('/') || target.contains(['\\', ':']) || (inc.starts_with('"') && target.contains('/'));
                 if bad {
                     return Err(format!("line {}: #include of a path outside the sketch is not allowed", i + 1));
                 }
@@ -76,7 +76,7 @@ pub fn check_source(src: &str) -> Result<(), String> {
 pub fn parse_diagnostics(out: &str) -> Vec<Diagnostic> {
     let mut v = Vec::new();
     for l in out.lines() {
-        let Some(k) = l.find("/sketch/").map(|k| k + "/sketch/".len()).or_else(|| l.find("sketch.ino:").map(|_| 0)) else { continue };
+        let Some(k) = l.find("/sketch/").or_else(|| l.find("\\sketch\\")).map(|k| k + "/sketch/".len()).or_else(|| l.find("sketch.ino:").map(|_| 0)) else { continue };
         let rest = &l[k..];
         let mut it = rest.splitn(5, ':');
         let (Some(f), Some(a), Some(b), Some(c), Some(d)) = (it.next(), it.next(), it.next(), it.next(), it.next()) else { continue };
@@ -85,7 +85,7 @@ pub fn parse_diagnostics(out: &str) -> Vec<Diagnostic> {
         if sev != "error" && sev != "fatal error" && sev != "warning" {
             continue;
         }
-        v.push(Diagnostic { file: f.rsplit('/').next().unwrap_or(f).to_string(), line, column, severity: if sev == "warning" { "warning".into() } else { "error".into() }, message: d.trim().chars().take(300).collect() });
+        v.push(Diagnostic { file: f.rsplit(['/', '\\']).next().unwrap_or(f).to_string(), line, column, severity: if sev == "warning" { "warning".into() } else { "error".into() }, message: d.trim().chars().take(300).collect() });
         if v.len() >= 30 {
             break;
         }
@@ -195,8 +195,16 @@ mod tests {
     }
 
     #[test]
+    fn parses_windows_paths_from_gcc() {
+        let d = parse_diagnostics("C:\\Users\\José K\\AppData\\Local\\Temp\\les-avr-1\\sketch\\sketch.ino:5:23: error: expected ';' before '}' token\r\nC:\\T\\les-avr-1\\sketch\\oops.cpp:1:18: warning: unused\r\n");
+        assert_eq!(d.len(), 2, "{d:?}");
+        assert_eq!((d[0].file.as_str(), d[0].line, d[0].column, d[0].severity.as_str()), ("sketch.ino", 5, 23, "error"));
+        assert_eq!((d[1].file.as_str(), d[1].message.as_str()), ("oops.cpp", "unused"));
+    }
+
+    #[test]
     fn unsafe_includes_and_asm_file_reads_are_refused() {
-        for bad in ["#include \"/etc/passwd\"\n", "#include <../../etc/shadow>\n", "#include \"sub/x.h\"\n", "# include </etc/hosts>\n", "void f(){ asm(\".incbin \\\"/etc/passwd\\\"\"); }\n"] {
+        for bad in ["#include \"/etc/passwd\"\n", "#include <../../etc/shadow>\n", "#include \"sub/x.h\"\n", "#include <C:/Users/x/secret.txt>\n", "#include \"C:secret.txt\"\n", "# include </etc/hosts>\n", "void f(){ asm(\".incbin \\\"/etc/passwd\\\"\"); }\n"] {
             assert!(check_source(bad).is_err(), "{bad}");
         }
         for ok in ["#include <Wire.h>\n#include <avr/pgmspace.h>\n#include \"local.h\"\nvoid setup(){}\nvoid loop(){}\n", "// #include \"/not/real\"\n"] {

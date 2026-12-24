@@ -364,11 +364,10 @@ pub fn export_to(dir: &Path, file_name: &str, content: &[u8]) -> Result<PathBuf,
 //    narrows but cannot fully close the check-then-use window the Unix backend closes with directory handles;
 //  - saves and loads are serialised within this process only (no cross-process advisory lock yet);
 //  - Windows device names (CON, NUL, COM1 ...) are refused as project names.
-// Duplicate / rename / trash (`manage`) remain Unix-only for now.
 // ---------------------------------------------------------------------------------------------------------------------
 #[cfg(windows)]
 mod winstore {
-    use super::{check_files, gen_name, parse_gen, set_manifest_name, valid_name, FILES, KEEP_GENERATIONS, MAX_FILE};
+    use super::{ProjectAction, duplicate, check_files, gen_name, parse_gen, set_manifest_name, valid_name, FILES, KEEP_GENERATIONS, MAX_FILE};
     use std::collections::BTreeMap;
     use std::fs::{self, OpenOptions};
     use std::io::{Read, Write};
@@ -488,6 +487,25 @@ mod winstore {
         }
         Err(format!("no free project name for {preferred:?}"))
     }
+    pub fn trashed_in(root: &Path) -> Result<Vec<String>, String> {
+        if !root.exists() { return Ok(vec![]); } no_link(root)?;
+        let mut v: Vec<String> = list(root)?.into_iter().filter_map(|i| i.strip_prefix(".trash-").filter(|n| name_ok(n).is_ok() && is_real_dir(&root.join(&i))).map(str::to_string)).collect(); v.sort(); Ok(v)
+    }
+    pub fn manage(root: &Path, name: &str, action: ProjectAction, target: Option<&str>) -> Result<String, String> {
+        name_ok(name)?; let trash = format!(".trash-{name}");
+        let (from, to) = match action {
+            ProjectAction::Duplicate => return duplicate(root, name, target),
+            ProjectAction::Rename => { let t = target.ok_or("invalid new name")?; name_ok(t).map_err(|_| "invalid new name")?; (name, t) }
+            ProjectAction::Trash => (name, trash.as_str()),
+            ProjectAction::Restore => (trash.as_str(), name),
+        };
+        no_link(root)?; let _g = lock()?; let (a, b) = (root.join(from), root.join(to));
+        if !is_real_dir(&a) { return Err("project not found".into()); }
+        // Windows names ignore case, so "Pump" -> "pump" finds itself; that is a rename, not a collision
+        if b.exists() && !from.eq_ignore_ascii_case(to) { return Err("Name already in use. Rename the active project before restoring or moving another copy to Trash.".into()); }
+        fs::rename(&a, &b).map_err(|e| format!("could not rename the project (is a file in it open in another program?): {e}"))?;
+        Ok(to.to_string())
+    }
     pub fn export_to(dir: &Path, file_name: &str, content: &[u8]) -> Result<PathBuf, String> {
         if file_name.is_empty() || file_name.contains(['/', '\\', ':', '\0']) || file_name.starts_with('.') || reserved(file_name.split('.').next().unwrap_or("")) { return Err("invalid export file name".into()); }
         no_link(dir)?; let (stem, ext) = file_name.rsplit_once('.').unwrap_or((file_name, ""));
@@ -529,19 +547,32 @@ pub enum ProjectAction {
     Restore,
 }
 
+/// Copy a project under a new name; same on every OS.
+#[cfg(any(unix, windows))]
+fn duplicate(root: &Path, name: &str, target: Option<&str>) -> Result<String, String> {
+    let files = load_from(root, name)?;
+    create_new(root, target.ok_or("missing copy name")?, &|chosen| {
+        let mut copy = files.clone();
+        set_manifest_name(&mut copy, chosen)?;
+        Ok(copy)
+    })
+}
+
+#[cfg(unix)]
+fn trashed_in(root: &Path) -> Result<Vec<String>, String> {
+    let base = fsx::Dir::open_base(root, false)?;
+    let mut v: Vec<String> = base.list()?.into_iter().filter_map(|i| i.strip_prefix(".trash-").filter(|n| valid_name(n) && base.dir(&i).is_ok()).map(str::to_string)).collect();
+    v.sort(); Ok(v)
+}
+#[cfg(windows)]
+use winstore::trashed_in;
+
 #[cfg(unix)]
 fn manage(root: &Path, name: &str, action: ProjectAction, target: Option<&str>) -> Result<String, String> {
     if !valid_name(name) { return Err("invalid project name".into()); }
     let trash = format!(".trash-{name}");
     let (from, to) = match action {
-        ProjectAction::Duplicate => {
-            let files = load_from(root, name)?;
-            return create_new(root, target.ok_or("missing copy name")?, &|chosen| {
-                let mut copy = files.clone();
-                set_manifest_name(&mut copy, chosen)?;
-                Ok(copy)
-            });
-        }
+        ProjectAction::Duplicate => return duplicate(root, name, target),
         ProjectAction::Rename => (name, target.filter(|n| valid_name(n)).ok_or("invalid new name")?),
         ProjectAction::Trash => (name, trash.as_str()),
         ProjectAction::Restore => (trash.as_str(), name),
@@ -556,6 +587,9 @@ fn manage(root: &Path, name: &str, action: ProjectAction, target: Option<&str>) 
     base.sync()?;
     Ok(to.to_string())
 }
+
+#[cfg(windows)]
+use winstore::manage;
 
 // The directory is authoritative after an atomic rename. Reflect it in reads
 // and exports without rewriting the previous committed generation.
@@ -572,13 +606,8 @@ fn set_manifest_name(files: &mut BTreeMap<String, String>, name: &str) -> Result
 
 #[tauri::command]
 pub async fn project_manage(app: tauri::AppHandle, name: String, action: ProjectAction, target: Option<String>) -> Result<String, String> {
-    #[cfg(unix)]
-    {
-        let r = root(&app)?;
-        tauri::async_runtime::spawn_blocking(move || manage(&r, &name, action, target.as_deref())).await.map_err(|e| e.to_string())?
-    }
-    #[cfg(not(unix))]
-    Err("Duplicate, rename and Trash are not yet available on Windows".into())
+    let r = root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || manage(&r, &name, action, target.as_deref())).await.map_err(|e| e.to_string())?
 }
 
 #[derive(Serialize, Deserialize)]
@@ -592,15 +621,7 @@ pub async fn project_list(app: tauri::AppHandle) -> Result<Vec<ProjectEntry>, St
     let r = root(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let mut entries: Vec<_> = list_in(&r)?.into_iter().map(|name| ProjectEntry { name, trashed: false }).collect();
-        #[cfg(unix)]
-        {
-            let base = fsx::Dir::open_base(&r, false)?;
-            for item in base.list()? {
-                if let Some(name) = item.strip_prefix(".trash-").filter(|n| valid_name(n)) {
-                    if base.dir(&item).is_ok() { entries.push(ProjectEntry { name: name.into(), trashed: true }); }
-                }
-            }
-        }
+        entries.extend(trashed_in(&r)?.into_iter().map(|name| ProjectEntry { name, trashed: true }));
         Ok(entries)
     }).await.map_err(|e| e.to_string())?
 }
@@ -670,7 +691,6 @@ mod tests {
         assert!(load_from(d.path(), "../p1").is_err());
     }
 
-    #[cfg(unix)]
     #[test]
     fn interrupted_before_pointer_commit_does_not_block_next_save() {
         let d = crate::tools::TempDir::new("proj").unwrap();
@@ -685,7 +705,6 @@ mod tests {
         assert!(d.path().join("p/g-00000001").is_dir());
     }
 
-    #[cfg(unix)]
     #[test]
     fn copy_rename_trash_restore_preserve_project_and_refuse_collisions() {
         use ProjectAction::*;
@@ -698,6 +717,7 @@ mod tests {
         assert!(manage(r, "one", Rename, Some("two")).is_err());
         manage(r, "two", Rename, Some("three")).unwrap();
         manage(r, "three", Trash, None).unwrap();
+        assert_eq!(trashed_in(r).unwrap(), ["three"]);
         assert_eq!(list_in(r).unwrap(), ["one"]);
         save_to(r, "three", &files("new","new")).unwrap();
         assert!(manage(r, "three", Restore, None).is_err());
@@ -707,6 +727,16 @@ mod tests {
         assert_eq!(restored["tuning.json"], f["tuning.json"]);
         assert_eq!(serde_json::from_str::<serde_json::Value>(&restored["project.json"]).unwrap(), serde_json::json!({"name":"three","custom":3}));
         assert_eq!(load_from(r, "one").unwrap(), f);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_rename_can_change_case_and_refuses_device_names() {
+        use ProjectAction::*;
+        let d = crate::tools::TempDir::new("José K proj").unwrap(); let r = d.path();
+        save_to(r, "Pump", &files("a", "a")).unwrap();
+        manage(r, "Pump", Rename, Some("pump")).unwrap(); assert_eq!(list_in(r).unwrap(), ["pump"]);
+        assert!(manage(r, "pump", Rename, Some("NUL")).is_err()); assert!(manage(r, "missing", Trash, None).is_err());
     }
 
     // ---- T10 regression tests (Created by AarushLohit) ----
@@ -762,7 +792,6 @@ mod tests {
         assert_eq!(got["project.json"], got["tuning.json"]);
     }
 
-    #[cfg(unix)]
     #[test]
     fn exports_never_overwrite_and_pick_the_next_free_name() {
         let d = crate::tools::TempDir::new("exp").unwrap();
@@ -775,7 +804,6 @@ mod tests {
         assert!(!valid_export_name("../x.csv") && !valid_export_name(".x.csv") && !valid_export_name("x.sh"));
         assert!(valid_export_name("run-1-graph-time.svg") && !valid_export_name("x.png") && !valid_export_name("x.svg.sh"));
     }
-    #[cfg(unix)]
     #[test]
     fn interrupted_save_keeps_previous_generation_current() {
         let d = crate::tools::TempDir::new("proj").unwrap();

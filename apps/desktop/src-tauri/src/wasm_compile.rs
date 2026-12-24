@@ -105,6 +105,8 @@ pub fn check_files(files: &[SourceFile]) -> Result<(), String> {
 pub fn parse_clang(out: &str) -> Vec<Diagnostic> {
     let mut v = Vec::new();
     for l in out.lines() {
+        // a Windows drive letter (`C:\\...`) is not a field separator
+        let b = l.as_bytes(); let l = if b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && matches!(b[2], b'/' | b'\\') { &l[2..] } else { l };
         let mut it = l.splitn(5, ':');
         let (Some(f), Some(a), Some(b), Some(c), Some(d)) = (it.next(), it.next(), it.next(), it.next(), it.next()) else { continue };
         let (Ok(line), Ok(column)) = (a.parse::<u32>(), b.parse::<u32>()) else { continue };
@@ -114,7 +116,7 @@ pub fn parse_clang(out: &str) -> Vec<Diagnostic> {
             "warning" => "warning",
             _ => continue,
         };
-        let file = f.rsplit('/').next().unwrap_or(f).to_string();
+        let file = f.rsplit(['/', '\\']).next().unwrap_or(f).to_string();
         v.push(Diagnostic { file, line, column, severity: severity.into(), message: d.trim().chars().take(300).collect() });
         if v.len() >= 40 {
             break;
@@ -176,7 +178,7 @@ pub fn compile_with(root: Option<&Path>, clang: Option<&Path>, files: &[SourceFi
     let wasi = is_wasi_sdk(root);
     let (inc_cxx, inc_c, lib, wasm_ld, builtins) = if wasi {
         let sr = root.join("share/wasi-sysroot");
-        (sr.join("include/wasm32-wasi/c++/v1"), sr.join("include/wasm32-wasi"), sr.join("lib/wasm32-wasi"), root.join("bin/wasm-ld"), root.join("lib/clang/19/lib/wasi/libclang_rt.builtins-wasm32.a"))
+        (sr.join("include/wasm32-wasi/c++/v1"), sr.join("include/wasm32-wasi"), sr.join("lib/wasm32-wasi"), root.join("bin").join(crate::deps::exe("wasm-ld")), root.join("lib/clang/19/lib/wasi/libclang_rt.builtins-wasm32.a"))
     } else {
         (root.join("usr/include/wasm32-wasi/c++/v1"), root.join("usr/include/wasm32-wasi"), root.join("usr/lib/wasm32-wasi"), root.join("usr/bin/wasm-ld-19"), root.join("usr/lib/llvm-19/lib/clang/19/lib/wasi/libclang_rt.builtins-wasm32.a"))
     };
@@ -208,14 +210,12 @@ pub fn compile_with(root: Option<&Path>, clang: Option<&Path>, files: &[SourceFi
     let libdir = s(root.join("usr/lib/x86_64-linux-gnu"));
     let wasm_opt = if wasi { crate::deps::managed_wasm_opt().ok_or("TOOLCHAIN_MISSING:wasm — binaryen (wasm-opt) is not installed yet")? } else { root.join("usr/bin/wasm-opt") };
     let confine2 = Confine { ro: tool_ro(&wasm_opt, &[root.to_path_buf()]), rw: dir.path() };
-    let (ok2, out2) = run_confined(
-        Path::new("/usr/bin/env"),
-        &[&format!("LD_LIBRARY_PATH={libdir}"), &s(wasm_opt), "-O1", "--asyncify", &format!("--pass-arg=asyncify-imports@{imports}"), &s(out_raw), "-o", &s(out_final.clone())],
-        dir.path(),
-        Duration::from_secs(120),
-        None,
-        &confine2,
-    )?;
+    let (imports, out_raw, opt, out_s) = (format!("--pass-arg=asyncify-imports@{imports}"), s(out_raw), s(wasm_opt.clone()), s(out_final.clone()));
+    let mut a2 = vec!["-O1", "--asyncify", &imports, &out_raw, "-o", &out_s];
+    // the developer layout keeps binaryen's shared library in a private folder; the packaged one finds its own
+    let ld = format!("LD_LIBRARY_PATH={libdir}");
+    let bin2 = if wasi { wasm_opt.as_path() } else { a2.splice(0..0, [ld.as_str(), opt.as_str()]); Path::new("/usr/bin/env") };
+    let (ok2, out2) = run_confined(bin2, &a2, dir.path(), Duration::from_secs(120), None, &confine2)?;
     if !ok2 || !out_final.is_file() {
         return Ok(WasmBuild { ok: false, wasm_b64: String::new(), diagnostics, raw: format!("wasm-opt failed: {}", out2.chars().take(600).collect::<String>()), toolchain, provisioned });
     }

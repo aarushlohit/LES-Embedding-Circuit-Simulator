@@ -18,7 +18,7 @@ pub fn tool(name: &str) -> Option<PathBuf> {
         let p = PathBuf::from(p);
         return p.is_file().then_some(p);
     }
-    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join(name)).find(|p| p.is_file()))
+    crate::deps::packed(&format!("{name}/bin"), name).or_else(|| crate::deps::on_path(name))
 }
 
 /// Private scratch directory (T08): random name, created exclusively with mode 0700, removed on drop.
@@ -88,7 +88,7 @@ impl Drop for JobSlot {
 /// Environment passed to engines: nothing inherited except the variables an allowlisted tool needs to find its own files.
 const PASS_ENV: &[&str] = &["PATH", "LD_LIBRARY_PATH", "SPICE_LIB_DIR", "SPICE_SCRIPTS", "GHDL_PREFIX", "ARDUINO_DIRECTORIES_DATA", "ARDUINO_DIRECTORIES_USER", "ARDUINO_DIRECTORIES_DOWNLOADS", "SystemRoot", "SYSTEMROOT", "windir", "TEMP", "TMP", "PATHEXT"];
 
-fn drain<R: Read + Send + 'static>(r: R) -> std::thread::JoinHandle<(Vec<u8>, bool)> {
+pub(crate) fn drain<R: Read + Send + 'static>(r: R) -> std::thread::JoinHandle<(Vec<u8>, bool)> {
     std::thread::spawn(move || {
         let mut r = r;
         let mut kept = Vec::new();
@@ -118,8 +118,14 @@ pub fn run_bounded(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration) -> 
 
 /// As `run_bounded`, with stdin read from a host-written file (e.g. a JSON spec in the job's TempDir) instead of null.
 pub fn run_bounded_input(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Option<&Path>) -> Result<(bool, String), String> {
-    run_inner(bin, args, cwd, timeout, stdin, None)
+    run_inner(bin, args, cwd, timeout, stdin.map_or(Input::Nothing, Input::File), None)
 }
+
+/// As `run_bounded`, with `text` typed on stdin after `delay` (QEMU's monitor: let the program run, then ask for the registers).
+pub fn run_bounded_typed(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, delay: Duration, text: &'static str) -> Result<(bool, String), String> {
+    run_inner(bin, args, cwd, timeout, Input::Later(delay, text), None)
+}
+enum Input<'a> { Nothing, File(&'a Path), Later(Duration, &'static str) }
 
 /// OS-level confinement for anything that processes student-controlled input (compilers, the ARM emulator harness).
 /// Implemented with bubblewrap (unprivileged user namespaces): the child sees only a read-only allowlist of system and
@@ -141,6 +147,17 @@ pub fn sandbox_available() -> Result<(), String> {
     if OK.get().is_some() {
         return Ok(());
     }
+    #[cfg(windows)]
+    {
+        let d = TempDir::new("sbx").map_err(|e| e.to_string())?;
+        let cmd = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into())).join("System32\\cmd.exe");
+        return match win_confined(&cmd, &["/d", "/c", "echo sandbox-ok"], d.path(), Duration::from_secs(20), None, &Confine { ro: vec![], rw: d.path() })? {
+            (true, o) if o.contains("sandbox-ok") => { let _ = OK.set(()); Ok(()) }
+            (_, o) => Err(format!("SANDBOX_UNAVAILABLE: the Windows compiler sandbox did not start: {}", o.trim())),
+        };
+    }
+    #[cfg(not(windows))]
+    {
     let bwrap = bwrap_path().ok_or("SANDBOX_UNAVAILABLE: bubblewrap (bwrap) is not installed; student code is not compiled without OS-level isolation")?;
     let st = Command::new(&bwrap)
         .args(["--unshare-all", "--die-with-parent", "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64", "--proc", "/proc", "--dev", "/dev", "/usr/bin/true"])
@@ -151,6 +168,7 @@ pub fn sandbox_available() -> Result<(), String> {
             Ok(())
         }
         _ => Err("SANDBOX_UNAVAILABLE: this system does not allow unprivileged user namespaces, so student code is not compiled (enable them or install the packaged helper)".into()),
+    }
     }
 }
 
@@ -165,7 +183,8 @@ pub fn tool_ro(bin: &Path, extra: &[PathBuf]) -> Vec<PathBuf> {
     if let Some(p) = bin.parent() {
         v.push(p.to_path_buf());
     }
-    for k in PASS_ENV.iter().filter(|k| **k != "PATH") {
+    // Windows: TEMP and the Windows folder are in PASS_ENV too, and other jobs live in TEMP, so only the compiler folders are listed there
+    for k in PASS_ENV.iter().filter(|k| if cfg!(windows) { k.starts_with("ARDUINO_") || **k == "GHDL_PREFIX" } else { **k != "PATH" }) {
         if let Some(val) = std::env::var_os(k) {
             v.extend(std::env::split_paths(&val));
         }
@@ -219,11 +238,13 @@ pub fn confine_args(c: &Confine, cwd: &Path, env: &[(String, std::ffi::OsString)
 pub fn run_confined(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Option<&Path>, c: &Confine) -> Result<(bool, String), String> {
     if cfg!(target_os = "linux") {
         sandbox_available()?;
-        return run_inner(bin, args, cwd, timeout, stdin, Some(c));
+        return run_inner(bin, args, cwd, timeout, stdin.map_or(Input::Nothing, Input::File), Some(c));
     }
-    // Windows and macOS have no OS-level sandbox for compilers in this release. Compiling a student's own code there is OFF by default; an explicit,
+    #[cfg(windows)]
+    if sandbox_available().is_ok() { return win_confined(bin, args, cwd, timeout, stdin, c); }
+    // macOS (and a Windows where the AppContainer cannot start) has no OS-level sandbox for compilers. Compiling a student's own code there is OFF by default; an explicit,
     // warned opt-in (Settings) runs the compiler with a cleared environment, a private job folder and a timeout, but WITHOUT isolation from the user's files.
-    if unsandboxed_enabled() { return run_inner(bin, args, cwd, timeout, stdin, None); }
+    if unsandboxed_enabled() { return run_inner(bin, args, cwd, timeout, stdin.map_or(Input::Nothing, Input::File), None); }
     Err("SANDBOX_UNAVAILABLE: compiling your own code is turned off on this operating system because no OS-level sandbox is available here. The bundled examples and the circuit simulator work normally. You can enable unsandboxed compiling in Settings if you trust the code you compile.".into())
 }
 
@@ -238,15 +259,12 @@ pub fn set_unsandboxed(on: bool) -> Result<(), String> {
 #[derive(serde::Serialize)]
 pub struct CompilePolicy { pub os: &'static str, pub sandboxed: bool, pub unsandboxed_enabled: bool }
 #[tauri::command]
-pub fn compile_policy() -> CompilePolicy { CompilePolicy { os: std::env::consts::OS, sandboxed: cfg!(target_os = "linux") && sandbox_available().is_ok(), unsandboxed_enabled: unsandboxed_enabled() } }
+pub fn compile_policy() -> CompilePolicy { CompilePolicy { os: std::env::consts::OS, sandboxed: !cfg!(target_os = "macos") && sandbox_available().is_ok(), unsandboxed_enabled: unsandboxed_enabled() } }
 #[tauri::command]
 pub fn set_unsandboxed_compile(on: bool, confirmed: bool) -> Result<(), String> { if on && !confirmed { return Err("confirmation required".into()); } set_unsandboxed(on) }
 
-fn run_inner(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Option<&Path>, confine: Option<&Confine>) -> Result<(bool, String), String> {
-    let input = match stdin {
-        Some(p) => Stdio::from(std::fs::File::open(p).map_err(|e| format!("{}: {e}", p.display()))?),
-        None => Stdio::null(),
-    };
+/// The whole environment of an engine or compiler process.
+fn child_env(cwd: &Path) -> Vec<(String, std::ffi::OsString)> {
     let mut env: Vec<(String, std::ffi::OsString)> = Vec::new();
     for k in PASS_ENV {
         if let Some(v) = std::env::var_os(k) {
@@ -258,6 +276,37 @@ fn run_inner(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Op
     }
     env.push(("HOME".into(), cwd.as_os_str().to_owned()));
     env.push(("TMPDIR".into(), cwd.as_os_str().to_owned()));
+    if cfg!(windows) { // Windows programs look here instead of HOME/TMPDIR; later entries replace the inherited ones
+        for k in ["TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA"] { env.push((k.into(), cwd.as_os_str().to_owned())); }
+    }
+    env
+}
+
+/// `run_confined` on Windows: AppContainer + Job Object (win_sandbox.rs).
+#[cfg(windows)]
+fn win_confined(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Option<&Path>, c: &Confine) -> Result<(bool, String), String> {
+    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    for p in &c.ro { // never expose a drive, the user's folder or anything above it
+        if p.parent().is_none() || home.as_ref().is_some_and(|h| h.starts_with(p)) { return Err(format!("refusing to expose {} to the sandbox", p.display())); }
+    }
+    match crate::win_sandbox::run(crate::win_sandbox::Spec { bin, args, cwd, timeout, stdin, env: child_env(cwd), ro: &c.ro, rw: c.rw })? {
+        crate::win_sandbox::Outcome::TimedOut => Err(format!("{} timed out after {timeout:?} and was killed (with every process it started)", bin.display())),
+        crate::win_sandbox::Outcome::Exited { ok, out, err } => Ok((ok, join_output(out, err))),
+    }
+}
+fn join_output((o, ot): (Vec<u8>, bool), (e, et): (Vec<u8>, bool)) -> String {
+    let mut s = String::from_utf8_lossy(&o).into_owned() + &String::from_utf8_lossy(&e);
+    if ot || et { s += &format!("\n[LES: output truncated at {MAX_OUTPUT} bytes per stream]"); }
+    s
+}
+
+fn run_inner(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Input, confine: Option<&Confine>) -> Result<(bool, String), String> {
+    let input = match &stdin {
+        Input::File(p) => Stdio::from(std::fs::File::open(p).map_err(|e| format!("{}: {e}", p.display()))?),
+        Input::Nothing => Stdio::null(),
+        Input::Later(..) => Stdio::piped(),
+    };
+    let env = child_env(cwd);
     let mut cmd = match confine {
         Some(c) => {
             let mut cmd = Command::new(bwrap_path().ok_or("SANDBOX_UNAVAILABLE: bwrap not found")?);
@@ -295,7 +344,10 @@ fn run_inner(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Op
             });
         }
     }
-    let mut child = cmd.spawn().map_err(|e| format!("failed to start {}: {e}", bin.display()))?;
+    let mut child = crate::deps::quiet(&mut cmd).spawn().map_err(|e| format!("failed to start {}: {e}", bin.display()))?;
+    if let (Input::Later(delay, text), Some(mut w)) = (stdin, child.stdin.take()) {
+        std::thread::spawn(move || { std::thread::sleep(delay); let _ = std::io::Write::write_all(&mut w, text.as_bytes()); });
+    }
     let out = drain(child.stdout.take().expect("piped"));
     let err = drain(child.stderr.take().expect("piped"));
     let start = Instant::now();
@@ -309,17 +361,10 @@ fn run_inner(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: Op
         }
         std::thread::sleep(Duration::from_millis(5));
     };
-    let (o, ot) = out.join().unwrap_or_default();
-    let (e, et) = err.join().unwrap_or_default();
+    let (o, e) = (out.join().unwrap_or_default(), err.join().unwrap_or_default());
     match status {
         None => Err(format!("{} timed out after {:?} and was killed (with its process group)", bin.display(), timeout)),
-        Some(st) => {
-            let mut s = String::from_utf8_lossy(&o).into_owned() + &String::from_utf8_lossy(&e);
-            if ot || et {
-                s += &format!("\n[LES: output truncated at {MAX_OUTPUT} bytes per stream]");
-            }
-            Ok((st.success(), s))
-        }
+        Some(st) => Ok((st.success(), join_output(o, e))),
     }
 }
 
@@ -485,6 +530,7 @@ pub fn unrun(test: &str, reason: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     #[test]
     fn private_tmp_is_mounted_before_toolchain_binds_so_an_appimage_mount_under_tmp_stays_visible() {
         let d = std::env::temp_dir().join(format!("les-ro-{}", std::process::id())); std::fs::create_dir_all(&d).unwrap();
@@ -498,6 +544,7 @@ mod tests {
 
     use super::*;
 
+    #[cfg(unix)]
     fn sandbox_or_unrun(name: &str) -> bool {
         match sandbox_available() {
             Ok(()) => true,
@@ -507,11 +554,13 @@ mod tests {
             }
         }
     }
+    #[cfg(unix)]
     fn sh(script: &str, dir: &TempDir) -> (bool, String) {
         let c = Confine { ro: vec![], rw: dir.path() };
         run_confined(Path::new("/bin/sh"), &["-c", script], dir.path(), Duration::from_secs(10), None, &c).unwrap()
     }
 
+    #[cfg(unix)]
     #[test]
     fn confined_child_cannot_read_home_or_other_jobs_or_host_etc() {
         if !sandbox_or_unrun("confined_child_cannot_read_home") { return }
@@ -527,6 +576,7 @@ mod tests {
         assert!(out.matches("No such file").count() >= 3, "{out}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn confined_child_can_write_only_its_job_directory() {
         if !sandbox_or_unrun("confined_child_can_write_only") { return }
@@ -540,6 +590,7 @@ mod tests {
         assert!(!Path::new("/usr/les-x").exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn confined_child_has_no_network_even_to_host_loopback() {
         if !sandbox_or_unrun("confined_child_has_no_network") { return }
@@ -556,6 +607,7 @@ mod tests {
         assert!(ifaces.split(',').filter(|s| !s.is_empty()).all(|i| i == "lo"), "only loopback may exist: {ifaces}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn confined_children_are_all_killed_at_the_deadline() {
         if !sandbox_or_unrun("confined_children_are_all_killed") { return }
@@ -571,6 +623,7 @@ mod tests {
         assert_eq!(left, 0, "descendants survived the deadline");
     }
 
+    #[cfg(unix)]
     #[test]
     fn confinement_refuses_to_expose_home_or_root() {
         let d = TempDir::new("conf").unwrap();
@@ -581,6 +634,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn missing_sandbox_fails_closed_for_confined_jobs() {
         // run_confined must never fall through to an unconfined run: with the sandbox check failing it returns SANDBOX_UNAVAILABLE.

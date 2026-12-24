@@ -12,6 +12,7 @@ test('download names are release-safe and identify OS and architecture', () => {
   assert.equal(releaseName('x/Lohit Embedded Studio_0.1.0_amd64.deb', '0.1.0', 'linux-x64').name, 'LES-0.1.0-linux-amd64.deb');
   assert.equal(releaseName('x/Lohit Embedded Studio_0.1.0_amd64.AppImage', '0.1.0', 'linux-x64').name, 'LES-0.1.0-linux-x86_64.AppImage');
   assert.equal(releaseName('x/Lohit Embedded Studio_0.1.0_x64-setup.exe', '0.1.0', 'windows-x64').name, 'LES-0.1.0-windows-x64-setup.exe');
+  assert.equal(releaseName('x/Lohit Embedded Studio_0.1.0_x64_en-US.msi', '0.1.0-alpha', 'windows-x64').name, 'LES-0.1.0-alpha-windows-x64.msi');
   assert.equal(releaseName('x/Lohit Embedded Studio_0.1.0_aarch64.dmg', '0.1.0', 'macos-arm64').name, 'LES-0.1.0-macos-arm64.dmg');
   assert.equal(releaseName('x/Lohit Embedded Studio_0.1.0_x64.dmg', '0.1.0', 'macos-x64').name, 'LES-0.1.0-macos-x64.dmg');
   assert.equal(releaseName('x/uninstall.exe', '0.1.0', 'windows-x64'), null);

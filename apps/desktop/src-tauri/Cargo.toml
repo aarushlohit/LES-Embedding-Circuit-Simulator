@@ -32,6 +32,9 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "for
 rand = "0.8"
 url = "2"
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Authorization", "Win32_Security_Isolation", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Threading"] }
+
 [profile.release]
 lto = true
 codegen-units = 1

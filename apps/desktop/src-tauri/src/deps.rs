@@ -23,6 +23,22 @@ pub fn platform() -> &'static str {
 /// Executable file name on this OS.
 pub fn exe(name: &str) -> String { if cfg!(windows) { format!("{name}.exe") } else { name.to_string() } }
 
+/// The first `name` (plus .exe on Windows) on PATH. The Microsoft Store placeholder folder is skipped: its python3.exe only opens the Store.
+pub fn on_path(name: &str) -> Option<PathBuf> {
+    let paths = std::env::var_os("PATH")?;
+    std::env::split_paths(&paths).filter(|d| !(cfg!(windows) && d.to_string_lossy().contains("WindowsApps"))).map(|d| d.join(exe(name))).find(|p| p.is_file())
+}
+/// A program packed with the app: `toolchains/<rel>/<name>`.
+pub fn packed(rel: &str, name: &str) -> Option<PathBuf> {
+    let p = tc_dir().join(rel).join(exe(name)); p.is_file().then_some(p)
+}
+/// Child processes must not flash a console window over the app on Windows.
+pub fn quiet(cmd: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    { use std::os::windows::process::CommandExt; cmd.creation_flags(0x0800_0000); } // CREATE_NO_WINDOW
+    cmd
+}
+
 /// Toolchains shipped inside the installer (built by tools/assemble-toolchains.mjs): a folder with `.les-bundle.json` next to the app's resources.
 /// Found relative to the executable so it works for deb (/usr/lib/<app>/), AppImage, Windows (beside the exe) and macOS (Contents/Resources).
 /// LES_BUNDLED_TOOLCHAINS overrides it (tests, portable setups).
@@ -222,14 +238,14 @@ fn read_capped<R: Read>(r: &mut R) -> Vec<u8> {
 fn run_step(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration) -> Result<(bool, String), String> {
     let mut cmd = Command::new(bin);
     cmd.args(args).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).env_clear();
-    for k in ["PATH", "HOME", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy", "ALL_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "ARDUINO_DIRECTORIES_DATA", "ARDUINO_DIRECTORIES_USER", "ARDUINO_DIRECTORIES_DOWNLOADS", "ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS", "LD_LIBRARY_PATH"] {
+    for k in ["PATH", "HOME", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy", "ALL_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "ARDUINO_DIRECTORIES_DATA", "ARDUINO_DIRECTORIES_USER", "ARDUINO_DIRECTORIES_DOWNLOADS", "ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS", "LD_LIBRARY_PATH", "SystemRoot", "windir", "TEMP", "TMP", "PATHEXT", "USERPROFILE", "LOCALAPPDATA", "APPDATA"] {
         if let Some(v) = std::env::var_os(k) {
             cmd.env(k, v);
         }
     }
     // tar needs gzip on PATH; keep the standard system directories reachable even when PATH is minimal
     let mut path: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
-    path.extend(["/usr/bin", "/bin"].map(PathBuf::from));
+    if cfg!(unix) { path.extend(["/usr/bin", "/bin"].map(PathBuf::from)); }
     if let Ok(j) = std::env::join_paths(path) { cmd.env("PATH", j); }
     cmd.env("LC_ALL", "C");
     #[cfg(unix)]
@@ -237,7 +253,7 @@ fn run_step(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration) -> Result<
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
     }
-    let mut child = cmd.spawn().map_err(|e| format!("could not start {}: {e}", bin.display()))?;
+    let mut child = quiet(&mut cmd).spawn().map_err(|e| format!("could not start {}: {e}", bin.display()))?;
     let (mut so, mut se) = (child.stdout.take().expect("piped"), child.stderr.take().expect("piped"));
     let t1 = std::thread::spawn(move || read_capped(&mut so));
     let t2 = std::thread::spawn(move || read_capped(&mut se));

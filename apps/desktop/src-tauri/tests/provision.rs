@@ -1,3 +1,4 @@
+#![cfg(unix)] // builds its download server and PATH from POSIX tools
 //! Real provisioning from an empty data folder: download, verify, unpack, compile on both paths, then re-install OFFLINE from the cache.
 //! Needs LES_TEST_NETWORK=1 (≈ 650 MB download); otherwise it reports NOT RUN. Own process: it changes the environment. Created by AarushLohit.
 use lohit_studio_lib::{avr_compile, deps, wasm_compile};

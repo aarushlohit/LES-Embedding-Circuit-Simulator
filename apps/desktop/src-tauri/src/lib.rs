@@ -22,6 +22,8 @@ pub mod projects;
 mod exports;
 mod telemetry;
 pub mod tools;
+#[cfg(windows)]
+mod win_sandbox;
 mod acl_test;
 
 use serde::Serialize;

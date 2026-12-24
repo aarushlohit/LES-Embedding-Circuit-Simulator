@@ -17,6 +17,7 @@ export function releaseName(file, version, platform) {
   if (/\.(deb)$/.test(base)) return { name: `LES-${version}-linux-amd64.deb`, os: 'linux', arch: 'x64', kind: 'deb' };
   if (/\.AppImage$/.test(base)) return { name: `LES-${version}-linux-x86_64.AppImage`, os: 'linux', arch: 'x64', kind: 'appimage' };
   if (/\.exe$/.test(base) && /setup/i.test(base)) return { name: `LES-${version}-windows-x64-setup.exe`, os: 'windows', arch: 'x64', kind: 'nsis' };
+  if (/\.msi$/.test(base)) return { name: `LES-${version}-windows-x64.msi`, os: 'windows', arch: 'x64', kind: 'msi' };
   if (/\.dmg$/.test(base)) { const arm = /arm64|aarch64/.test(platform); return { name: `LES-${version}-macos-${arm ? 'arm64' : 'x64'}.dmg`, os: 'macos', arch: arm ? 'arm64' : 'x64', kind: 'dmg' }; }
   return null;
 }
