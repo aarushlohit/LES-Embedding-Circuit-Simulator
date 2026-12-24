@@ -16,7 +16,7 @@ const input = (over: Partial<RecordInput> = {}): RecordInput => ({ practicum: pr
 
 function unzipAll(z: Uint8Array): { names: string[]; text: (n: string) => string } {
   const dir = mkdtempSync(join(tmpdir(), 'rd-')); const f = join(dir, 'r.docx'); writeFileSync(f, z);
-  const names = spawnSync('unzip', ['-Z1', f]).stdout.toString().split('\n').filter(Boolean);
+  const names = spawnSync('unzip', ['-Z1', f]).stdout.toString().split(/\r?\n/).filter(Boolean);
   return { names, text: (n) => spawnSync('unzip', ['-p', f, n.replace(/[[\]*?]/g, '\\$&')], { maxBuffer: 1 << 28 }).stdout.toString('utf8') };
 }
 const plain = (xml: string) => xml.replace(/<\/w:p>/g, '\n').replace(/<w:tab\/>/g, '\t').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');

@@ -4,7 +4,6 @@ on:
   push: { branches: [les/windows-msi] }
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: 'windows-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   firmware:
     runs-on: ubuntu-24.04
@@ -39,6 +38,7 @@ jobs:
       - shell: bash
         run: |
           npm ci && npm --prefix apps/desktop run build
+          cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml
           node tools/license-inventory.mjs | head -1
           node tools/assemble-toolchains.mjs --platform windows-x86_64 --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache"
       - name: Rust tests (sandbox, projects, real compiles)
@@ -49,6 +49,14 @@ jobs:
           cd apps/desktop/src-tauri && set -o pipefail
           cargo test --lib -- --nocapture --test-threads=4 2>&1 | tee "$RUNNER_TEMP/rust.log"
           echo "tests that did not run:"; grep LES-UNRUN "$RUNNER_TEMP/rust.log" || echo none
+      - name: Self-test (every packed tool through the app's own code)
+        if: always()
+        shell: bash
+        run: |
+          export LES_BUNDLED_TOOLCHAINS="$(cygpath -w "$PWD/build/bundled-toolchains")"
+          cd apps/desktop/src-tauri && cargo build --bin lohit-studio && code=0
+          cargo run -q --bin lohit-studio -- --self-test "$(cygpath -w "$RUNNER_TEMP/self-test.json")" || code=$?
+          cat "$RUNNER_TEMP/self-test.json"; exit $code
 
   node:
     needs: firmware

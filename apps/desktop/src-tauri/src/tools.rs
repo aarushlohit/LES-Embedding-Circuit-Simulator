@@ -482,6 +482,11 @@ pub struct GhdlOut {
     vcd: String,
 }
 
+impl GhdlOut {
+    /// For the self-test: a finished run with a waveform, or the tool's own text.
+    pub fn result(self) -> Result<String, String> { if self.ok && self.vcd.contains("$enddefinitions") { Ok(format!("{} bytes of waveform", self.vcd.len())) } else { Err(self.log) } }
+}
+
 const TRAFFIC: &str = include_str!("../../../../engines/vhdl/hdl/traffic.vhd");
 const TRAFFIC_TB: &str = include_str!("../../../../engines/vhdl/hdl/traffic_tb.vhd");
 const COUNTER: &str = include_str!("../../../../engines/vhdl/hdl/counter4.vhd");

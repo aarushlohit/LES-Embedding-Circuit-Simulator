@@ -1,4 +1,5 @@
 // Builds the Tauri updater manifest (latest.json) from locally built, locally signed assets. Never signs, never uploads. Created by AarushLohit.
+import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
 export const REPO = 'https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator';
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
@@ -15,7 +16,7 @@ export function latestJson({ version, notes = '', assets, pubDate = new Date().t
   }
   return { version, notes, pub_date: pubDate, platforms };
 }
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [version, out, ...specs] = process.argv.slice(2); // spec: platform=assetFile (its .sig must sit next to it)
   const assets = specs.map((s) => { const [platform, file] = s.split('='); return { platform, file: file.split('/').pop(), signature: readFileSync(`${file}.sig`, 'utf8') }; });
   writeFileSync(out, JSON.stringify(latestJson({ version, notes: 'Lohit Embedded Studio — Created by AarushLohit', assets }), null, 2) + '\n'); console.log(`wrote ${out}`);

@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { testFiles, PATTERNS, ROOT } from '../../tools/test-files.mjs';
 
-const rootsOf = (dir: string): string[] => readdirSync(join(ROOT, dir), { withFileTypes: true, recursive: true }).filter((e) => e.isFile() && e.name.endsWith('.test.ts') && !e.parentPath.includes('node_modules')).map((e) => join(e.parentPath, e.name).slice(ROOT.length));
+const rootsOf = (dir: string): string[] => readdirSync(join(ROOT, dir), { withFileTypes: true, recursive: true }).filter((e) => e.isFile() && e.name.endsWith('.test.ts') && !e.parentPath.includes('node_modules')).map((e) => join(e.parentPath, e.name).slice(ROOT.length).replaceAll('\\', '/'));
 
 test('IV-02 discovery includes the nested simulator tests that the old gate dropped', () => {
   const f = testFiles();

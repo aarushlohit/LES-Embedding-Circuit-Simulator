@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-const have = spawnSync('gpg', ['--version']).status === 0; const skip = have ? false : 'gpg not installed';
+const have = spawnSync('gpg', ['--version']).status === 0; const skip = process.platform === 'win32' ? 'release files are signed on Linux only' : have ? false : 'gpg not installed';
 test('signs artifacts, verifies them, and a modified artifact fails verification', { skip }, () => {
   const home = mkdtempSync(join(tmpdir(), 'les-gpg-')); const out = mkdtempSync(join(tmpdir(), 'les-art-')); const env = { ...process.env, GNUPGHOME: home };
   try {

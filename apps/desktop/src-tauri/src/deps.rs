@@ -200,8 +200,8 @@ pub fn status() -> Result<Vec<DepStatus>, String> {
         let art = c["artifacts"][platform()].clone();
         let has_art = !art.is_null();
         let is_installer = c["installer"].is_string();
-        if !has_art && !is_installer {
-            continue; // no build for this platform
+        if c["bundleOnly"] == true || (!has_art && !is_installer) {
+            continue; // packed by the installer only, or no build for this platform
         }
         out.push(DepStatus {
             installed: installed(&id, c),
@@ -664,6 +664,7 @@ mod tests {
         std::fs::write(into.with_extension("staging").join("partial"), "x").unwrap();
         assert!(!into.exists());
     }
+    #[cfg(unix)] // the child is a shell pipeline
     #[test]
     fn child_output_is_capped_while_the_child_keeps_running() {
         let (bin, args) = (Path::new("/bin/sh"), ["-c", "head -c 5000000 /dev/zero | tr '\\0' 'a'"]);

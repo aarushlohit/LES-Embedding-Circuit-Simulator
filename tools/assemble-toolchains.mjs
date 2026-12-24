@@ -4,7 +4,7 @@
 // Every archive is verified against tools/deps.lock.json (sha256) BEFORE it is unpacked. Entries still marked PENDING-CI-PIN are refused, except with
 // --print-hashes, which only downloads and prints the sha256 of the exact bytes fetched so the owner can pin them (same trust model as the Linux pins).
 // The result is read by the app through deps.rs `bundled_root()`; nothing needs the network or a terminal after installation.
-import { readFileSync, writeFileSync, mkdirSync, existsSync, createWriteStream, rmSync, readdirSync, statSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, createWriteStream, rmSync, readdirSync, statSync, lstatSync, renameSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { join, basename } from 'node:path';
@@ -41,6 +41,26 @@ function pruneWasi(dir) {
   const sys = join(dir, 'share/wasi-sysroot'); if (existsSync(sys)) { for (const g of ['include', 'lib']) { const d = join(sys, g); for (const f of existsSync(d) ? readdirSync(d) : []) if (f !== 'wasm32-wasi') rmSync(join(d, f), { recursive: true, force: true }); } }
   for (const f of existsSync(join(dir, 'share')) ? readdirSync(join(dir, 'share')) : []) if (f !== 'wasi-sysroot') rmSync(join(dir, 'share', f), { recursive: true, force: true });
 }
+/** Delete every file under `dir` whose relative path matches none of the patterns in `keep`; then the folders that became empty. */
+export function keepOnly(dir, keep) {
+  const res = keep.map((k) => new RegExp(`^(?:${k})$`));
+  const walk = (d, rel) => { for (const f of readdirSync(d)) { const p = join(d, f), r = rel ? `${rel}/${f}` : f; if (lstatSync(p).isDirectory()) { walk(p, r); if (!readdirSync(p).length) rmSync(p, { recursive: true }); } else if (!res.some((x) => x.test(r))) rmSync(p, { force: true }); } };
+  walk(dir, '');
+}
+/** The Arduino core and avr-gcc support every AVR chip; LES compiles for the UNO (ATmega328P, "avr5") only. */
+export function pruneAvr(data) {
+  for (const f of ['library_index.json.sig', 'package_esp32_index.json']) rmSync(join(data, f), { force: true });
+  writeFileSync(join(data, 'library_index.json'), '{"libraries":[]}'); // 63 MB, only for searching and installing; when it is missing arduino-cli tries to download it on every compile
+  const sub = (d) => (existsSync(d) ? readdirSync(d).map((f) => join(d, f)) : []); const a = join(data, 'packages/arduino');
+  for (const hw of sub(join(a, 'hardware/avr'))) for (const f of ['bootloaders', 'firmwares']) rmSync(join(hw, f), { recursive: true, force: true });
+  for (const g of sub(join(a, 'tools/avr-gcc'))) {
+    const chip = /^(avr\d+|avrxmega\d+|avrtiny|tiny-stack)$/;
+    for (const lib of [join(g, 'avr/lib'), ...sub(join(g, 'lib/gcc/avr'))]) for (const p of sub(lib)) if (chip.test(basename(p)) && basename(p) !== 'avr5') rmSync(p, { recursive: true, force: true });
+    for (const v of sub(join(g, 'lib/gcc/avr'))) { rmSync(join(v, 'plugin'), { recursive: true, force: true }); for (const p of sub(join(v, 'device-specs'))) if (!/^specs-(atmega328p|avr5)$/.test(basename(p))) rmSync(p, { force: true }); }
+    for (const p of sub(join(g, 'bin'))) if (/(gdb|lto-dump|gcov|gprof|gfortran)/.test(basename(p))) rmSync(p, { force: true });
+    for (const f of ['share/doc', 'share/info', 'share/man', 'x86_64-pc-linux-gnu', 'i686-w64-mingw32', 'x86_64-w64-mingw32', 'include']) rmSync(join(g, f), { recursive: true, force: true });
+  }
+}
 const du = (p) => { let n = 0; for (const f of readdirSync(p)) { const q = join(p, f); const s = statSync(q); n += s.isDirectory() ? du(q) : s.size; } return n; };
 
 const SKIP = (arg('--skip', '') ?? '').split(',').filter(Boolean); // local development only: leaves the named components out (the self-test then reports the bundle as incomplete)
@@ -57,6 +77,7 @@ for (const c of comps) {
   const p = await download(a); const got = sha(p); if (got !== a.sha256) throw new Error(`checksum mismatch for ${a.file}: expected ${a.sha256}, got ${got}`);
   const into = join(OUT, c.id === 'wasi-sdk' ? 'wasi-sdk' : c.id); extract(p, into, a.strip ?? 0);
   if (c.id === 'wasi-sdk') pruneWasi(into);
+  if (a.keep) keepOnly(into, a.keep);
   if (a.primary && !existsSync(join(into, a.primary))) throw new Error(`${c.id}: ${a.primary} missing after unpacking`);
   done.push({ id: c.id, version: c.version, file: a.file, sha256: a.sha256 });
 }
@@ -68,8 +89,9 @@ if (existsSync(cli) && core) {
   for (const l of libs?.libs ?? []) run(cli, ['lib', 'install', l], { env });
   // Prove the tree works and pull in arduino-cli's own helper tools (ctags etc.) now, so the installed app never needs the network:
   // compile a trivial sketch for the UNO with the bundled data folders.
-  const sk = join(CACHE, 'selftest-sketch'); mkdirSync(sk, { recursive: true }); writeFileSync(join(sk, 'selftest-sketch.ino'), 'void setup(){pinMode(13,OUTPUT);}\nvoid loop(){digitalWrite(13,HIGH);}\n');
-  run(cli, ['compile', '--fqbn', 'arduino:avr:uno', '--build-path', join(CACHE, 'selftest-build'), sk], { env }); rmSync(join(CACHE, 'selftest-build'), { recursive: true, force: true });
+  const sk = join(CACHE, 'selftest-sketch'); mkdirSync(sk, { recursive: true }); writeFileSync(join(sk, 'selftest-sketch.ino'), '#include <Servo.h>\n#include <Wire.h>\nServo s; void setup(){Serial.begin(9600);s.attach(9);Wire.begin();}\nvoid loop(){Serial.println(analogRead(0)*1.5);s.write(20);}\n');
+  const test = (clean) => { rmSync(join(CACHE, 'selftest-build'), { recursive: true, force: true }); run(cli, ['compile', ...(clean ? ['--clean'] : []), '--fqbn', 'arduino:avr:uno', '--build-path', join(CACHE, 'selftest-build'), sk], { env }); return sha(join(CACHE, 'selftest-build/selftest-sketch.ino.hex')); };
+  const full = test(true); pruneAvr(join(OUT, 'arduino15')); if (test(true) !== full) throw new Error('the trimmed AVR compiler produced different firmware'); rmSync(join(CACHE, 'selftest-build'), { recursive: true, force: true });
   rmSync(join(CACHE, 'arduino-staging'), { recursive: true, force: true }); done.push({ id: core.id, version: core.version }, { id: libs?.id, version: libs?.version });
 }
 writeFileSync(join(OUT, '.les-bundle.json'), JSON.stringify({ schema: 1, platform: PLATFORM, lockSha256: createHash('sha256').update(lockText).digest('hex'), components: done, builtAt: new Date().toISOString() }, null, 1));

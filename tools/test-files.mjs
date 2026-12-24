@@ -5,5 +5,5 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const PATTERNS = ['packages/*/test/*.test.ts', 'packages/*/test/*/*.test.ts', 'engines/*/test/*.test.ts', 'tests/*/*.test.ts', 'apps/*/test/*.test.ts'];
 export function testFiles(root = ROOT) {
-  return [...new Set(PATTERNS.flatMap((p) => globSync(p, { cwd: root })))].sort();
+  return [...new Set(PATTERNS.flatMap((p) => globSync(p, { cwd: root })).map((f) => f.replaceAll('\\', '/')))].sort();
 }

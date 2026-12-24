@@ -46,6 +46,36 @@ fn about() -> About {
     About { product: PRODUCT, credit: CREDIT, version: VERSION, motor_model: les_motor::MODEL_VERSION }
 }
 
+/// Run every packed tool once, through the same code a student's click uses, and record what really happened.
+/// Python, QEMU and GHDL are packed on Windows only; elsewhere they are checked when the computer has them.
+fn run_packed_tools() -> serde_json::Map<String, serde_json::Value> {
+    use tauri::async_runtime::block_on;
+    let src = |text: &str| vec![wasm_compile::SourceFile { name: "sketch.ino".into(), content: text.into() }];
+    let mut out = serde_json::Map::new();
+    let mut check = |name: &str, f: &dyn Fn() -> Result<String, String>| {
+        let t = std::time::Instant::now(); let r = f();
+        out.insert(name.into(), serde_json::json!({ "ok": r.is_ok(), "detail": r.unwrap_or_else(|e| e), "ms": t.elapsed().as_millis() as u64 }));
+    };
+    let uno = || {
+        let b = block_on(avr_compile::avr_compile(src("#include <Servo.h>\nServo s;\nvoid setup(){ s.attach(9); Serial.begin(9600); }\nvoid loop(){ Serial.println(analogRead(0) * 1.5); }\n")))?;
+        if b.ok && b.hex.starts_with(':') { Ok(format!("{} characters of Intel HEX", b.hex.len())) } else { Err(format!("{:?} {}", b.diagnostics, b.raw)) }
+    };
+    // macOS has no compiler sandbox yet: compiling stays off there unless the user turned it on ("sandboxed" in the report says so)
+    let compiles = !cfg!(target_os = "macos") || tools::unsandboxed_enabled();
+    if compiles { check("uno", &uno); check("unoAgain", &uno); }
+    if compiles { check("esp32", &|| {
+        let b = block_on(wasm_compile::wasm_compile(src("void setup(){ Serial.begin(115200); }\nvoid loop(){ Serial.println(analogRead(34)); delay(10); }\n")))?;
+        if b.ok && !b.wasm_b64.is_empty() { Ok(format!("{} characters of WebAssembly", b.wasm_b64.len())) } else { Err(format!("{:?} {}", b.diagnostics, b.raw)) }
+    }); }
+    let need = cfg!(windows);
+    if need || (arm_run::python().is_some() && deps::managed_unicorn().is_some()) {
+        check("arm", &|| block_on(arm_run::arm_run("exp07".into())).and_then(|a| match a.fault { None => Ok(format!("{} steps", a.steps)), Some(f) => Err(f) }));
+    }
+    if need || arm_run::qemu().is_some() { check("qemu", &|| block_on(arm_run::arm_exceptions()).map(|a| format!("cpsr {:#x}", a.cpsr))); }
+    if need || tools::tool("ghdl").is_some() { check("ghdl", &|| block_on(tools::ghdl_run("traffic".into())).and_then(|g| g.result())); }
+    out
+}
+
 /// `lohit-studio --self-test [out.json]`: report what the installer provisioned (no window, no network) and exit 0 only when the bundled compilers are all in place.
 /// Used by the installer CI tests; writes to a file because the Windows build has no console.
 fn self_test(out: Option<String>) -> i32 {
@@ -56,8 +86,10 @@ fn self_test(out: Option<String>) -> i32 {
         "wasiSdk": opt(deps::managed_wasi_root()), "wasmOpt": opt(deps::managed_wasm_opt()), "unicorn": opt(deps::managed_unicorn()),
         "armFixtures": arm_run::availability().0, "sandboxed": tools::sandbox_available().is_ok(), "unsandboxedCompileEnabled": tools::unsandboxed_enabled(),
     });
-    let complete = rep["bundledRoot"].is_string() && rep["arduinoCli"].is_string() && rep["avrCore"] == true && rep["wasiSdk"].is_string() && rep["wasmOpt"].is_string();
-    let text = serde_json::to_string_pretty(&serde_json::json!({ "complete": complete, "report": rep })).unwrap_or_default();
+    let checks = if deps::bundled_root().is_some() { run_packed_tools() } else { serde_json::Map::new() };
+    let ran = checks.values().all(|c| c["ok"] == true);
+    let complete = ran && rep["bundledRoot"].is_string() && rep["arduinoCli"].is_string() && rep["avrCore"] == true && rep["wasiSdk"].is_string() && rep["wasmOpt"].is_string();
+    let text = serde_json::to_string_pretty(&serde_json::json!({ "complete": complete, "report": rep, "checks": checks })).unwrap_or_default();
     match out { Some(p) => { let _ = std::fs::write(p, text); } None => println!("{text}") }
     if complete { 0 } else { 1 }
 }

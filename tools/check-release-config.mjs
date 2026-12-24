@@ -1,6 +1,7 @@
 // Reports which release-signing inputs are still missing. Never prints a secret value. Created by AarushLohit.
+import { fileURLToPath } from 'node:url';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
-export function releaseMissing(env = process.env, root = new URL('..', import.meta.url).pathname) {
+export function releaseMissing(env = process.env, root = fileURLToPath(new URL('..', import.meta.url))) {
   const m = [];
   const conf = JSON.parse(readFileSync(`${root}apps/desktop/src-tauri/tauri.conf.json`, 'utf8'));
   if (!env.TAURI_UPDATER_PUBKEY || /__SET|PLACEHOLDER|TODO|</i.test(env.TAURI_UPDATER_PUBKEY)) m.push('updater public key not provided (repository variable TAURI_UPDATER_PUBKEY)');
@@ -16,8 +17,8 @@ export function distHasTestCodeTable(dist) {
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
   return walk(dist).some((f) => /\.(js|json|html|css)$/.test(f) && readFileSync(f, 'utf8').includes('e2e-test-salt-'));
 }
-if (import.meta.url === `file://${process.argv[1]}`) {
-  if (distHasTestCodeTable(new URL('../apps/desktop/dist', import.meta.url).pathname)) { console.log('REFUSED: apps/desktop/dist contains the E2E test code table; rebuild with `npm run build` (no LES_E2E_CODE_TABLE)'); process.exit(1); }
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (distHasTestCodeTable(fileURLToPath(new URL('../apps/desktop/dist', import.meta.url)))) { console.log('REFUSED: apps/desktop/dist contains the E2E test code table; rebuild with `npm run build` (no LES_E2E_CODE_TABLE)'); process.exit(1); }
   const m = releaseMissing(); for (const x of m) console.log(`MISSING: ${x}`);
   console.log(m.length ? `UNSIGNED: ${m.length} release input(s) missing` : 'release configuration complete');
   if (process.argv.includes('--require') && m.some((x) => !/Windows|macOS/.test(x))) process.exit(1);

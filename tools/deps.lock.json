@@ -173,7 +173,11 @@
             "bin/wasm-opt"
           ],
           "primary": "bin/wasm-opt",
-          "installedBytes": 62000000
+          "installedBytes": 62000000,
+          "keep": [
+            "bin/wasm-opt(\\.exe)?",
+            "(bin|lib)/.*\\.(dll|dylib|so[\\d.]*)"
+          ]
         },
         "windows-x86_64": {
           "url": "https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-x86_64-windows.tar.gz",
@@ -182,7 +186,11 @@
           "size": 71669626,
           "strip": 1,
           "primary": "bin/wasm-opt.exe",
-          "installedBytes": 250000000
+          "installedBytes": 250000000,
+          "keep": [
+            "bin/wasm-opt(\\.exe)?",
+            "(bin|lib)/.*\\.(dll|dylib|so[\\d.]*)"
+          ]
         },
         "macos-x86_64": {
           "url": "https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-x86_64-macos.tar.gz",
@@ -191,7 +199,11 @@
           "size": 8221891,
           "strip": 1,
           "primary": "bin/wasm-opt",
-          "installedBytes": 40000000
+          "installedBytes": 40000000,
+          "keep": [
+            "bin/wasm-opt(\\.exe)?",
+            "(bin|lib)/.*\\.(dll|dylib|so[\\d.]*)"
+          ]
         },
         "macos-arm64": {
           "url": "https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-arm64-macos.tar.gz",
@@ -200,7 +212,11 @@
           "size": 6869553,
           "strip": 1,
           "primary": "bin/wasm-opt",
-          "installedBytes": 40000000
+          "installedBytes": 40000000,
+          "keep": [
+            "bin/wasm-opt(\\.exe)?",
+            "(bin|lib)/.*\\.(dll|dylib|so[\\d.]*)"
+          ]
         }
       }
     },
@@ -249,6 +265,62 @@
           "strip": 0,
           "primary": "",
           "installedBytes": 40000000
+        }
+      }
+    },
+    {
+      "id": "python",
+      "name": "Python (embeddable)",
+      "version": "3.14.11",
+      "required": false,
+      "needs": [],
+      "bundleOnly": true,
+      "purpose": "Runs the ARM emulator harness (Practicums 7, 8 and 11) on Windows, where Python is not part of the system.",
+      "license": "PSF-2.0; unmodified files from the official release",
+      "artifacts": {
+        "windows-x86_64": {
+          "url": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip",
+          "file": "python-3.14.11-embed-amd64.zip",
+          "sha256": "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964",
+          "size": 12663205,
+          "strip": 0,
+          "primary": "python.exe",
+          "installedBytes": 13000000,
+          "keep": [
+            "LICENSE\\.txt",
+            "python\\.exe",
+            "python314?\\.(dll|zip|_pth)",
+            "python3\\.dll",
+            "vcruntime140(_1)?\\.dll",
+            "_ctypes\\.pyd",
+            "libffi-8\\.dll"
+          ]
+        }
+      }
+    },
+    {
+      "id": "ghdl",
+      "name": "GHDL (mcode)",
+      "version": "6.1.0",
+      "required": false,
+      "needs": [],
+      "bundleOnly": true,
+      "purpose": "Compiles and simulates the VHDL practicums (10 and 12).",
+      "license": "GPL-2.0-or-later; unmodified files from the official release",
+      "artifacts": {
+        "windows-x86_64": {
+          "url": "https://github.com/ghdl/ghdl/releases/download/v6.1.0/ghdl-mcode-6.1.0-ucrt64.zip",
+          "file": "ghdl-mcode-6.1.0-ucrt64.zip",
+          "sha256": "ee092493ca1bb9c2b1b87fe125f181670e45bceede0ed557851e587952258c43",
+          "size": 23753950,
+          "strip": 0,
+          "primary": "bin/ghdl.exe",
+          "installedBytes": 30000000,
+          "keep": [
+            "bin/ghdl\\.exe",
+            "bin/.*\\.dll",
+            "lib/ghdl/(ieee|std|src)/.*"
+          ]
         }
       }
     }
