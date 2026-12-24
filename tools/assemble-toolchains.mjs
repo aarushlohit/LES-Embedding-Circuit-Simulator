@@ -4,10 +4,10 @@
 // Every archive is verified against tools/deps.lock.json (sha256) BEFORE it is unpacked. Entries still marked PENDING-CI-PIN are refused, except with
 // --print-hashes, which only downloads and prints the sha256 of the exact bytes fetched so the owner can pin them (same trust model as the Linux pins).
 // The result is read by the app through deps.rs `bundled_root()`; nothing needs the network or a terminal after installation.
-import { readFileSync, writeFileSync, mkdirSync, existsSync, createWriteStream, rmSync, readdirSync, statSync, lstatSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, createWriteStream, rmSync, readdirSync, statSync, lstatSync, renameSync, copyFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { join, basename } from 'node:path';
+import { join, basename, dirname, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 
@@ -47,6 +47,12 @@ export function keepOnly(dir, keep) {
   const res = keep.map((k) => new RegExp(`^(?:${k})$`));
   const walk = (d, rel) => { for (const f of readdirSync(d)) { const p = join(d, f), r = rel ? `${rel}/${f}` : f; if (lstatSync(p).isDirectory()) { walk(p, r); if (!readdirSync(p).length) rmSync(p, { recursive: true }); } else if (!res.some((x) => x.test(r))) rmSync(p, { force: true }); } };
   walk(dir, '');
+}
+/** Swap every Windows program below `dir` for the one at the same place in `from`; the originals (and their 32-bit DLLs) all go. */
+export function replacePrograms(dir, from) {
+  const list = (d, rel = '') => readdirSync(d).flatMap((f) => { const r = rel ? `${rel}/${f}` : f; return lstatSync(join(d, f)).isDirectory() ? list(join(d, f), r) : [r]; }).filter((f) => /\.(exe|dll)$/i.test(f));
+  const ours = list(from); for (const need of ['bin/avr-gcc.exe', 'bin/avr-g++.exe', 'bin/avr-objcopy.exe', 'avr/bin/ld.exe', 'avr/bin/as.exe']) if (!ours.includes(need)) throw new Error(`${need} is missing from ${from}`);
+  for (const f of list(dir)) rmSync(join(dir, f)); for (const f of ours) { mkdirSync(dirname(join(dir, f)), { recursive: true }); copyFileSync(join(from, f), join(dir, f)); }
 }
 /** The Arduino core and avr-gcc support every AVR chip; LES compiles for the UNO (ATmega328P, "avr5") only. */
 export function pruneAvr(data) {
@@ -92,7 +98,13 @@ if (existsSync(cli) && core) {
   // compile a trivial sketch for the UNO with the bundled data folders.
   const sk = join(CACHE, 'selftest-sketch'); mkdirSync(sk, { recursive: true }); writeFileSync(join(sk, 'selftest-sketch.ino'), '#include <Servo.h>\n#include <Wire.h>\nServo s; void setup(){Serial.begin(9600);s.attach(9);Wire.begin();}\nvoid loop(){Serial.println(analogRead(0)*1.5);s.write(20);}\n');
   const test = (clean) => { rmSync(join(CACHE, 'selftest-build'), { recursive: true, force: true }); run(cli, ['compile', ...(clean ? ['--clean'] : []), '--fqbn', 'arduino:avr:uno', '--build-path', join(CACHE, 'selftest-build'), sk], { env }); return sha(join(CACHE, 'selftest-build/selftest-sketch.ino.hex')); };
-  const full = test(true); pruneAvr(join(OUT, 'arduino15')); if (test(true) !== full) throw new Error('the trimmed AVR compiler produced different firmware'); rmSync(join(CACHE, 'selftest-build'), { recursive: true, force: true });
+  const full = test(true);
+  if (PLATFORM === 'windows-x86_64') { // see tools/build-avr-win64.sh: Arduino's own programs cannot start inside the Windows sandbox
+    const o = arg('--avr-programs', null); if (!o) throw new Error('--avr-programs <folder from tools/build-avr-win64.sh> is required for Windows');
+    const g0 = join(OUT, 'arduino15/packages/arduino/tools/avr-gcc'); replacePrograms(join(g0, readdirSync(g0)[0]), resolve(o));
+    if (test(true) !== full) throw new Error("the 64-bit AVR compiler produced different firmware from Arduino's own"); console.log('the 64-bit AVR compiler builds the same firmware as the original');
+  }
+  pruneAvr(join(OUT, 'arduino15')); if (test(true) !== full) throw new Error('the trimmed AVR compiler produced different firmware'); rmSync(join(CACHE, 'selftest-build'), { recursive: true, force: true });
   rmSync(join(CACHE, 'arduino-staging'), { recursive: true, force: true }); done.push({ id: core.id, version: core.version }, { id: libs?.id, version: libs?.version });
 }
 writeFileSync(join(OUT, '.les-bundle.json'), JSON.stringify({ schema: 1, platform: PLATFORM, lockSha256: createHash('sha256').update(lockText).digest('hex'), components: done, builtAt: new Date().toISOString() }, null, 1));

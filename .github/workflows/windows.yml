@@ -18,9 +18,24 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: arm-firmware, path: engines/arm/fw/build }
 
+  # Arduino's Windows avr-gcc cannot start inside the compiler sandbox; the same source as 64-bit programs can.
+  avr-programs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        uses: actions/cache@v4
+        with: { path: avr-win64, key: "avr-win64-${{ hashFiles('tools/build-avr-win64.sh', 'tools/avr-win64.sources') }}" }
+      - if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix bison flex texinfo gcc-avr
+          tools/build-avr-win64.sh "$RUNNER_TEMP/avr" avr-win64
+      - uses: actions/upload-artifact@v4
+        with: { name: avr-win64, path: avr-win64, if-no-files-found: error }
+
   # The app's host code with the real packed compilers, inside the real Windows sandbox. LES_REQUIRE_SANDBOX: a sandbox that cannot start fails the job.
   host:
-    needs: firmware
+    needs: [firmware, avr-programs]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +48,8 @@ jobs:
         with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
       - uses: actions/download-artifact@v4
         with: { name: arm-firmware, path: engines/arm/fw/build }
+      - uses: actions/download-artifact@v4
+        with: { name: avr-win64, path: avr-win64 }
       - id: tc
         uses: actions/cache/restore@v4
         with: { path: '${{ runner.temp }}/tc-cache', key: "tc-${{ hashFiles('tools/deps.lock.json') }}" }
@@ -41,7 +58,7 @@ jobs:
           npm ci && npm --prefix apps/desktop run build
           cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml
           node tools/license-inventory.mjs | head -1
-          node tools/assemble-toolchains.mjs --platform windows-x86_64 --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache"
+          node tools/assemble-toolchains.mjs --platform windows-x86_64 --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache" --avr-programs avr-win64
       - if: steps.tc.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with: { path: '${{ runner.temp }}/tc-cache', key: "tc-${{ hashFiles('tools/deps.lock.json') }}" }
@@ -52,6 +69,8 @@ jobs:
           robocopy build\bundled-toolchains "$env:ProgramFiles\LES CI\toolchains" /E /COPY:DT /MT:16 /NFL /NDL /NJH /NP; if ($LASTEXITCODE -ge 8) { throw 'copy failed' } else { $global:LASTEXITCODE = 0 }
           icacls "$env:ProgramFiles\LES CI\toolchains"
           "LES_BUNDLED_TOOLCHAINS=$env:ProgramFiles\LES CI\toolchains" >> $env:GITHUB_ENV
+          "ARDUINO_DIRECTORIES_DATA=$env:ProgramFiles\LES CI\toolchains\arduino15" >> $env:GITHUB_ENV
+          "ARDUINO_DIRECTORIES_USER=$env:ProgramFiles\LES CI\toolchains\arduino-user" >> $env:GITHUB_ENV
       - name: Probe (how the real tools behave in the sandbox; prints only)
         if: contains(github.event.head_commit.message, '[probe]')
         shell: pwsh
@@ -136,7 +155,7 @@ jobs:
 
   # The real product: one MSI with every compiler, engine and the offline WebView2 installer.
   msi-full:
-    needs: firmware
+    needs: [firmware, avr-programs]
     if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
     runs-on: windows-latest
     steps:
@@ -150,13 +169,15 @@ jobs:
         with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
       - uses: actions/download-artifact@v4
         with: { name: arm-firmware, path: engines/arm/fw/build }
+      - uses: actions/download-artifact@v4
+        with: { name: avr-win64, path: avr-win64 }
       - uses: actions/cache/restore@v4
         with: { path: '${{ runner.temp }}/tc-cache', key: "tc-${{ hashFiles('tools/deps.lock.json') }}" }
       - name: pack the compilers and build the MSI
         shell: bash
         run: |
           npm ci && cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml && node tools/license-inventory.mjs | head -1
-          node tools/assemble-toolchains.mjs --platform windows-x86_64 --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache"
+          node tools/assemble-toolchains.mjs --platform windows-x86_64 --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache" --avr-programs avr-win64
           (cd apps/desktop && npx tauri build --bundles msi --config src-tauri/tauri.bundled.conf.json)
           node tools/check-windows-dlls.mjs build/bundled-toolchains apps/desktop/src-tauri/target/release/lohit-studio.exe
           node tools/stage-release.mjs apps/desktop/src-tauri/target/release/bundle dist windows-x64

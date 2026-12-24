@@ -292,7 +292,19 @@ fn win_confined(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin:
     for p in &c.ro { // never expose a drive, the user's folder or anything above it
         if p.parent().is_none() || home.as_ref().is_some_and(|h| h.starts_with(p)) { return Err(format!("refusing to expose {} to the sandbox", p.display())); }
     }
-    match crate::win_sandbox::run(crate::win_sandbox::Spec { bin, args, cwd, timeout, stdin, env: child_env(cwd), ro: &c.ro, rw: c.rw })? {
+    let mut env = child_env(cwd); let (mut bin, mut ro) = (bin.to_path_buf(), c.ro.clone());
+    // the packed arduino-cli needs its folders at the root of a drive (see win_drive.rs); it unpacks nothing at compile time, so "downloads" can be the job folder
+    let _drive = match crate::deps::bundled_root().filter(|r| bin.starts_with(r) && bin.file_stem().is_some_and(|n| n == "arduino-cli")) {
+        Some(root) => {
+            let d = crate::win_drive::Drive::map(&root)?;
+            bin = d.path(&bin); ro = ro.iter().map(|p| d.path(p)).collect();
+            for (k, v) in env.iter_mut().filter(|(k, _)| k.starts_with("ARDUINO_DIRECTORIES_")) { *v = if k.ends_with("DOWNLOADS") { cwd.join("downloads").into() } else { d.path(Path::new(v)).into() }; }
+            Some(d)
+        }
+        None => None,
+    };
+    let bin = bin.as_path();
+    match crate::win_sandbox::run(crate::win_sandbox::Spec { bin, args, cwd, timeout, stdin, env, ro: &ro, rw: c.rw })? {
         crate::win_sandbox::Outcome::TimedOut => Err(format!("{} timed out after {timeout:?} and was killed (with every process it started)", bin.display())),
         crate::win_sandbox::Outcome::Exited { ok, out, err } => Ok((ok, join_output(out, err))),
     }

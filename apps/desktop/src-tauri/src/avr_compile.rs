@@ -127,10 +127,12 @@ pub fn compile_with(cli: Option<&Path>, files: &[SourceFile]) -> Result<AvrBuild
             Err(e) => note = e,
         }
     }
+    // Windows: relative to the job folder, because the sandbox may not list the folders above it
+    fn arg<'a>(p: &'a Path, short: &'a str) -> Result<&'a str, String> { if cfg!(windows) { Ok(short) } else { p.to_str().ok_or_else(|| "bad path".into()) } }
     let confine = Confine { ro: tool_ro(cli, &[]), rw: dir.path() };
     let (ok, out) = run_confined(
         cli,
-        &["compile", "--fqbn", "arduino:avr:uno", "--warnings", "default", "--build-path", build.to_str().ok_or("bad path")?, "--build-cache-path", cache.to_str().ok_or("bad path")?, sk.to_str().ok_or("bad path")?],
+        &["compile", "--fqbn", "arduino:avr:uno", "--warnings", "default", "--build-path", arg(&build, "build")?, "--build-cache-path", arg(&cache, "cache")?, arg(&sk, "sketch")?],
         dir.path(),
         Duration::from_secs(120),
         None,

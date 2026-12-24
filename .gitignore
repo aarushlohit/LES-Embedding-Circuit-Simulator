@@ -32,3 +32,4 @@ website/dist/
 docs/validation/test-results.json
 docs/validation/capability-probe.json
 *-debug.log
+/avr-win64/
