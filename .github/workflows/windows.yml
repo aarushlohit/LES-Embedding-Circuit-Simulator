@@ -20,6 +20,7 @@ jobs:
 
   # Arduino's Windows avr-gcc cannot start inside the compiler sandbox; the same source as 64-bit programs can.
   avr-programs:
+    if: ${{ !contains(github.event.head_commit.message, '[e2e-probe]') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -99,7 +100,7 @@ jobs:
 
   node:
     needs: firmware
-    if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[probe]') && !contains(github.event.head_commit.message, '[e2e-probe]') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -117,7 +118,7 @@ jobs:
   # The app without the compilers: small, so it can be tried on a PC early.
   msi-small:
     needs: firmware
-    if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[probe]') && !contains(github.event.head_commit.message, '[e2e-probe]') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -161,7 +162,7 @@ jobs:
   # The real product: one MSI with every compiler, engine and the offline WebView2 installer.
   msi-full:
     needs: [firmware, avr-programs]
-    if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[probe]') && !contains(github.event.head_commit.message, '[e2e-probe]') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -212,7 +213,7 @@ jobs:
   # The app itself, clicked through on Windows: every practicum, projects, Word export, locks, restart.
   e2e:
     needs: [firmware, avr-programs]
-    if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[probe]') && !contains(github.event.head_commit.message, '[e2e-probe]') }}
     runs-on: windows-latest
     env: { LES_E2E_REAL_PROFILE: '1' }
     steps:
@@ -254,3 +255,30 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: e2e-windows, path: "${{ runner.temp }}/e2e-*", if-no-files-found: warn }
+
+  # Diagnosis only ([e2e-probe] commits): why Edge's driver does or does not get a session with the app.
+  e2e-probe:
+    needs: [firmware]
+    if: contains(github.event.head_commit.message, '[e2e-probe]')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: "apps/desktop/src-tauri -> target/e2e-build", shared-key: e2e }
+      - uses: actions/download-artifact@v4
+        with: { name: reference-firmware, path: firmware/reference/avr-blink/build }
+      - uses: actions/download-artifact@v4
+        with: { name: arm-firmware, path: engines/arm/fw/build }
+      - shell: bash
+        run: npm ci && cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml && node tools/license-inventory.mjs | head -1; node tests/e2e/build-e2e-app.mjs
+      - name: Edge driver for the installed WebView2
+        shell: pwsh
+        run: |
+          $k = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'; $v = (Get-ItemProperty $k).pv; "WebView2 $v"
+          Invoke-WebRequest "https://msedgedriver.microsoft.com/$v/edgedriver_win64.zip" -OutFile d.zip; Expand-Archive d.zip "$env:RUNNER_TEMP\edgedriver"
+          "LES_EDGE_DRIVER=$env:RUNNER_TEMP\edgedriver\msedgedriver.exe" >> $env:GITHUB_ENV
+      - shell: bash
+        run: node tests/e2e/win-session-probe.mjs

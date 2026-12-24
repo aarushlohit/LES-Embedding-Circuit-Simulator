@@ -13,6 +13,7 @@ export const APP = process.env.LES_APP ?? target(WIN ? 'debug/lohit-studio.exe' 
 export const CODES = process.env.LES_E2E_CODES ?? target('codes.json');
 
 export function folders(OUT) {
+  mkdirSync(OUT, { recursive: true });
   if (WIN) {
     if (process.env.LES_E2E_REAL_PROFILE !== '1') throw new Error('On Windows this suite writes to your real LES projects and Downloads. Run it on a throw-away machine with LES_E2E_REAL_PROFILE=1.');
     const HOME = process.env.USERPROFILE, DL = join(HOME, 'Downloads'); mkdirSync(DL, { recursive: true });
