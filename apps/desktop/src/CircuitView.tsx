@@ -30,7 +30,7 @@ function exitDir(d: Dir, vx: number, vy: number): [number, number] {
   const [dx, dy] = outDir(d); if (dx * vx + dy * vy >= -4) return [dx, dy];
   return Math.abs(vx) > Math.abs(vy) ? [Math.sign(vx), 0] : [0, Math.sign(vy) || 1];
 }
-function wirePath(a: [number, number, Dir], b: [number, number, Dir]): string {
+export function wirePath(a: [number, number, Dir], b: [number, number, Dir]): string {
   const [ax, ay, ad] = a, [bx, by, bd] = b; const k = Math.min(70, Math.max(24, Math.hypot(bx - ax, by - ay) / 2.2));
   const [adx, ady] = exitDir(ad, bx - ax, by - ay), [bdx, bdy] = exitDir(bd, ax - bx, ay - by);
   return `M${ax} ${ay} C${ax + adx * k} ${ay + ady * k} ${bx + bdx * k} ${by + bdy * k} ${bx} ${by}`;

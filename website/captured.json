@@ -1,0 +1,1227 @@
+{
+ "1": {
+  "run": [
+   {
+    "what": "Soil moisture 20 % (dry): the pump runs",
+    "lines": [
+     "ADC: 3522 | Pump PWM: 203",
+     "ADC: 3522 | Pump PWM: 203",
+     "ADC: 3522 | Pump PWM: 203"
+    ]
+   },
+   {
+    "what": "Soil moisture 40 %: the pump slows down",
+    "lines": [
+     "ADC: 2948 | Pump PWM: 151",
+     "ADC: 2948 | Pump PWM: 151",
+     "ADC: 2948 | Pump PWM: 151"
+    ]
+   },
+   {
+    "what": "Soil moisture 80 % (wet): the pump stops",
+    "lines": [
+     "ADC: 1802 | Pump PWM: 0",
+     "ADC: 1802 | Pump PWM: 0",
+     "ADC: 1802 | Pump PWM: 0"
+    ]
+   }
+  ],
+  "parts": {
+   "s1": {
+    "value": 20,
+    "powered": true
+   },
+   "q1": {
+    "on": true
+   },
+   "m1": {
+    "motor": {
+     "volts": 3.772883569407276,
+     "speed": 0.7545767118422396,
+     "mA": 377.2883569407277,
+     "load": 0
+    }
+   },
+   "esp1": {
+    "led": {
+     "on": false,
+     "brightness": 0,
+     "mA": 0
+    }
+   }
+  }
+ },
+ "2": {
+  "run": [
+   {
+    "what": "Nothing pressed: only the background task prints",
+    "lines": [
+     "[SOFT RT] Background telemetry logged.",
+     "[SOFT RT] Background telemetry logged."
+    ]
+   },
+   {
+    "what": "Fault button pressed at 1.5 s, in the middle of delay(1000)",
+    "lines": [
+     "[HARD RT] Fault handled! Latency: 500196 us"
+    ]
+   },
+   {
+    "what": "Two seconds later the alarm is cleared and the background task continues",
+    "lines": [
+     "[SOFT RT] Background telemetry logged.",
+     "[SOFT RT] Background telemetry logged."
+    ]
+   }
+  ],
+  "parts": {
+   "btn1": {
+    "pressed": false
+   },
+   "led1": {
+    "led": {
+     "on": true,
+     "mA": 3.8356142836930562,
+     "brightness": 0.2557076189128704
+    }
+   },
+   "led2": {
+    "led": {
+     "on": false,
+     "mA": 0,
+     "brightness": 0
+    }
+   },
+   "esp1": {
+    "led": {
+     "on": false,
+     "brightness": 0,
+     "mA": 0
+    }
+   }
+  }
+ },
+ "3": {
+  "run": [
+   {
+    "what": "First start: nothing in flash yet",
+    "lines": [
+     "Power-On Recovery -> Restored Energy: 0.00 kWh",
+     "Load: 2.93 kW | Cumulative: 0.0008 kWh",
+     "Load: 2.93 kW | Cumulative: 0.0016 kWh",
+     "Load: 2.93 kW | Cumulative: 0.0024 kWh"
+    ]
+   },
+   {
+    "what": "Save button held for a moment",
+    "lines": [
+     "Load: 2.93 kW | Cumulative: 0.0081 kWh",
+     "[NVM] Saved state to Flash!",
+     "Load: 2.93 kW | Cumulative: 0.0090 kWh",
+     "Load: 2.93 kW | Cumulative: 0.0098 kWh"
+    ]
+   },
+   {
+    "what": "Power cycle: the same board starts again",
+    "lines": [
+     "Power-On Recovery -> Restored Energy: 0.01 kWh",
+     "Load: 2.93 kW | Cumulative: 0.0090 kWh",
+     "Load: 2.93 kW | Cumulative: 0.0098 kWh"
+    ]
+   }
+  ],
+  "parts": {
+   "pot1": {
+    "value": 600
+   },
+   "btn1": {
+    "pressed": true
+   },
+   "led1": {
+    "led": {
+     "on": false,
+     "mA": 0,
+     "brightness": 0
+    }
+   },
+   "esp1": {
+    "led": {
+     "on": false,
+     "brightness": 0,
+     "mA": 0
+    }
+   }
+  }
+ },
+ "4": {
+  "run": [
+   {
+    "what": "Sensor at 4 °C",
+    "lines": [
+     "{\"node\":\"CS-01\",\"temp_c\":3.99,\"alert\":false}",
+     "{\"node\":\"CS-01\",\"temp_c\":3.99,\"alert\":false}",
+     "{\"node\":\"CS-01\",\"temp_c\":3.99,\"alert\":false}"
+    ]
+   },
+   {
+    "what": "Sensor raised to 12 °C: alert",
+    "lines": [
+     "{\"node\":\"CS-01\",\"temp_c\":11.97,\"alert\":true}"
+    ]
+   }
+  ],
+  "parts": {
+   "t1": {
+    "value": 12,
+    "powered": true
+   },
+   "led1": {
+    "led": {
+     "on": true,
+     "mA": 3.8356142836930562,
+     "brightness": 0.2557076189128704
+    }
+   },
+   "b1": {
+    "value": 24,
+    "powered": true
+   },
+   "esp1": {
+    "led": {
+     "on": false,
+     "brightness": 0,
+     "mA": 0
+    }
+   }
+  }
+ },
+ "5": {
+  "run": [
+   {
+    "what": "Send 1: red LED on, green LED off",
+    "lines": [
+     "Enter zone bitmask (0-3):",
+     "Sent 0x01 to Slave 0x08 -> ACK Status: 0"
+    ]
+   },
+   {
+    "what": "Send 2: red LED off, green LED on",
+    "lines": [
+     "Sent 0x02 to Slave 0x08 -> ACK Status: 0"
+    ]
+   },
+   {
+    "what": "Send 3: red LED on, green LED on",
+    "lines": [
+     "Sent 0x03 to Slave 0x08 -> ACK Status: 0"
+    ]
+   },
+   {
+    "what": "SDA wire to the UNO removed, send 3",
+    "lines": [
+     "Sent 0x03 to Slave 0x08 -> ACK Status: 2"
+    ]
+   }
+  ],
+  "parts": {
+   "led8": {
+    "led": {
+     "on": true,
+     "mA": 8.611108862770056,
+     "brightness": 0.5740739241846704
+    }
+   },
+   "led9": {
+    "led": {
+     "on": true,
+     "mA": 7.777775236265416,
+     "brightness": 0.5185183490843611
+    }
+   },
+   "esp1": {
+    "led": {
+     "on": false,
+     "brightness": 0,
+     "mA": 0
+    }
+   },
+   "uno1": {
+    "led": {
+     "on": false,
+     "brightness": 0,
+     "mA": 0
+    }
+   }
+  }
+ },
+ "6": {
+  "run": [
+   {
+    "what": "Connected to the simulated broker",
+    "lines": [
+     "{\"bat_adc\":3202,\"uptime_s\":2}",
+     "{\"bat_adc\":3202,\"uptime_s\":5}",
+     "{\"bat_adc\":3202,\"uptime_s\":8}"
+    ]
+   }
+  ],
+  "parts": {
+   "pot1": {
+    "value": 800
+   },
+   "led1": {
+    "led": {
+     "on": true,
+     "mA": 3.013696181610115,
+     "brightness": 0.20091307877400766
+    }
+   },
+   "esp1": {
+    "led": {
+     "on": true,
+     "brightness": 1,
+     "mA": 0
+    }
+   }
+  },
+  "mqtt": [
+   {
+    "t": 2,
+    "dir": "connect",
+    "topic": "",
+    "payload": "broker.hivemq.com"
+   },
+   {
+    "t": 2,
+    "dir": "subscribe",
+    "topic": "fleet/asset_01/cmd",
+    "payload": ""
+   },
+   {
+    "t": 2,
+    "dir": "publish",
+    "topic": "fleet/asset_01/telemetry",
+    "payload": "{\"bat_adc\":3202,\"uptime_s\":2}"
+   },
+   {
+    "t": 5,
+    "dir": "publish",
+    "topic": "fleet/asset_01/telemetry",
+    "payload": "{\"bat_adc\":3202,\"uptime_s\":5}"
+   },
+   {
+    "t": 8,
+    "dir": "publish",
+    "topic": "fleet/asset_01/telemetry",
+    "payload": "{\"bat_adc\":3202,\"uptime_s\":8}"
+   }
+  ]
+ },
+ "7": {
+  "tables": [
+   {
+    "title": "Program 1: MUL, MLA, SUBS",
+    "rows": [
+     [
+      "R1",
+      "0x00000005",
+      "5"
+     ],
+     [
+      "R2",
+      "0x00000004",
+      "4"
+     ],
+     [
+      "R3",
+      "0x00000014",
+      "20"
+     ],
+     [
+      "R4",
+      "0x0000004C",
+      "76"
+     ],
+     [
+      "R5",
+      "0x00000000",
+      "0"
+     ],
+     [
+      "R6",
+      "0x00000007",
+      "7"
+     ],
+     [
+      "R7",
+      "0x00000008",
+      "8"
+     ]
+    ],
+    "note": "Flags N=0 Z=1 C=1 V=0 after 7 instructions"
+   },
+   {
+    "title": "Program 2: dot product",
+    "rows": [
+     [
+      "R2",
+      "0x00000000",
+      "0"
+     ],
+     [
+      "R3",
+      "0x0000007D",
+      "125"
+     ],
+     [
+      "R4",
+      "0x00000003",
+      "3"
+     ],
+     [
+      "R5",
+      "0x00000005",
+      "5"
+     ]
+    ],
+    "note": "Flags N=0 Z=1 C=1 V=0 after 29 instructions"
+   }
+  ]
+ },
+ "8": {
+  "tables": [
+   {
+    "title": "Registers",
+    "rows": [
+     [
+      "R0",
+      "0x0002000C",
+      "131084"
+     ],
+     [
+      "R6",
+      "0x00020000",
+      "131072"
+     ],
+     [
+      "R7",
+      "0x00000022",
+      "34"
+     ],
+     [
+      "R8",
+      "0x00000044",
+      "68"
+     ],
+     [
+      "R9",
+      "0xA1B2C3D4",
+      "2712847316"
+     ],
+     [
+      "R10",
+      "0x0000C3D4",
+      "50132"
+     ],
+     [
+      "R11",
+      "0xFFFFFFD4",
+      "4294967252"
+     ]
+    ],
+    "note": "17 instructions"
+   },
+   {
+    "title": "Memory",
+    "head": [
+     "Address",
+     "Word",
+     "Decimal"
+    ],
+    "rows": [
+     [
+      "0x00020000",
+      "0x00000011",
+      "17"
+     ],
+     [
+      "0x00020004",
+      "0x00000022",
+      "34"
+     ],
+     [
+      "0x00020008",
+      "0x00000044",
+      "68"
+     ],
+     [
+      "0x0002000C",
+      "0x00000000",
+      "0"
+     ],
+     [
+      "0x00020010",
+      "0x0000C3D4",
+      "50132"
+     ]
+    ]
+   },
+   {
+    "title": "Unaligned load",
+    "rows": [
+     [
+      "R2",
+      "0x00443322",
+      "4469538"
+     ]
+    ],
+    "note": "What the ARM926 emulator returned. A real ARM7TDMI returns 0x11443322."
+   }
+  ]
+ },
+ "9": {
+  "tables": [
+   {
+    "title": "Captured inside the SWI handler",
+    "head": [
+     "Item",
+     "Value",
+     "Meaning"
+    ],
+    "rows": [
+     [
+      "CPSR (R2)",
+      "0x40000193",
+      "Supervisor, IRQ masked"
+     ],
+     [
+      "SPSR_svc (R3)",
+      "0x40000110",
+      "User, IRQ enabled, N=0 Z=1 C=0 V=0"
+     ],
+     [
+      "SP_svc (R4)",
+      "0x00007000",
+      "the supervisor stack"
+     ],
+     [
+      "LR_svc (R5)",
+      "0x00000124",
+      "address after the SWI"
+     ],
+     [
+      "SWI number (R6)",
+      "0x00000042",
+      "SWI #0x42"
+     ]
+    ]
+   },
+   {
+    "title": "Back in user mode",
+    "head": [
+     "Item",
+     "Value",
+     "Meaning"
+    ],
+    "rows": [
+     [
+      "R0",
+      "0x0000005B",
+      "0x5A plus the 1 the handler added"
+     ],
+     [
+      "SP_usr (R9)",
+      "0x00006000",
+      "the user stack is untouched"
+     ],
+     [
+      "CPSR (R10)",
+      "0x40000110",
+      "User, IRQ enabled, N=0 Z=1 C=0 V=0"
+     ]
+    ]
+   }
+  ]
+ },
+ "10": {
+  "wave": {
+   "signals": {
+    "clk": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      6,
+      0
+     ],
+     [
+      11,
+      1
+     ],
+     [
+      16,
+      0
+     ],
+     [
+      21,
+      1
+     ],
+     [
+      26,
+      0
+     ],
+     [
+      32,
+      1
+     ],
+     [
+      37,
+      0
+     ],
+     [
+      42,
+      1
+     ],
+     [
+      47,
+      0
+     ],
+     [
+      52,
+      1
+     ],
+     [
+      57,
+      0
+     ],
+     [
+      62,
+      1
+     ],
+     [
+      67,
+      0
+     ],
+     [
+      72,
+      1
+     ],
+     [
+      77,
+      0
+     ],
+     [
+      82,
+      1
+     ],
+     [
+      87,
+      0
+     ],
+     [
+      92,
+      1
+     ],
+     [
+      97,
+      0
+     ],
+     [
+      102,
+      1
+     ],
+     [
+      107,
+      0
+     ],
+     [
+      112,
+      1
+     ],
+     [
+      117,
+      0
+     ]
+    ],
+    "rst": [
+     [
+      0,
+      1
+     ],
+     [
+      11,
+      0
+     ],
+     [
+      122,
+      1
+     ]
+    ],
+    "sensor": [
+     [
+      0,
+      0
+     ],
+     [
+      31,
+      1
+     ],
+     [
+      42,
+      0
+     ],
+     [
+      112,
+      1
+     ]
+    ],
+    "lights": [
+     [
+      0,
+      4
+     ],
+     [
+      32,
+      1
+     ],
+     [
+      72,
+      2
+     ],
+     [
+      92,
+      4
+     ],
+     [
+      112,
+      1
+     ],
+     [
+      122,
+      4
+     ]
+    ]
+   },
+   "end": 160,
+   "pass": "TRAFFIC_TB_PASS",
+   "version": "GHDL 5.0.1 (Debian 5.0.1+dfsg-1+b1) [Dunoon edition]"
+  }
+ },
+ "11": {
+  "tables": [
+   {
+    "title": "Switches and LEDs",
+    "head": [
+     "Pressed",
+     "IOPIN0 bits 3 to 0",
+     "LED bits 11 to 8"
+    ],
+    "rows": [
+     [
+      "none",
+      "1111",
+      "0000"
+     ],
+     [
+      "P0.1",
+      "1101",
+      "0010"
+     ],
+     [
+      "P0.0 and P0.3",
+      "0110",
+      "1001"
+     ]
+    ],
+    "note": "IODIR0 = 0x00000F00, PINSEL0 = 0x00000000"
+   }
+  ]
+ },
+ "12": {
+  "run": [
+   {
+    "what": "Counting at 2 pulses per second",
+    "lines": [
+     "FPGA Hardware Count: 0 | Overflow Flag: 0",
+     "FPGA Hardware Count: 0 | Overflow Flag: 0",
+     "FPGA Hardware Count: 1 | Overflow Flag: 0",
+     "FPGA Hardware Count: 1 | Overflow Flag: 0"
+    ]
+   },
+   {
+    "what": "Terminal count, then the wrap to 0",
+    "lines": [
+     "FPGA Hardware Count: 14 | Overflow Flag: 0",
+     "FPGA Hardware Count: 15 | Overflow Flag: 1",
+     "FPGA Hardware Count: 15 | Overflow Flag: 1",
+     "FPGA Hardware Count: 0 | Overflow Flag: 0",
+     "FPGA Hardware Count: 0 | Overflow Flag: 0"
+    ]
+   }
+  ],
+  "parts": {
+   "fpga1": {
+    "value": 2
+   },
+   "esp1": {
+    "led": {
+     "on": false,
+     "brightness": 0,
+     "mA": 0
+    }
+   }
+  },
+  "wave": {
+   "signals": {
+    "clk": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      6,
+      0
+     ],
+     [
+      11,
+      1
+     ],
+     [
+      16,
+      0
+     ],
+     [
+      21,
+      1
+     ],
+     [
+      26,
+      0
+     ],
+     [
+      31,
+      1
+     ],
+     [
+      36,
+      0
+     ],
+     [
+      41,
+      1
+     ],
+     [
+      46,
+      0
+     ],
+     [
+      51,
+      1
+     ],
+     [
+      56,
+      0
+     ],
+     [
+      61,
+      1
+     ],
+     [
+      66,
+      0
+     ],
+     [
+      71,
+      1
+     ],
+     [
+      76,
+      0
+     ],
+     [
+      81,
+      1
+     ],
+     [
+      86,
+      0
+     ],
+     [
+      91,
+      1
+     ],
+     [
+      96,
+      0
+     ],
+     [
+      101,
+      1
+     ],
+     [
+      106,
+      0
+     ],
+     [
+      111,
+      1
+     ],
+     [
+      116,
+      0
+     ],
+     [
+      121,
+      1
+     ],
+     [
+      126,
+      0
+     ],
+     [
+      131,
+      1
+     ],
+     [
+      136,
+      0
+     ],
+     [
+      141,
+      1
+     ],
+     [
+      146,
+      0
+     ],
+     [
+      151,
+      1
+     ],
+     [
+      156,
+      0
+     ],
+     [
+      161,
+      1
+     ],
+     [
+      166,
+      0
+     ],
+     [
+      171,
+      1
+     ],
+     [
+      176,
+      0
+     ],
+     [
+      181,
+      1
+     ],
+     [
+      186,
+      0
+     ],
+     [
+      191,
+      1
+     ],
+     [
+      196,
+      0
+     ]
+    ],
+    "rst": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "q": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      11,
+      2
+     ],
+     [
+      21,
+      3
+     ],
+     [
+      31,
+      4
+     ],
+     [
+      41,
+      5
+     ],
+     [
+      51,
+      6
+     ],
+     [
+      61,
+      7
+     ],
+     [
+      71,
+      8
+     ],
+     [
+      81,
+      9
+     ],
+     [
+      91,
+      10
+     ],
+     [
+      101,
+      11
+     ],
+     [
+      111,
+      12
+     ],
+     [
+      121,
+      13
+     ],
+     [
+      131,
+      14
+     ],
+     [
+      141,
+      15
+     ],
+     [
+      151,
+      0
+     ],
+     [
+      161,
+      1
+     ],
+     [
+      171,
+      2
+     ],
+     [
+      181,
+      3
+     ],
+     [
+      191,
+      4
+     ]
+    ],
+    "flag": [
+     [
+      0,
+      0
+     ],
+     [
+      141,
+      1
+     ],
+     [
+      151,
+      0
+     ]
+    ]
+   },
+   "end": 200,
+   "pass": "COUNTER4_TB_PASS",
+   "version": "GHDL 5.0.1 (Debian 5.0.1+dfsg-1+b1) [Dunoon edition]"
+  }
+ },
+ "13": {
+  "run": [
+   {
+    "what": "Vibration level 30 %",
+    "lines": [
+     "Window Complete -> Mean: -0.0002 | Dynamic RMS Feature: 0.2119",
+     "Window Complete -> Mean: -0.0002 | Dynamic RMS Feature: 0.2119"
+    ]
+   },
+   {
+    "what": "Vibration level 80 %",
+    "lines": [
+     "Window Complete -> Mean: 0.0002 | Dynamic RMS Feature: 0.5650",
+     "Window Complete -> Mean: 0.0004 | Dynamic RMS Feature: 0.5649"
+    ]
+   },
+   {
+    "what": "Vibration level 0 %",
+    "lines": [
+     "Window Complete -> Mean: -0.0002 | Dynamic RMS Feature: 0.0000",
+     "Window Complete -> Mean: -0.0002 | Dynamic RMS Feature: 0.0000"
+    ]
+   }
+  ],
+  "parts": {
+   "v1": {
+    "value": 30,
+    "powered": true
+   },
+   "esp1": {
+    "led": {
+     "on": false,
+     "brightness": 0,
+     "mA": 0
+    }
+   }
+  }
+ },
+ "14": {
+  "run": [
+   {
+    "what": "Potentiometers at 800 and 300",
+    "lines": [
+     "Quantized Input: [72, -53] | Output Score: 110 | Latency: 15 us"
+    ]
+   },
+   {
+    "what": "Both potentiometers centred at 512",
+    "lines": [
+     "Quantized Input: [0, 0] | Output Score: -100 | Latency: 15 us"
+    ]
+   },
+   {
+    "what": "First potentiometer turned to 0",
+    "lines": [
+     "Quantized Input: [-128, 0] | Output Score: 110 | Latency: 15 us"
+    ]
+   }
+  ],
+  "parts": {
+   "pot1": {
+    "value": 800
+   },
+   "pot2": {
+    "value": 300
+   },
+   "esp1": {
+    "led": {
+     "on": false,
+     "brightness": 0,
+     "mA": 0
+    }
+   }
+  }
+ },
+ "15": {
+  "run": [
+   {
+    "what": "Vibration level 80 %: the third window in a row latches the alarm",
+    "lines": [
+     "RMS: 0.564 | Peak: 0.800 | Fault Conf: 0.82 | Alarm: 0",
+     "RMS: 0.564 | Peak: 0.797 | Fault Conf: 0.82 | Alarm: 0",
+     "RMS: 0.564 | Peak: 0.789 | Fault Conf: 0.81 | Alarm: 1",
+     "RMS: 0.564 | Peak: 0.795 | Fault Conf: 0.82 | Alarm: 1"
+    ]
+   },
+   {
+    "what": "Vibration lowered to 10 %: the alarm holds",
+    "lines": [
+     "RMS: 0.071 | Peak: 0.100 | Fault Conf: 0.09 | Alarm: 1",
+     "RMS: 0.071 | Peak: 0.099 | Fault Conf: 0.09 | Alarm: 1"
+    ]
+   },
+   {
+    "what": "Acknowledge button pressed",
+    "lines": [
+     "RMS: 0.071 | Peak: 0.100 | Fault Conf: 0.09 | Alarm: 0"
+    ]
+   }
+  ],
+  "parts": {
+   "v1": {
+    "value": 80,
+    "powered": true
+   },
+   "btn1": {
+    "pressed": false
+   },
+   "led1": {
+    "led": {
+     "on": true,
+     "mA": 3.8356142836930562,
+     "brightness": 0.2557076189128704
+    }
+   },
+   "bz1": {
+    "buzzer": {
+     "on": true,
+     "hz": 2300
+    }
+   },
+   "esp1": {
+    "led": {
+     "on": false,
+     "brightness": 0,
+     "mA": 0
+    }
+   }
+  }
+ },
+ "4b": {
+  "run": [
+   {
+    "what": "Both sensors wired",
+    "lines": [
+     "BMP280: 24.00 C  1013.0 hPa | SHT31: 24.00 C  55.0 %RH",
+     "BMP280: 24.00 C  1013.0 hPa | SHT31: 24.00 C  55.0 %RH"
+    ]
+   },
+   {
+    "what": "BMP280 data wire (SDA) removed",
+    "lines": [
+     "BMP280 not found - check SDA/SCL wiring"
+    ]
+   }
+  ],
+  "parts": {
+   "b1": {
+    "value": 24,
+    "powered": true
+   },
+   "h1": {
+    "value": 24,
+    "powered": true
+   },
+   "esp1": {
+    "led": {
+     "on": false,
+     "brightness": 0,
+     "mA": 0
+    }
+   }
+  }
+ }
+}

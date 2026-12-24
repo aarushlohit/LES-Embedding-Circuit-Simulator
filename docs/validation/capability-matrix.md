@@ -275,3 +275,9 @@ Built on this host with the CI recipe, no network at run time, nothing pushed or
 - UI: top bar follows the theme, main navigation separate from tools, work bar for the experiment picker and Export record, one control style, left-aligned Home and sign-in, dialogs without nested boxes. Still monochrome with system fonts (blueprint section 2). The drawings on the practicum cards are illustrations, not simulation data.
 - Ran: all Node test files 518/518 (three parallel shards, after the hand-drawn pass below); desktop typecheck clean; E2E lock/export 23/23 and desktop 47/47; screens reviewed by screenshot at 1440x900 in dark and light (not every screen in both). Not run: narrow windows, Windows/macOS, screen reader, host Rust tests, locale matrix.
 - Hand-drawn pass: card drawings are pencil-style (`sketchLine.ts`, repeatable), grey page with floating cards, segmented main navigation, blurred dialog backdrop (off with Reduce transparency).
+
+## Practicum tutorial website (`website/`, published to GitHub Pages)
+- 15 tutorial pages, an AI prompt per practicum (page and `prompt.md`), and `llms.txt`. Circuits, code and part artwork come from the app sources; the text is in `website/content.mjs`.
+- Program output is recorded by `website/capture.mjs` from the LES interpreter, Unicorn, QEMU and GHDL. It is simulator output, not hardware, and the pages say so. The desktop app runs ESP32 sketches as WebAssembly by default, so timing values (for example the Practicum 2 latency) can differ.
+- `tests/website/website.test.ts` 6/6: all pages complete, prompts complete, code and circuit identical to the app, recorded output reproduced for Practicums 1, 4 and 13, internal links, nothing private.
+- Checked by screenshot in Chrome at 1300-1440 px, 390 px and dark mode. Not checked: Firefox, Safari, screen readers. Faculty have not reviewed the text.
