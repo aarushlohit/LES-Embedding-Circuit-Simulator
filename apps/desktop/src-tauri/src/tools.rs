@@ -18,6 +18,9 @@ pub fn tool(name: &str) -> Option<PathBuf> {
         let p = PathBuf::from(p);
         return p.is_file().then_some(p);
     }
+    if name == "ngspice" { // the Windows package has a separate program without a window
+        if let Some(p) = crate::deps::packed("ngspice/Spice64/bin", "ngspice_con") { return Some(p); }
+    }
     crate::deps::packed(&format!("{name}/bin"), name).or_else(|| crate::deps::on_path(name))
 }
 
@@ -447,7 +450,7 @@ pub fn rc_deck(r: f64, c: f64, v: f64) -> Result<String, String> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpiceOut {
-    table: String,
+    pub table: String,
     tau_s: f64,
     engine: String,
 }

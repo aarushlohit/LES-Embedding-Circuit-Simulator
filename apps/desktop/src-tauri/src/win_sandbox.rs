@@ -20,6 +20,9 @@ use windows_sys::Win32::System::Threading::{CreateProcessW, DeleteProcThreadAttr
 
 const JOB_MEMORY: usize = 3 * 1024 * 1024 * 1024;
 const JOB_PROCESSES: u32 = 64;
+const CONTAINER: &str = "LohitEmbeddedStudio.Compiler";
+#[cfg(test)]
+static MITIGATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0); // probe only
 const READ_EXECUTE: u32 = 0x0012_00A9; // FILE_GENERIC_READ | FILE_GENERIC_EXECUTE
 const MODIFY: u32 = 0x0013_01BF; // read, write, execute, delete; not "change permissions" or "take ownership"
 const INHERIT: u32 = 3; // OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE
@@ -31,7 +34,7 @@ fn last(what: &str) -> String { format!("SANDBOX_UNAVAILABLE: {what}: {}", io::E
 fn container_sid() -> Result<PSID, String> {
     static SID: std::sync::OnceLock<Result<usize, String>> = std::sync::OnceLock::new();
     SID.get_or_init(|| {
-        let (name, desc) = (wide("LohitEmbeddedStudio.Compiler"), wide("Lohit Embedded Studio compiler sandbox"));
+        let (name, desc) = (wide(CONTAINER), wide("Lohit Embedded Studio compiler sandbox"));
         let mut sid: PSID = null_mut();
         // SAFETY: NUL-terminated strings that outlive the calls; `sid` receives an allocation that is deliberately never freed.
         let hr = unsafe {
@@ -124,6 +127,8 @@ pub enum Outcome { Exited { ok: bool, out: (Vec<u8>, bool), err: (Vec<u8>, bool)
 pub fn run(s: Spec) -> Result<Outcome, String> {
     let sid = container_sid()?;
     grant(s.rw, sid, MODIFY)?;
+    // Windows rewrites LOCALAPPDATA and TEMP of a contained process to this folder below the LOCALAPPDATA it was given, but does not create it
+    std::fs::create_dir_all(s.rw.join("Packages").join(CONTAINER.to_lowercase()).join("AC\\Temp")).map_err(|e| e.to_string())?;
     for p in s.ro { grant(p, sid, READ_EXECUTE)?; }
 
     let stdin = std::fs::File::open(s.stdin.unwrap_or(Path::new("NUL"))).map_err(|e| e.to_string())?;
@@ -151,11 +156,15 @@ pub fn run(s: Spec) -> Result<Outcome, String> {
     let mut pi = PROCESS_INFORMATION::default();
     // SAFETY: the attribute list is initialised before use and deleted after CreateProcessW; caps, handles, env and the strings outlive the call.
     let started = unsafe {
-        let mut size = 0usize; InitializeProcThreadAttributeList(null_mut(), 2, 0, &mut size);
+        let mut size = 0usize; InitializeProcThreadAttributeList(null_mut(), 3, 0, &mut size);
         let mut buf = vec![0usize; size.div_ceil(size_of::<usize>())]; let list = buf.as_mut_ptr().cast();
-        if InitializeProcThreadAttributeList(list, 2, 0, &mut size) == 0 { return Err(last("process attributes")); }
+        if InitializeProcThreadAttributeList(list, 3, 0, &mut size) == 0 { return Err(last("process attributes")); }
         let set = UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES as usize, (&raw const caps).cast(), size_of_val(&caps), null_mut(), null()) != 0
             && UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize, handles.as_ptr().cast(), size_of_val(&handles), null_mut(), null()) != 0;
+        #[cfg(test)]
+        let mit = MITIGATION.load(std::sync::atomic::Ordering::Relaxed);
+        #[cfg(test)]
+        let set = set && (mit == 0 || UpdateProcThreadAttribute(list, 0, 0x20007, (&raw const mit).cast(), 8, null_mut(), null()) != 0);
         let mut si = STARTUPINFOEXW::default(); si.StartupInfo.cb = size_of::<STARTUPINFOEXW>() as u32; si.lpAttributeList = list;
         si.StartupInfo.dwFlags = STARTF_USESTDHANDLES; si.StartupInfo.hStdInput = handles[0]; si.StartupInfo.hStdOutput = handles[1]; si.StartupInfo.hStdError = handles[2];
         let r = if set && CreateProcessW(app.as_ptr(), line.as_mut_ptr(), null(), null(), 1, EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW | CREATE_SUSPENDED, env.as_ptr().cast(), cwd.as_ptr(), (&raw const si).cast(), &mut pi) != 0 { Ok(()) } else { Err(last(&format!("could not start {}", s.bin.display()))) };
@@ -257,6 +266,11 @@ mod tests {
         go("cli-relative-data", &format!("set J=%CD%\ncd /d \"{{T}}\"\nset ARDUINO_DIRECTORIES_DATA=arduino15\nset ARDUINO_DIRECTORIES_USER=arduino-user\n{cli} \"%J%\\build\" \"%J%\\sketch\""));
         go("cli-drive-data", &format!("dir /b L:\\\nset ARDUINO_DIRECTORIES_DATA=L:\\arduino15\nset ARDUINO_DIRECTORIES_USER=L:\\arduino-user\nset ARDUINO_DIRECTORIES_DOWNLOADS=%CD%\\dl\n{cli} build sketch"));
         go("avr-gcc", "for /d %%g in (\"{T}\\arduino15\\packages\\arduino\\tools\\avr-gcc\\*\") do set G=%%~g\necho int main(){for(;;);}>a.cpp\nmkdir tmp\nset TEMP=%CD%\\tmp\nset TMP=%CD%\\tmp\n\"%G%\\bin\\avr-g++\" -Os -flto -mmcu=atmega328p -c a.cpp -o a.o\necho compile %errorlevel%\n\"%G%\\bin\\avr-gcc\" -Os -flto -fuse-linker-plugin -Wl,--gc-sections -mmcu=atmega328p -o a.elf a.o -lm\necho link %errorlevel%\n\"%G%\\bin\\avr-objcopy\" -O ihex -R .eeprom a.elf a.hex\ntype a.hex");
+        for m in [0x200u64, 0x20200, 0x220200] { // force-relocate off; + bottom-up ASLR off; + high-entropy ASLR off
+            MITIGATION.store(m, std::sync::atomic::Ordering::Relaxed);
+            go(&format!("avr mitigation {m:#x}"), "for /d %%g in (\"{T}\\arduino15\\packages\\arduino\\tools\\avr-gcc\\*\") do set G=%%~g\n\"%G%\\bin\\avr-g++\" --version\n\"%G%\\bin\\avr-objcopy\" --version\nC:\\Windows\\SysWOW64\\cmd.exe /d /c echo 32-bit cmd runs");
+        }
+        MITIGATION.store(0, std::sync::atomic::Ordering::Relaxed);
         go("ctags", "for /r \"{T}\\arduino15\\packages\\builtin\" %%f in (ctags.exe) do if exist \"%%f\" \"%%f\" -u --language-force=c++ -f - --c++-kinds=svpf --fields=KSTtzns --line-directives sketch\\sketch.ino");
 
         let q = root.join("qemu/qemu-system-arm.exe"); let elf = crate::arm_run::fw_dir().join("exp09.elf");

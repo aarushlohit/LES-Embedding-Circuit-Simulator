@@ -73,6 +73,7 @@ fn run_packed_tools() -> serde_json::Map<String, serde_json::Value> {
     }
     if need || arm_run::qemu().is_some() { check("qemu", &|| block_on(arm_run::arm_exceptions()).map(|a| format!("cpsr {:#x}", a.cpsr))); }
     if need || tools::tool("ghdl").is_some() { check("ghdl", &|| block_on(tools::ghdl_run("traffic".into())).and_then(|g| g.result())); }
+    if need || tools::tool("ngspice").is_some() { check("ngspice", &|| block_on(tools::spice_rc(1000.0, 1e-6, 5.0)).and_then(|s| if s.table.lines().count() > 10 { Ok(format!("{} rows", s.table.lines().count())) } else { Err("no waveform".into()) })); }
     out
 }
 

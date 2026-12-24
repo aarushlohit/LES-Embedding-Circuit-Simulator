@@ -447,7 +447,36 @@
             "nss3\\.dll",
             "nssutil3\\.dll",
             "qemu\\-system\\-arm\\.exe",
-            "zlib1\\.dll"
+            "zlib1\\.dll",
+            "SDL3\\.dll"
+          ]
+        }
+      }
+    },
+    {
+      "id": "ngspice",
+      "name": "ngspice",
+      "version": "47",
+      "required": false,
+      "needs": [],
+      "bundleOnly": true,
+      "purpose": "Runs the RC circuit simulation.",
+      "license": "BSD-3-Clause and others (docs/COPYING); unmodified files from the official release",
+      "artifacts": {
+        "windows-x86_64": {
+          "url": "https://downloads.sourceforge.net/project/ngspice/ng-spice-rework/old-releases/47/ngspice-47_64.7z",
+          "file": "ngspice-47_64.7z",
+          "sha256": "59225971bd68cdd1199443649aa4615a9e6d684933f205ab49006a3942518f5a",
+          "size": 13814879,
+          "strip": 0,
+          "primary": "Spice64/bin/ngspice_con.exe",
+          "installedBytes": 16000000,
+          "keep": [
+            "Spice64/bin/ngspice_con\\.exe",
+            "Spice64/bin/.*\\.dll",
+            "Spice64/lib/.*",
+            "Spice64/share/ngspice/scripts/spinit",
+            "Spice64/docs/COPYING"
           ]
         }
       }
