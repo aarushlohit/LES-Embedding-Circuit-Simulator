@@ -2,100 +2,95 @@
 
 **Created by AarushLohit**
 
-An offline-first desktop studio for learning embedded systems. You wire a circuit, write firmware, and run it against simulated boards and parts. You see the results as live readouts and graphs.
+A desktop simulator for learning embedded systems. Wire a circuit, write the firmware, press Start, and watch the parts, the serial monitor and the graphs respond. It works offline.
 
-> **Status: alpha (0.1.0-alpha). Not production-ready.** Local verification only. There is no signed installer, no independent security audit, and no faculty sign-off yet. See [Known limits](#known-limits).
+**[Read the 15 practicum tutorials](https://aarushlohit.github.io/LES-Embedding-Circuit-Simulator/)**: circuit, code, real simulator output and a ready-made AI prompt for each one.
+
+![An ESP32 irrigation pump running in the simulator, with the serial monitor, a graph and the parts drawer](docs/screenshots/simulator.jpg)
+
+> **Status: 0.1.0-alpha.** Developed and tested on Linux x86-64. No release has been published yet. See [Known limits](#known-limits).
 
 ## What it does
 
-- **Boards:** Arduino UNO and ESP32 DevKit V1. Sketches run in an interpreter, as compiled WebAssembly, or as real AVR code, depending on the mode.
-- **Circuit editor:** drag parts, draw wires, and get AutoFix suggestions that never rewrite your firmware.
-- **Parts:** LED, RGB LED, 7-segment, LCD1602, push button (momentary or latch), potentiometer, buzzer, servo, DC motor, resistor, capacitor, diode, NPN and NMOS, temperature, soil-moisture, vibration, TMP36, BMP280 and SHT31 sensors, a 4-bit counter and a signal generator.
-- **Live controls:** click a part to get a properties bar with − and + steppers (resistors step through the E12 series), sliders and knobs for sensor inputs, and manual overrides where useful.
-- **Honest readouts:** each value is badged *simulated*, *firmware*, *input* or *MANUAL*, so a manual override is never mistaken for a measurement. Overrides get separate "(manual)" graph channels.
-- **Graphs:** GPIO voltages, serial plotter, per-part measurements, motor speed and current, RC charging and HDL waveforms.
-- **HDL co-simulation:** a real GHDL counter drives the simulated ESP32 bus, open-loop or in an epoch-based closed loop.
-- **Projects:** autosaved recovery drafts, `.lesproj` archives, and an offline guest profile.
+- **Boards:** Arduino UNO R3 and ESP32 DevKit V1, alone or together in one circuit.
+- **Real compilers:** UNO sketches are compiled by avr-gcc and run on an ATmega328P emulator. ESP32 sketches are compiled by clang to WebAssembly (not ESP32 machine code). A small interpreter is there when no compiler is installed. The app always shows which one is running.
+- **Circuit editor:** drag parts, draw wires, edit `diagram.json`, and check the circuit for mistakes. The checker is rule-based and never changes your code.
+- **Parts:** LEDs, 7-segment, LCD1602, buttons, potentiometer, buzzer, servo, DC motor, resistor, capacitor, diode, NPN and MOSFET transistors, and soil, temperature, vibration, TMP36, BMP280 and SHT31 sensors.
+- **More engines:** ARM assembly (Unicorn, QEMU), VHDL (GHDL) and RC circuits (ngspice).
+- **Graphs:** pin voltages, serial plotter, part measurements and logic waveforms, each labelled with where the numbers come from.
+- **15 practicums for 25CS211 Embedded Systems:** opened with a batch code, with a Word record export after a successful run. The procedure, observations, results and conclusions are drafted from that run, and can be edited before saving.
+- **Projects:** several source files per project, autosave and recovery, recent projects, trash with undo, and portable `.lesproj` files.
+- **Two looks:** Chalkboard and Paper.
 
-## Requirements (Linux x86-64)
+![The Simulator page before anything is open: recent projects and the practicum list](docs/screenshots/start.jpg)
 
-- Node 22 and npm
-- Rust (stable) and `cargo tauri` 2.x
-- WebKitGTK 4.1 and GTK3 development packages
-- `bubblewrap` (compilers refuse to run without it)
-- Optional: GHDL (HDL labs), clang and wasm-opt (WebAssembly compile), avr-gcc toolchain
+## Build and run (Linux)
 
-Use `tools/les-dev-env.sh` to point the build at a private toolchain directory:
-
-```sh
-source tools/les-dev-env.sh
-```
-
-## Build and run
+You need Node 22, Rust (stable) with `cargo tauri` 2.x, the WebKitGTK 4.1 and GTK 3 development packages, and `bubblewrap`. The compilers can be installed from the app's **Compilers** page. GHDL, ngspice and QEMU are optional.
 
 ```sh
 npm ci
-npm --prefix apps/desktop run build
-cd apps/desktop && cargo tauri build --debug --no-bundle
+npm run build:firmware
+cd apps/desktop
+cargo tauri build --debug --no-bundle
 ./src-tauri/target/debug/lohit-studio
 ```
 
-Packages:
+To make a `.deb`, first generate the licence notices that ship inside it:
 
 ```sh
-cargo tauri build --bundles deb
-# AppImage needs three host workarounds, see docs/validation/external-blockers.md:
-#   umask 022; APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=1; GNU cp first on PATH
-cargo tauri build --bundles appimage
+node tools/license-inventory.mjs
+cd apps/desktop && cargo tauri build --bundles deb
 ```
 
 ## Tests
 
 ```sh
-npm test                                              # Node tests (TypeScript + contract)
-cargo test --release --manifest-path engines/motor/Cargo.toml
-cargo test --release --manifest-path apps/desktop/src-tauri/Cargo.toml
-npm run test:e2e                                      # desktop E2E (needs Xvfb/WebDriver)
-npm run test:release -- --full                        # full local gate
+npm test                        # TypeScript and contract tests
+npm run test:rust               # motor model and desktop host
+npm run build:e2e               # test build of the app, needed by the next two
+npm run test:e2e                # the real app, driven through its window
+npm run test:e2e:lock           # practicum lock and Word export
 ```
 
-The gate lists skipped and unrun tests honestly. It prints **"LOCAL GATE PASSED (this is not a release approval)"** and the reasons the build is not release-eligible. Unrun tests are never counted as passed.
+Tests that need a missing tool are reported as skipped, never as passed.
 
-## Security model
+## Where things are
 
-- Student code compiles inside a **bubblewrap** sandbox: read-only system, only the job directory writable, no network, process tree killed at the deadline. It **fails closed** if the sandbox is unavailable.
-- No source, circuits or measurements are uploaded. The only network use is the optional one-time library and toolchain provisioning, from signed, pinned manifests.
-- The offline bundle is **ed25519-signed** and re-hashed on import.
-- Firebase rules are default-deny and tested on the local emulator. There is no cloud project yet.
-- AutoFix is rule-based. No generative AI is used, and student firmware is never rewritten.
-- No hardware flashing in Phase 1.
+| Folder | Contents |
+|---|---|
+| `apps/desktop` | the app: React interface, Rust host in `src-tauri` |
+| `packages` | circuit model, simulator, graphs, signal processing, data contract |
+| `engines` | AVR, ESP32, WebAssembly, ARM, VHDL, analog and motor engines |
+| `website` | the tutorial site; `website/deploy.sh` tests, builds and publishes it |
+| `server`, `firebase` | optional class-activity server and database rules, off by default |
+| `tests`, `tools` | end-to-end and security tests, build and release tools |
 
-## Sign-in
+## Privacy and security
 
-The app opens on a start page. **Continue as guest (offline)** asks for a name, keeps it on this computer only, and opens the dashboard with "Welcome, <name>!". **Continue with Google is not available yet.** It needs the owner's OAuth client. See [docs/user/google-oauth-setup.md](docs/user/google-oauth-setup.md).
-
-## Releases and updates
-
-The release workflow is manual and artifact-only: it never creates a release or tag. The update channel (GitHub Releases `latest.json`) and signing configuration are described in [docs/release/SIGNED_RELEASE.md](docs/release/SIGNED_RELEASE.md). Production keys live outside the repository, and signing keys are never committed.
+- Your code, circuits and measurements never leave the computer.
+- Guest login keeps your name on this computer only. Google login opens your own browser.
+- Class-activity sharing exists only in builds that an institution configures, and only after the student agrees. This repository ships with it off.
+- On Linux, sketches are compiled in a `bubblewrap` sandbox with no network. Without the sandbox, compiling is refused.
+- `firebase/firebase-config.json` holds a Firebase web key. Such keys identify a project and ship inside every client; access is decided by `firebase/firestore.rules`, which deny by default.
 
 ## Known limits
 
-- Linux only. Windows and macOS are untested.
-- The signed installer and updater are not finished. No release has been published.
-- The closed-loop HDL co-simulation has a one-epoch feedback delay, and only the 4-bit counter is wired.
-- The online provisioning tests are not run in the local gate.
-- Licensing is declared-metadata only, not legal clearance.
+- Windows and macOS are untested.
+- There is no signed installer and no published release, so automatic updates are off.
+- Google login has not been checked end to end in a released build.
+- The practicum texts have not been reviewed by faculty.
+- Results come from simulation, not from physical hardware. Timing is modelled and is not cycle-accurate on ESP32.
+- There has been no independent security audit.
 
-Full list: [docs/validation/external-blockers.md](docs/validation/external-blockers.md). Test results: [docs/validation/capability-matrix.md](docs/validation/capability-matrix.md).
+## Licence
 
-## Documentation
+LES is released under the [MIT License](LICENSE). Third-party parts keep their own licences.
 
-- `HANDOFF.md`: current state and next steps
-- `LES_MASTER_BLUEPRINT.md`: authoritative specification
-- `docs/validation/`: capability matrix, blockers, test records
-- `docs/legal/`: third-party notices and licensing review
+## Third-party software
 
-## Credit
+LES uses avr8js, uPlot, React and Tauri, and the Gochi Hand and Patrick Hand fonts (SIL OFL 1.1). Licence texts are in `docs/legal/license-texts` and `apps/desktop/public/font-licenses.txt`.
 
-**Lohit Embedded Studio — Created by AarushLohit**
-GitHub: [@aarushlohit](https://github.com/aarushlohit)
+## Author
+
+**Lohit** ([@aarushlohit](https://github.com/aarushlohit)): Ethical Hacker, FDE, Opensource Dev, 2nd year Student @ Karunya, Aspiring CEO!

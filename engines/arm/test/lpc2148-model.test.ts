@@ -1,5 +1,4 @@
-// T15: LPC2148 legacy GPIO + memory-map model checked against NXP UM10139 Rev. 4 (excerpts and section numbers in
-// docs/review/evidence/um10139-gpio-excerpts.md). The expected values come from the manual's rules, not from the model.
+// T15: LPC2148 legacy GPIO + memory-map model checked against NXP UM10139 Rev. 4. The expected values come from the manual's rules, not from the model.
 // Created by AarushLohit.
 import test from 'node:test';
 import assert from 'node:assert/strict';

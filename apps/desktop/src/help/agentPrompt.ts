@@ -11,7 +11,7 @@ export const PRODUCT_NAME = 'Lohit Embedded Studio';
 export const CREDIT = 'Created by AarushLohit';
 export const APP_VERSION: string = (pkg as { version: string }).version;
 
-/** Blueprint §16 prompt sentence, verbatim. A test compares it with LES_MASTER_BLUEPRINT.md. */
+/** Blueprint §16 prompt sentence, verbatim. A test holds the exact text. */
 export const BLUEPRINT_PROMPT = 'Generate a project for Lohit Embedded Studio, Created by AarushLohit, using only the supplied versioned schemas and supported registry. Include required files, relative paths, valid pins, firmware, graph channels and reproducible instructions. Do not invent support or include host scripts/executables. Request missing context and validate against supplied schemas.';
 
 /** Capability limits of this build, stated plainly (they mirror the Graph Studio notes). */
@@ -19,7 +19,7 @@ export const CAPABILITY_LIMITS: string[] = [
   'Arduino UNO sketches are compiled by the real avr-gcc (needs arduino-cli with the arduino:avr core on this computer) and the firmware runs on an ATmega328P emulator. Not emulated: watchdog timer, I2C slave mode, SPI devices.',
   'ESP32 sketches are compiled by a real C++ compiler (clang) against the LES Arduino-ESP32 compatibility layer and run as WebAssembly. This is not ESP32 machine code. FreeRTOS tasks, Bluetooth, web servers and LiquidCrystal_I2C are unsupported (compile error); Wi-Fi and MQTT are simulated; timing is modelled, not cycle-accurate.',
   'The built-in interpreter supports only a subset of C++ and is used only when you select it, or when the compiler toolchain is not installed. A failed compile is an error: LES never silently switches engine.',
-  'The compilers are not bundled with the app yet: install them (see docs/validation/wasm-api.md). Libraries are limited to an approved list that is installed once and then works offline.',
+  'If a compiler is missing, install it from the Compilers page of the app. Libraries are limited to an approved list that is installed once and then works offline.',
   'The DC motor (motor.*) is a labelled numerical model driven by manual inputs, not by firmware.',
   'VHDL (GHDL), RC transient (ngspice) and ARM (Unicorn/QEMU) runs use bundled designs only and require those external tools on the machine.',
   'No hardware flashing. Nothing is uploaded; LES has no embedded AI and makes no API calls.',

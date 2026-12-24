@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { call, inTauri, type Capability } from './host.ts';
 
 type LedStep = { step: number; reg: string; leds: number };
-type ArmOut = { fixture: string; source: string; cpuModel: string; regs: number[]; cpsr: number;
+export type ArmOut = { fixture: string; source: string; cpuModel: string; regs: number[]; cpsr: number;
   flags: { n: boolean; z: boolean; c: boolean; v: boolean }; steps: number; fault: string | null; reachedEnd: boolean; leds: LedStep[] | null };
 
 const FIXTURES = [
@@ -21,7 +21,7 @@ const regName = (i: number) => (i === 13 ? 'R13 (SP)' : i === 14 ? 'R14 (LR)' : 
 const MODES: Record<number, string> = { 0x10: 'User', 0x11: 'FIQ', 0x12: 'IRQ', 0x13: 'Supervisor (SVC)', 0x17: 'Abort', 0x1b: 'Undefined', 0x1f: 'System' };
 const mode = (psr: number) => MODES[psr & 0x1f] ?? `0x${(psr & 0x1f).toString(16)}`;
 
-export function ArmView({ available, initial, qemu, allowed = () => true, onProgram }: { available?: Capability; initial?: string; qemu?: Capability; /** practicum lock: which programs may run */ allowed?: (fixtureId: string) => boolean; /** the selected program and whether it has run without a fault */ onProgram?: (fixtureId: string, ran: boolean) => void }) {
+export function ArmView({ available, initial, qemu, allowed = () => true, onProgram }: { available?: Capability; initial?: string; qemu?: Capability; /** practicum lock: which programs may run */ allowed?: (fixtureId: string) => boolean; /** the selected program and whether it has run without a fault */ onProgram?: (fixtureId: string, ran: boolean, out: ArmOut | null) => void }) {
   const first = FIXTURES.find((f) => allowed(f.id))?.id ?? 'exp07';
   const [fixture, setFixture] = useState<string>(FIXTURES.some((f) => f.id === initial && allowed(f.id)) ? (initial as string) : first);
   const [out, setOut] = useState<ArmOut | null>(null);
@@ -32,7 +32,7 @@ export function ArmView({ available, initial, qemu, allowed = () => true, onProg
     try { setOut(fixture === 'exp09' ? await call<ArmOut>('arm_exceptions') : await call<ArmOut>('arm_run', { fixture })); } catch (e) { setOut(null); setErr(String(e)); } finally { setBusy(false); }
   };
   const ran = out !== null && out.fault === null && (out.reachedEnd || out.leds !== null); // Exp 11 loops forever: it stops at the step limit by design
-  useEffect(() => { onProgram?.(fixture, ran); }, [fixture, ran]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onProgram?.(fixture, ran, out); }, [fixture, ran, out]); // eslint-disable-line react-hooks/exhaustive-deps
   const isQ = fixture === 'exp09';
   const ok = inTauri() && allowed(fixture) && (isQ ? qemu : available)?.available === true;
   // Only the steps where the LED pins changed (the trace has one entry per GPIO write).

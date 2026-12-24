@@ -66,6 +66,16 @@ const nav = (name) => js(`const q=(sel,t)=>[...document.querySelectorAll(sel)].f
   if(arguments[0]==='Circuit'){ if(!document.querySelector('.wokwi-split')) q('.topbar button','Simulator').click(); q('.subtab','diagram.json').click(); return true; }
   if(arguments[0]==='Simulate'){ q('.topbar button','Simulator').click(); return true; }
   return false;`, name); // legacy tab names -> current top bar / sub tabs
+// Projects window: every action but Open lives behind the row's menu, and trashed projects behind "Trash (n)": do what a student does.
+const findRow = `const row=(n)=>[...document.querySelectorAll('.project-list tr')].find(r=>r.children[0]?.textContent===n);`;
+const rowAct = async (proj, label) => {
+  if (label === 'Restore') await js(`const b=[...document.querySelectorAll('.project-foot button')].find(x=>x.textContent.startsWith('Trash (')); if(b&&b.getAttribute('aria-expanded')!=='true') b.click();`);
+  else if (label !== 'Open') await js(`${findRow} const b=row(arguments[0])?.querySelector('.dots'); if(b&&b.getAttribute('aria-expanded')!=='true') b.click();`, proj);
+  return until(`${label} on ${proj}`, `${findRow} const b=[...(row(arguments[0])?.querySelectorAll('button')??[])].find(x=>x.textContent.trim()===arguments[1]&&!x.disabled); if(!b) return false; b.click(); return true;`, Boolean, 5000, proj, label);
+};
+const listed = (proj, trashed = false) => until(`${proj} ${trashed ? 'in Trash' : 'listed'}`, `${findRow} const r=row(arguments[0]); return !!r && !!r.closest('.trash')===arguments[1]`, Boolean, 5000, proj, trashed);
+const gone = (proj) => until(`${proj} gone`, `${findRow} return !row(arguments[0])`, Boolean, 5000, proj);
+const confirmRename = async (to) => { await until('rename field', `return !!document.querySelector('input[aria-label="New project name"]')`); assert.ok(await setValue('input[aria-label="New project name"]', to)); assert.ok(await click('Confirm')); };
 const readout = (title) => until(`${title} readout`, READOUT, Boolean, 5000, title);
 const C = { label: 0, unit: 1, min: 5, max: 6, n: 9, missing: 10 };
 const row = (r, label) => r?.find((x) => x[C.label] === label);
@@ -110,6 +120,16 @@ try {
     assert.ok(await click('Batch 2')); assert.equal(await js(`return [...document.querySelectorAll('[role=radio]')].filter(b=>b.getAttribute('aria-checked')==='true').map(b=>b.textContent)`).then(String), 'Batch 2');
     assert.ok(await click('Continue'));
     await until('greeting', `return document.querySelector('.greeting')?.textContent`, (t) => t === 'Welcome, Asha!');
+  });
+  await check('the window never scrolls into a blank area, on Home or on the empty Simulator page', async () => {
+    const free = async (panel) => { const v = await js(`const p=document.querySelector(arguments[0]); p.scrollTop=1e6; window.scrollTo(0,1e6); document.body.scrollTop=1e6; const f=document.querySelector('.statusbar').getBoundingClientRect(); const o={extra:document.documentElement.scrollHeight-innerHeight, y:scrollY, app:document.querySelector('.app').scrollHeight-innerHeight, foot:Math.round(innerHeight-f.bottom), scrolled:p.scrollTop}; p.scrollTop=0; return o;`, panel); assert.deepEqual([v.extra, v.y, v.app, v.foot], [0, 0, 0, 0], `${panel}: ${JSON.stringify(v)}`); return v; };
+    const home = await free('.wokwi-home'); assert.ok(home.scrolled > 0, 'Home itself still scrolls'); await nav('Simulate'); await until('start panel', `return !!document.querySelector('.start-panel')`); return { home, start: await free('.start-panel') };
+  });
+  await check('Simulator with nothing open offers practicums and projects, never a circuit nobody chose', async () => {
+    assert.equal(await js(`return !!document.querySelector('.wokwi-split, svg[role=application]')`), false); assert.equal(await js(`return document.querySelectorAll('.start-list.two li').length`), await js(`return document.querySelectorAll('.start-list.two .lock').length`), 'all practicums listed, all still locked');
+    assert.equal(await js(`return [...document.querySelectorAll('.start-actions button')].some(b=>/^Continue/.test(b.textContent))`), false, 'no draft on a first start');
+    await js(`document.querySelector('.start-list.two button').click()`); await until('code gate', `return !!document.querySelector('[aria-label="Unlock practicum 1"]')`); assert.equal(await js(`return !!document.querySelector('.wokwi-split')`), false);
+    await js(`document.querySelector('[aria-label="Unlock practicum 1"] [aria-label=Close]').click()`); await until('gate closed', `return !document.querySelector('[aria-label="Unlock practicum 1"]')`);
   });
   await check('practicum lock: every practicum starts locked and unlocks through the real code gate with this build\'s test codes (guest class B)', async () => {
     const home = async () => { await js(`const c=[...document.querySelectorAll('.modal-head button')].find(x=>x.textContent.trim()==='Close'); if(c) c.click(); [...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Home')?.click()`); await until('home', `return !!document.querySelector('.greeting')`); };
@@ -314,7 +334,8 @@ try {
     return until('check result', `return document.querySelector('section[aria-label="Check circuit"]')?.textContent`, (t) => /No problems found/.test(t ?? ''), 5000);
   });
   await check('Info tab: explains the experiment on screen (objective, how to run, what to see, limits)', async () => {
-    assert.ok(await click('Info'));
+    assert.ok(await click('Info')); assert.match(await until('own project', `return document.querySelector('section[aria-label^="Experiment information"]')?.textContent`), /No experiment is loaded/, 'a student\'s own project must not show another experiment\'s info');
+    await pick('Blink LED'); assert.ok(await click('Info'));
     const t = await until('info text', `return document.querySelector('section[aria-label^="Experiment information"]')?.textContent`, (x) => /Objective\./.test(x ?? ''), 5000);
     for (const h of ['Key ideas', 'How to run it', 'What you should see', 'Try next', 'Accuracy and limits']) assert.ok(t.includes(h), `Info tab lacks "${h}"`);
     assert.match(t, /not hardware measurements/);
@@ -323,7 +344,7 @@ try {
     await nav('Projects');
     await until('project field', `return !!document.querySelector('input[aria-label="Project name"]')`);
     assert.ok(await setValue('input[aria-label="Project name"]', 'e2e-test-project'));
-    assert.ok(await click('Export project file'));
+    assert.ok(await rowAct('e2e-test-project', 'Export file'));
     const msg = await until('export status', `return [...document.querySelectorAll('[role=status],.note')].map(x=>x.textContent).find(t=>/Exported to|Export failed/.test(t))`, Boolean, 10_000);
     assert.match(msg, /Exported to /); const p = msg.replace(/^.*Exported to /, '').trim();
     assert.ok(realpathSync(p).startsWith(realpathSync(DL) + '/'), p);
@@ -332,18 +353,9 @@ try {
     return { path: p, bytes: b.length };
   });
   await check('Projects: duplicate, rename, trash and restore in isolated storage', async () => {
-    const row = name => `[...document.querySelectorAll('tr')].find(r=>r.querySelector('td')?.textContent===${JSON.stringify(name)})`;
-    const change = async (op, source, result, button) => {
-      assert.ok(await click(op, row(source)));
-      await until('confirmation', `return [...document.querySelectorAll('button')].some(b=>b.textContent==='Confirm')`);
-      if (op === 'Rename') assert.ok(await setValue('input[aria-label="New project name"]', result));
-      assert.ok(await click('Confirm'));
-      await until(op, `return ${row(result)}?.textContent`, t => t?.includes(button));
-    };
-    await change('Duplicate', 'e2e-test-project', 'e2e-test-project copy', 'Open');
-    await change('Rename', 'e2e-test-project copy', 'copy2', 'Open');
-    await change('Move to Trash', 'copy2', 'copy2', 'Restore');
-    await change('Restore', 'copy2', 'copy2', 'Open');
+    await rowAct('e2e-test-project', 'Duplicate'); await listed('e2e-test-project copy');
+    await rowAct('e2e-test-project copy', 'Rename'); await confirmRename('copy2'); await listed('copy2');
+    await rowAct('copy2', 'Move to Trash'); await gone('copy2'); assert.ok(await click('Undo')); await listed('copy2');
     assert.ok(existsSync(join(PROJECTS, 'copy2', 'current')));
     assert.ok(existsSync(join(PROJECTS, 'e2e-test-project', 'current')));
   });
@@ -401,7 +413,8 @@ try {
     await nav('Projects');
     await until('recovery action', `return [...document.querySelectorAll('button')].some(b=>b.textContent==='Recover draft')`);
     assert.ok(await click('Recover draft'));
-    await until('recovered', `return document.querySelector('[aria-label="Project name"]')?.value`, n => n === '');
+    await until('workspace after recovery', `return !!document.querySelector('.wokwi-split') && !document.querySelector('.modal-backdrop')`);
+    await nav('Projects'); await until('recovered', `return document.querySelector('[aria-label="Project name"]')?.value`, n => n === 'untitled-project');
     await nav('Circuit');
     await until('empty diagram', `return JSON.parse(document.querySelector('textarea')?.value ?? '{}').parts?.length`, n => n === 0);
   });
@@ -508,7 +521,7 @@ try {
     // change the editor, then reopen: the saved files must come back
     await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Home')?.click()`); await until('home', `return !!document.querySelector('.wokwi-hero')`); assert.ok(await click('Arduino UNO'));
     await nav('Projects'); await until('row', `return [...document.querySelectorAll('tr')].some(r=>r.textContent.includes('multi-file-proj'))`);
-    await js(`const row=[...document.querySelectorAll('tr')].find(r=>r.textContent.includes('multi-file-proj')); row.querySelector('button').click();`);
+    await rowAct('multi-file-proj', 'Open');
     await until('workspace shown after Open', 'return !!document.querySelector(".wokwi-split") && !document.querySelector(".modal-backdrop")'); const msg = 'workspace opened';
     await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`);
     const tabs = await until('tabs', `return [...document.querySelectorAll('[role=tab]')].map(b=>b.textContent)`, (t) => t.length >= 3, 5000); assert.deepEqual(tabs, ['sketch.ino', 'twice.h', 'twice.cpp']);
@@ -517,37 +530,30 @@ try {
 
   // ---- Phase 3: desktop project lifecycle (manage actions, GUI import, crash recovery, runaway sketches) ----
   const openProjects = async () => { await nav('Projects'); await until('projects drawer', `return !!document.querySelector('input[aria-label="Project name"]')`); };
-  const rowAct = (proj, label) => js(`const r=[...document.querySelectorAll('tr')].find(r=>r.children[0]?.textContent===arguments[0]); const b=r&&[...r.querySelectorAll('button')].find(x=>x.textContent.trim()===arguments[1]); if(!b) return false; b.click(); return true;`, proj, label);
-  const hasRow = (proj, label) => js(`const r=[...document.querySelectorAll('tr')].find(r=>r.children[0]?.textContent===arguments[0]); return !!r && (!arguments[1] || [...r.querySelectorAll('button')].some(x=>x.textContent.trim()===arguments[1]))`, proj, label);
-  const confirmPending = async (newName) => { if (newName) assert.ok(await setValue('input[aria-label="New project name"]', newName)); assert.ok(await click('Confirm')); await until('manage done', `return !document.querySelector('input[aria-label="New project name"]') && ![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Confirm')`); };
   await check('projects: duplicate, rename, trash and restore work through the GUI and on disk', async () => {
     await openProjects();
-    // the drawer shows its name field before the project list has loaded: wait for the row (a one-shot lookup failed in 1 of 16 gate runs)
-    await until('project list loaded', `return [...document.querySelectorAll('tr')].some(r=>r.children[0]?.textContent==='multi-file-proj')`);
-    assert.ok(await rowAct('multi-file-proj', 'Duplicate')); await confirmPending('copy-of-multi');
-    await until('duplicate listed', `return [...document.querySelectorAll('td')].some(t=>t.textContent==='copy-of-multi')`);
-    assert.ok(existsSync(join(PROJECTS, 'copy-of-multi', 'current')) && existsSync(join(PROJECTS, 'multi-file-proj', 'current')), 'duplicate must leave the original intact');
-    assert.ok(await rowAct('copy-of-multi', 'Rename')); await confirmPending('renamed-multi');
-    await until('renamed listed', `return [...document.querySelectorAll('td')].some(t=>t.textContent==='renamed-multi') && ![...document.querySelectorAll('td')].some(t=>t.textContent==='copy-of-multi')`);
-    assert.ok(!existsSync(join(PROJECTS, 'copy-of-multi')), 'old name must be gone after rename');
-    assert.ok(await rowAct('renamed-multi', 'Move to Trash')); await confirmPending();
-    await until('restore offered', `return [...document.querySelectorAll('tr')].some(r=>r.children[0]?.textContent==='renamed-multi' && [...r.querySelectorAll('button')].some(b=>b.textContent.trim()==='Restore'))`);
-    assert.equal(await hasRow('renamed-multi', 'Open'), false, 'a trashed project cannot be opened');
-    assert.ok(await rowAct('renamed-multi', 'Restore')); await confirmPending();
-    await until('restored', `return [...document.querySelectorAll('tr')].some(r=>r.children[0]?.textContent==='renamed-multi' && [...r.querySelectorAll('button')].some(b=>b.textContent.trim()==='Open'))`);
+    await listed('multi-file-proj'); // the drawer shows its name field before the project list has loaded
+    await rowAct('multi-file-proj', 'Duplicate'); await listed('multi-file-proj copy');
+    assert.ok(existsSync(join(PROJECTS, 'multi-file-proj copy', 'current')) && existsSync(join(PROJECTS, 'multi-file-proj', 'current')), 'duplicate must leave the original intact');
+    await rowAct('multi-file-proj copy', 'Rename'); await confirmRename('renamed-multi'); await listed('renamed-multi'); await gone('multi-file-proj copy');
+    assert.ok(!existsSync(join(PROJECTS, 'multi-file-proj copy')), 'old name must be gone after rename');
+    await rowAct('renamed-multi', 'Move to Trash'); await gone('renamed-multi');
+    await js(`[...document.querySelectorAll('.project-foot button')].find(x=>x.textContent.startsWith('Trash (')).click()`); await listed('renamed-multi', true);
+    assert.equal(await js(`${findRow} return [...row('renamed-multi').querySelectorAll('button')].some(b=>b.textContent.trim()==='Open')`), false, 'a trashed project cannot be opened');
+    await rowAct('renamed-multi', 'Restore'); await listed('renamed-multi');
     return { restored: true };
   });
   await check('projects: hostile names are refused by rename (no path traversal)', async () => {
-    assert.ok(await rowAct('renamed-multi', 'Rename')); assert.ok(await setValue('input[aria-label="New project name"]', '../escape')); assert.ok(await click('Confirm'));
-    const note = await until('refusal shown', `return [...document.querySelectorAll('[role=status]')].map(x=>x.textContent).join(' | ')`, (t) => t.length > 0, 5000);
+    await rowAct('renamed-multi', 'Rename'); await confirmRename('../escape');
+    const note = await until('refusal shown', `return [...document.querySelectorAll('[role=status]')].map(x=>x.textContent).join(' | ')`, (t) => t.length > 0 && !t.includes('Restored'), 5000);
     assert.ok(!existsSync(join(PROJECTS, '..', 'escape')) && !existsSync(join(PROJECTS, '../escape')), 'nothing may be created outside the projects dir');
     await click('Cancel'); return note.slice(0, 120);
   });
   await check('projects: a .lesproj file is imported through the GUI file input and opens in the workspace with all source files', async () => {
     await openProjects();
-    assert.ok(await click('Export project file')); const exp = await until('export path', `return [...document.querySelectorAll('[role=status]')].map(x=>x.textContent).find(t=>/Exported to/.test(t))`);
+    await rowAct('multi-file-proj', 'Export file'); const exp = await until('export path', `return [...document.querySelectorAll('[role=status]')].map(x=>x.textContent).find(t=>/Exported to/.test(t))`);
     const path = exp.replace(/^.*Exported to\s+/, '').trim(); assert.ok(existsSync(path), `exported file missing: ${path}`);
-    assert.ok(await rowAct('multi-file-proj', 'Move to Trash')); await confirmPending();   // so the import cannot be confused with the original
+    await rowAct('multi-file-proj', 'Move to Trash'); await gone('multi-file-proj');   // so the import cannot be confused with the original
     const b64 = readFileSync(path).toString('base64');
     await js(`const bin=atob(arguments[0]); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
       const f=new File([u],'imported.lesproj'); const dt=new DataTransfer(); dt.items.add(f); const inp=document.querySelector('input[type=file]'); inp.files=dt.files; inp.dispatchEvent(new Event('change',{bubbles:true}));`, b64);
@@ -576,10 +582,21 @@ try {
     sid = (await wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: APP } } } })).sessionId;
     await until('app back', 'return /Desktop host connected/.test(document.querySelector(".statusbar")?.textContent ?? "")', Boolean, 30000);
     await until('still signed in after relaunch', `return !!document.querySelector('.topbar') && !document.querySelector('main.welcome')`);
-    await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Simulator')?.click()`); await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`);
+    await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Simulator')?.click()`); await until('continue', `const b=[...document.querySelectorAll('.start-actions button')].find(x=>/^Continue/.test(x.textContent)); if(!b) return false; b.click(); return true;`); await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`);
     const tabs = await until('tabs recovered', `return [...document.querySelectorAll('[role=tab]')].map(b=>b.textContent)`, (t) => t.includes('k.h'), 10000);
     const mode = await js(`const sel=[...document.querySelectorAll('select')].find(x=>[...x.options].some(o=>/Interpreter/.test(o.textContent))); return sel?.value`);
     assert.equal(mode, 'interp', 'execution mode must be recovered'); return { killed, tabs, mode };
+  });
+  await check('recent projects: a restart lists the last used project first on the Simulator page and one click opens it', async () => {
+    await openProjects(); assert.ok(await setValue('input[aria-label="Project name"]', 'zz-last-used')); await until('save enabled', `return [...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Save project'&&!b.disabled)`); assert.ok(await click('Save project')); await listed('zz-last-used'); await sleep(1500);
+    await wd('POST', `/session/${sid}/refresh`, {}); await until('reloaded', `return !!document.querySelector('.greeting')`); await nav('Simulate');
+    const names = await until('recent list', `return [...document.querySelectorAll('[aria-labelledby=start-recent] li')].map(x=>x.textContent)`, (l) => l.length > 1); assert.equal(names[0], 'zz-last-used');
+    await js(`document.querySelector('[aria-labelledby=start-recent] li button').click()`); await until('opened', `return [...document.querySelectorAll('[role=tab], .subtab')].length > 0 && !!document.querySelector('.wokwi-split')`); return { names };
+  });
+  await check('log out: available on every page, asks for name and batch again, stays logged out after a reload, and keeps the projects', async () => {
+    assert.ok(await js(`const b=document.querySelector('.account-btn'); if(!b) return false; b.click(); return true;`)); assert.match(await until('menu', `return document.querySelector('.account-menu')?.textContent`), /Asha.*Guest on this computer.*Batch 2/);
+    await shot('account'); assert.ok(await click('Log out')); await until('login page', `return !!document.querySelector('main.welcome input') && !document.querySelector('.topbar')`); assert.equal(await js(`return document.querySelector('main.welcome input').value`), '', 'the last name is not left for the next person');
+    await sleep(1500); await wd('POST', `/session/${sid}/refresh`, {}); await until('still logged out', `return !!document.querySelector('main.welcome input') && !document.querySelector('.topbar')`); assert.ok(existsSync(join(PROJECTS, 'zz-last-used', 'current')));
   });
 } catch { /* already recorded by check() */ } finally {
   if (sid) await wd('DELETE', `/session/${sid}`).catch(() => {});

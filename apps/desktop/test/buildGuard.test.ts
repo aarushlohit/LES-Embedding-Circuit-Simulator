@@ -38,5 +38,5 @@ test('IV-11 useSim wires the guard: every await of a host compile is guarded, St
   assert.match(u, /const stop = useCallback\(\(\) => \{\s*guard\.cancel\(\)/);
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /onClick=\{sim\.stop\} disabled=\{sim\.status === 'idle' && !sim\.building\}/);
-  assert.match(app, /onOpened=\{\(\) => \{ sim\.stop\(\);/);
+  assert.match(app, /onOpened: \(n: string\) => \{ sim\.stop\(\);/);
 });

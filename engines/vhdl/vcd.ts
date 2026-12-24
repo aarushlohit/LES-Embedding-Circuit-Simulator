@@ -10,8 +10,6 @@ export type Change = { tFs: bigint; id: string; bits: string };
 export type Vcd = { timescaleFs: bigint; vars: VcdVar[]; changes: Change[] };
 
 export const LIMITS = { maxBytes: 16_000_000, maxVars: 4096, maxChanges: 2_000_000, maxSamples: 2_000_000, maxWidth: 53, maxScopeDepth: 32 };
-/** @deprecated kept for callers; equals LIMITS.maxBytes */
-export const MAX_VCD_BYTES = LIMITS.maxBytes;
 
 const STATE = /^[01xzuwlh-]+$/i;
 const VAR_TYPES = new Set(['wire', 'reg', 'integer', 'logic', 'bit', 'tri', 'wand', 'wor', 'supply0', 'supply1', 'parameter', 'event', 'string']);

@@ -1,3 +1,0 @@
-# T02 red evidence (WebKitGTK, app built from a9466f9, Xvfb): uncaught uPlot errors from empty graph panels, invisible to the React error boundary
-# probe: open app, install window 'error' listener, wait 3 s, no user action
-ISOLATED {"plots":[[1070,976,80],[1070,976,140],[1070,976,140],[1070,976,100],[1070,976,100],[1070,976,140],[1070,976,140]],"scales":7,"win":[1440,900,1],"errs":["TypeError: null is not an object (evaluating '[u,d]') | $r@tauri://localhost/assets/GraphPanel-jal5qD-7.js:2:30673\nforEach@[native code]\nbi@tauri://localhost/assets/GraphPanel-jal5qD-7.js:3:1791"],"n":7,"font":"system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, sans-serif"}

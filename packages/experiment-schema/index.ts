@@ -1,7 +1,7 @@
-// Experiment manifest schema for the 15 curriculum experiments (LES_MASTER_BLUEPRINT.md §7).
+// Experiment manifest schema for the 15 curriculum experiments (the LES specification §7).
 // Lohit Embedded Studio (LES) — Created by AarushLohit.
 // A manifest describes an experiment; it never makes it runnable. Availability must match
-// docs/validation/capability-matrix.md and is checked by test/manifests.test.ts.
+// what the engines have been shown to do and is checked by test/manifests.test.ts.
 
 export type Availability = 'runs-in-app' | 'engine-verified-not-in-app' | 'model-only' | 'unavailable';
 

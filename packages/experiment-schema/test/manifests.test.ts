@@ -1,5 +1,5 @@
-// Contract tests for the 15 curriculum experiment manifests (LES_MASTER_BLUEPRINT.md §7, §11 Gate C).
-// Availability must never claim more than the engine has actually been shown to do (docs/validation/capability-matrix.md).
+// Contract tests for the 15 curriculum experiment manifests (the LES specification §7, §11 Gate C).
+// Availability must never claim more than the engine has actually been shown to do.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';

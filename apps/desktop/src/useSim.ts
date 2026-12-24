@@ -43,6 +43,8 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   /** Code + circuit of the last run that produced frames without an error (gates "Export record"). */
   const [ranKey, setRanKey] = useState<string | null>(null); const started = useRef<{ files: ProjectFile[]; extra: Record<string, string> } | null>(null);
   useEffect(() => { if (status === 'error') setRanKey(null); }, [status]);
+  /** What the last error-free run did, kept after Stop for the record. Replaced by the next run. */
+  const lastRun = useRef<{ engine: string; timeS: number; serial: string } | null>(null); const engineRef = useRef('');
   const [error, setError] = useState<{ message: string; line: number; file?: string } | null>(null);
   const [view, setView] = useState<SimView | null>(null);
   const [serial, setSerial] = useState(''); const [timeS, setTimeS] = useState(0);
@@ -86,7 +88,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
       out.sort((a, b) => Number(BigInt(a.timeNs) - BigInt(b.timeNs))); pr.ingest(out, (id) => names[Number(id.split('.')[1])] ?? id); setPlotChannels([...pr.channels.keys()]);
     }
     if (f.error) { setError({ message: f.error.message, line: f.error.line }); setStatus('error'); }
-    else if (started.current && circuitRef.current) setRanKey(runKey(started.current.files, started.current.extra, circuitRef.current));
+    else if (started.current && circuitRef.current) { lastRun.current = { engine: engineRef.current, timeS: f.timeUs / 1e6, serial: f.serial }; setRanKey(runKey(started.current.files, started.current.extra, circuitRef.current)); }
   }, [flash]);
 
   const fail = useCallback((e: unknown) => { const se = e instanceof SketchError ? e : new SketchError(String((e as Error)?.message ?? e), 0); setError({ message: se.message, line: se.line }); setStatus('error'); }, []);
@@ -107,7 +109,7 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
           else if (m.t === 'stopped') { for (const [k, v] of Object.entries(m.flash)) flash[k] = v; }
         };
         w.onerror = (e) => { killWorker(); setView(null); setError({ message: `simulation worker failed: ${e.message}`, line: 0 }); setStatus('error'); };
-        setEngine(eng); runId.current += 1; const r = new TelemetryRun(`sketch${runId.current}`, 'behavioral'); runRef.current = r; setRun(r); setChannels([]); seq.current = {}; const qr0 = new TelemetryRun(`parts${runId.current}`, 'behavioral'); partRef.current = qr0; partSeq.current = {}; setPartRun(qr0); setPartChannels([]); const pr = new TelemetryRun(`serial${runId.current}`, 'behavioral'); plotRef.current = pr; setPlotRun(pr); setPlotChannels([]); plotSeq.current = {}; setUsedNet(false); lastFrameAt.current = performance.now(); setSerial(''); setTimeS(0);
+        engineRef.current = eng; lastRun.current = null; setEngine(eng); runId.current += 1; const r = new TelemetryRun(`sketch${runId.current}`, 'behavioral'); runRef.current = r; setRun(r); setChannels([]); seq.current = {}; const qr0 = new TelemetryRun(`parts${runId.current}`, 'behavioral'); partRef.current = qr0; partSeq.current = {}; setPartRun(qr0); setPartChannels([]); const pr = new TelemetryRun(`serial${runId.current}`, 'behavioral'); plotRef.current = pr; setPlotRun(pr); setPlotChannels([]); plotSeq.current = {}; setUsedNet(false); lastFrameAt.current = performance.now(); setSerial(''); setTimeS(0);
         setStatus('running');
         w.postMessage({ t: 'start', circuit: history.state, sketch, extra, flash, hex: Object.keys(hex).length ? hex : undefined, wasm: Object.keys(wasm).length ? wasm : undefined, controls: ctl(), speed });
       } catch (e) { killWorker(); setView(null); fail(e); }
@@ -169,6 +171,6 @@ export function useSketchSim(history: History<Circuit>, rev: number, files: Proj
   const mqttInject = useCallback((topic: string, payload: string) => { send({ t: 'mqttInject', topic, payload }); }, [send]);
   const eraseFlash = useCallback(() => { for (const k of Object.keys(flash)) delete flash[k]; setUsedFlash(false); send({ t: 'eraseFlash' }); }, [flash, send]);
   /** A run belongs to the practicum it happened in: called when another one is started. */
-  const forgetRun = useCallback(() => { started.current = null; setRanKey(null); }, []);
-  return { ranKey, forgetRun, partRun, partChannels, usedNet, usedFlash, plotRun, plotChannels, building, engine, notes, mqtt, net, setNet, serialIn, mqttInject, eraseFlash, status, error, view, serial, timeS, run, channels, controls, speed, setSpeed, start, pause, stop, press, setValue, clearSerial: () => { send({ t: 'clearSerial' }); setSerial(''); } };
+  const forgetRun = useCallback(() => { started.current = null; lastRun.current = null; setRanKey(null); }, []);
+  return { ranKey, lastRun, forgetRun, partRun, partChannels, usedNet, usedFlash, plotRun, plotChannels, building, engine, notes, mqtt, net, setNet, serialIn, mqttInject, eraseFlash, status, error, view, serial, timeS, run, channels, controls, speed, setSpeed, start, pause, stop, press, setValue, clearSerial: () => { send({ t: 'clearSerial' }); setSerial(''); } };
 }

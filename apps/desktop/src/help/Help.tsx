@@ -52,7 +52,7 @@ export function Help() {
         <ul>
           <li><strong>Home → + New project → Practicum</strong>: pick practicum 1–15. The workspace opens empty on the <strong>Info</strong> tab with the step-by-step procedure; nothing is pre-built, so you add the parts, wire them and write the code.</li>
           <li><strong>Export record</strong> (shown while a practicum is open) fills the practicum template for that practicum and appends your own circuit diagram and code. It asks only for your name and register number (URK…, for example URK25CS6024). Nothing is uploaded.</li>
-          <li>Observations, results and conclusions stay marked "To be filled by the student". The procedure text is written from the lab manifests and needs faculty review.</li>
+          <li>The procedure, observations, results, interpretation and conclusions are written from your own run. Open “Check or edit the written sections” to read or change them before you export. The practicum text is written from the lab manifests and needs faculty review.</li>
           <li>Wires keep the path you drag them along: drag from a pin, around the board if you like, and release on the other pin.</li>
         </ul>
       </details>

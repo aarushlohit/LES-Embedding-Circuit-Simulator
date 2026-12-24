@@ -41,3 +41,12 @@ test('every internal link and anchor resolves; nothing is loaded from another si
 test('nothing private is published: no practicum codes, emails or local paths', () => {
   for (const f of files()) assert.doesNotMatch(readFileSync(f, 'utf8'), /[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}|\/home\/|@gmail|AIza|GOCSPX/, f);
 });
+test('every page ends with the author, and the chalk fonts ship with their licences', () => {
+  for (const f of files().filter((x) => x.endsWith('.html') && !x.endsWith('404.html'))) { const h = readFileSync(f, 'utf8'); const a = h.slice(h.indexOf('<section id="author"')); assert.match(a, /class="author-name">Lohit</, f); assert.match(a, /<img class="author-photo" src="[.\/]*author\.jpg"/, f);
+    assert.deepEqual([...a.matchAll(/<li>([^<]+)<\/li>/g)].map((m) => m[1]), ['Ethical Hacker', 'FDE', 'Opensource Dev', '2nd year Student @ Karunya', 'Aspiring CEO!'], f); }
+  for (const [, url] of read('style.css').matchAll(/url\('([^']+)'\)/g)) assert.ok(existsSync(join(out, url)), url); assert.equal((read('font-licenses.txt').match(/SIL OPEN FONT LICENSE Version 1\.1/g) ?? []).length, 2);
+});
+test('every page has the theme button, and Paper is applied before the first paint', () => {
+  for (const f of files().filter((x) => x.endsWith('.html') && !x.endsWith('404.html'))) { const h = readFileSync(f, 'utf8'); assert.equal((h.match(/id="theme"/g) ?? []).length, 1, f); assert.ok(h.indexOf("les-site-theme") > 0 && h.indexOf("les-site-theme") < h.indexOf('rel="stylesheet"'), f); }
+  assert.match(read('style.css'), /\[data-theme='paper'\] \{ --page/);
+});

@@ -2,6 +2,9 @@
 // Each runs on a freshly built custom circuit and is judged by what the circuit physically does. Created by AarushLohit.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { build, rig, compile, ledOn, merge, near, skipFor, type PartSpec } from './kit.ts';
 
 const skip = skipFor('esp32');
@@ -181,7 +184,7 @@ test('34 runtime fault (null pointer / out-of-range write) stops the program wit
   const r = rig(B, build(B, [], []), `void setup(){ Serial.begin(115200); Serial.println("before"); volatile int* p=(int*)0xFFFFFFF0; *p=1; Serial.println("after"); } void loop(){}`);
   for (let t = 40_000; t < 500_000; t += 40_000) r.sim.advance(t); assert.ok(r.sim.error, 'a trap must surface as an error'); assert.match(r.sim.error!.message, /program stopped/); assert.ok(!r.serial().includes('after'));
 });
-test('35 external library (ArduinoJson, provisioned approved library) builds, serializes and parses JSON in WebAssembly mode', { skip }, () => {
+test('35 external library (ArduinoJson, provisioned approved library) builds, serializes and parses JSON in WebAssembly mode', { skip: skip || (existsSync(join(process.env.ARDUINO_DIRECTORIES_USER ?? join(homedir(), 'Arduino'), 'libraries/ArduinoJson/src')) ? false : 'ArduinoJson library not installed') }, () => {
   const r = rig(B, build(B, [], []), `#include <ArduinoJson.h>
 void setup(){ Serial.begin(115200); JsonDocument d; d["sensor"]="esp"; d["n"]=42; d["list"][0]=1.5; d["list"][1]=2; String out; serializeJson(d, out); Serial.println(out);
   JsonDocument p; DeserializationError e = deserializeJson(p, F("{\\"temp\\":21.5,\\"ok\\":true,\\"tags\\":[\\"a\\",\\"b\\"]}")); Serial.println(e ? "parse error" : "parsed"); Serial.println((float)p["temp"]); Serial.println((bool)p["ok"]); Serial.println((const char*)p["tags"][1]); } void loop(){ delay(1000); }`);

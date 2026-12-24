@@ -4,8 +4,7 @@ behaviour such as unaligned-load rotation is not reproduced, see engines/arm/tes
 Output: one JSON object on stdout. Trusted LES fixtures only. Instruction counts are emulator steps, NOT CPU cycles.
 Created by AarushLohit.
 
-LPC2148 mode (spec["lpc2148"]) models ONLY what is listed below, per NXP UM10139 Rev. 4 (see
-docs/review/evidence/um10139-gpio-excerpts.md). Everything else is reported, never silently emulated:
+LPC2148 mode (spec["lpc2148"]) models ONLY what is listed below, per NXP UM10139 Rev. 4. Everything else is reported, never silently emulated:
   memory   flash 512 kB at 0x00000000 (read/execute; stores fault), SRAM 32 kB at 0x40000000; any other address faults
   GPIO     legacy ports P0 (0xE0028000) and P1 (0xE0028010): IOPIN R/W, IOSET R/W, IODIR R/W, IOCLR write-only
            IOSET read = output latch (not pin levels); IOSET/IOCLR writes affect only pins that are GPIO-function outputs;

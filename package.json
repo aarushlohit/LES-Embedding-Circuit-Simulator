@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Lohit Embedded Studio (LES) - Created by AarushLohit",
   "author": "AarushLohit",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "workspaces": [
     "packages/*",
     "engines/avr",

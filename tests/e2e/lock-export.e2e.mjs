@@ -55,6 +55,8 @@ const recordAlert = () => js(`return document.querySelector('${REC} [role=alert]
 const REC_BTN = `[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Export record')`;
 const exportDisabled = () => js(`return ${REC_BTN}?.disabled`);
 const tab = (name) => js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent===arguments[0]).click()`, name);
+// sections XI-XVI are written from the run: none left blank, and the record says where the numbers and the text come from
+const filled = (t) => { assert.ok(!t.includes('To be filled by the student.'), 'blank section in the record'); for (const s of ['without an error', 'not from physical hardware', 'drafted by Lohit Embedded Studio']) if (s !== 'without an error' || /Pressed Start/.test(t)) assert.ok(t.includes(s), `missing: ${s}`); };
 const setArea = async (label, value) => { await until(label, `return !!document.querySelector('textarea[aria-label="${label}"]')`); await js(`const t=document.querySelector('textarea[aria-label="${label}"]'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,arguments[0]); t.dispatchEvent(new Event('input',{bubbles:true}));`, value); };
 const SMALL = JSON.stringify({ version: 1, parts: [{ type: 'wokwi-arduino-uno', id: 'uno1', top: 0, left: 0, attrs: {} }, { type: 'wokwi-led', id: 'led1', top: -120, left: 40, attrs: {} }], connections: [['uno1:13', 'led1:A', 'green', []], ['led1:C', 'uno1:GND.1', 'black', []]] });
 /** A blank practicum can only be exported after its own circuit and code ran. */
@@ -205,7 +207,8 @@ try {
     for (const s of ['Smart irrigation pump', 'Practical Significance', 'Competency and Industry-Specific Practical Skills', 'Relevant CO(s)', 'Practical Outcome (PrO)', 'Circuit diagram', 'Fig. 1', 'Source code', 'sketch.ino']) assert.ok(text.includes(s), `missing: ${s}`);
     for (const line of SKETCH.trim().split('\n')) assert.ok(text.replace(/\s+/g, ' ').includes(line.replace(/\s+/g, ' ')), `sketch line missing or altered: ${line}`);
     const png = zipRead(docx, 'word/media/circuit.png'); assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a'); const w = png.readUInt32BE(16), ht = png.readUInt32BE(20); assert.ok(w >= 200 && ht >= 100, `circuit image ${w}x${ht}`);
-    assert.ok(text.indexOf('Circuit diagram') < text.indexOf('Source code'), 'section order'); return { circuitPng: `${w}x${ht}` };
+    assert.ok(text.indexOf('Circuit diagram') < text.indexOf('Source code'), 'section order');
+    filled(text); assert.match(text, /compiled with avr-gcc and run on an emulated ATmega328P/); assert.match(text, /Serial Monitor held/); return { circuitPng: `${w}x${ht}` };
   });
 
   await check('switching from a built practicum to another blank one asks first, and needs no code', async () => {
@@ -233,7 +236,8 @@ try {
     const locked = await lockedSet(); assert.equal(locked.size, 13); assert.ok(!locked.has(1) && !locked.has(2) && locked.has(13)); assert.equal(Object.keys(await stored()).sort().join(), '1,2');
   });
   await check('class change on the same computer: the new class must use its own code for new practicums; earlier unlocks stay (they belong to the computer, not the guest) and records print the current student\'s class', async () => {
-    await goHome(); await js(`window.confirm = () => true`); assert.ok(await click('Sign out')); await signIn('Ravi', 'C');
+    await js(`window.confirm = () => true`); // accepts "Switch practicum?" further down
+    await goHome(); await js(`document.querySelector('.account-btn').click()`); await until('menu', `return !!document.querySelector('.account-menu')`); assert.ok(await click('Log out')); await signIn('Ravi', 'C');
     const locked = await lockedSet(); assert.ok(!locked.has(1) && !locked.has(2) && locked.has(3), 'practicums unlocked by class B stay unlocked for the next guest on this computer');
     await openGate(3); await tryCode(3, codes[3].B); await gateAlert(3); await stillGated(3); // class B's code is refused for a class C student
     assert.match(await js(`return document.querySelector('${GATE(3)} [role=alert]').textContent`), /\(Batch 3\)/);
@@ -251,10 +255,10 @@ try {
     const allowed = () => until('export allowed', `return ${REC_BTN}?.disabled === false`, Boolean, 90_000);
     await card(1); await until('export button', `return !!${REC_BTN}`); assert.equal(await exportDisabled(), true, 'locked before a run');
     assert.ok(await click('▶ Start')); await allowed(); assert.ok(await click('Stop')); const r1 = await save();
-    assert.match(r1.text, /Practicum No\.1 \(Batch 3\)/); assert.match(r1.text, /sketch\.ino/); assert.ok(zipList(r1.f).includes('word/media/circuit.png'));
+    assert.match(r1.text, /Practicum No\.1 \(Batch 3\)/); filled(r1.text); assert.match(r1.text, /printed readings above 2600/); assert.match(r1.text, /sketch\.ino/); assert.ok(zipList(r1.f).includes('word/media/circuit.png'));
     for (const [n, run, file, other] of [[7, 'Run', 'exp07.S', 'traffic.vhd'], [10, 'Run testbench', 'traffic.vhd', 'exp07.S']]) {
       await unlockUi(n, codes[n].C); await until('export button', `return !!${REC_BTN}`); assert.equal(await exportDisabled(), true, `practicum ${n} locked before a run`);
-      assert.ok(await click(run)); await allowed(); const r = await save();
+      assert.ok(await click(run)); await allowed(); const r = await save(); filled(r.text); assert.match(r.text, n === 7 ? /R4 = 0x0000004C/ : /lights: 100 → 001 → 010 → 100/);
       assert.ok(r.text.includes(`Practicum No.${n} (Batch 3)`)); assert.ok(r.text.includes(file)); assert.ok(!r.text.includes(other) && !r.text.includes('sketch.ino')); assert.ok(!zipList(r.f).includes('word/media/circuit.png'), 'no unrelated circuit picture');
     }
     await goHome(); await chooser(); assert.ok(await click('Blank project (empty circuit and code)')); await until('workspace', `return !!document.querySelector('.wokwi-split')`);

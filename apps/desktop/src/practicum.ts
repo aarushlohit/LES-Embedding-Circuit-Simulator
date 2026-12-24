@@ -1,7 +1,7 @@
 // Practicum 1–15: the written content for the Info tab and the exported record. Created by AarushLohit.
 // AUTHORED FROM the experiment manifests (packages/experiment-schema/manifests) and the Info-tab concepts; the lab manual itself is not in the
 // repository, so FACULTY REVIEW IS REQUIRED before classroom use. No wiring list and no code are given: the student builds both.
-// Nothing here is a measured result; observations and results are written by the student.
+// Nothing here is a measured result; observations and results are drafted from the student's run (recordReport.ts).
 export type Practicum = {
   n: number; title: string; significance: string; outcomes: string[]; theory: string[]; aim: string;
   resources: { name: string; spec: string; qty: string }[]; safety: string[]; procedure: string[];

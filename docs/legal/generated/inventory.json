@@ -2671,7 +2671,7 @@
     {
       "ecosystem": "firmware",
       "name": "avr-libc (crt startup code in bundled blink.hex)",
-      "version": "from les-dev sysroot (see docs/validation/toolchains.md)",
+      "version": "from les-dev sysroot",
       "license": "BSD-3-Clause",
       "purl": "pkg:generic/avr-libc",
       "policy": "reviewed: accepted (BSD-style)",

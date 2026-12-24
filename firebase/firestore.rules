@@ -34,7 +34,7 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
-    // ---- Central class dashboard (docs/superpowers/specs/2026-12-23-central-dashboard-design.md) ----
+    // ---- Central class dashboard ----
     // Activity, enrollments, installs, crashes and audit entries are written ONLY by the server-side API (Admin SDK bypasses rules): clients can never forge
     // an event, a class, a role or a completion. Rules here decide who may READ them. Student activity is self-reported and is stored with verified == false.
     match /activity/{id} {

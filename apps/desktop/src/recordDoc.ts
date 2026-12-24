@@ -1,12 +1,13 @@
 // Practicum record (.docx): the faculty template is kept as it is (styles, numbering, headers, footers, tables) and its body is rewritten for the
-// chosen practicum. The student's own circuit diagram and source files are appended. Observations / results stay for the student.
+// chosen practicum. The student's own circuit diagram and source files are appended. Sections XI–XVI come from the draft of the student's run (recordReport.ts); without one they stay blank.
 // Pure functions over strings and bytes; no DOM. Created by AarushLohit.
 import { zipStore } from './zipStore.ts';
 import type { Practicum } from './practicum.ts';
 import { batchLabel } from './user.ts';
+import { DRAFT_NOTE, type Report } from './recordReport.ts';
 
 export type Template = Record<string, string | Uint8Array>;
-export type RecordInput = { practicum: Practicum; name: string; reg: string; date: string; /** the student's class key (printed as its batch) */ cls?: string; files: { name: string; content: string }[]; circuitPng: Uint8Array | null; circuitNote?: string };
+export type RecordInput = { practicum: Practicum; name: string; reg: string; date: string; /** the student's class key (printed as its batch) */ cls?: string; files: { name: string; content: string }[]; circuitPng: Uint8Array | null; circuitNote?: string; report?: Report };
 
 export const escapeXml = (s: string): string => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const STUDENT = 'To be filled by the student.';
@@ -65,7 +66,7 @@ export function buildRecordDocx(inp: RecordInput, template: Template): Uint8Arra
   const p = inp.practicum, out: string[] = [];
   const push = (...x: string[]) => out.push(...x);
   const copy = (a: number, b: number) => { for (let i = a; i <= b; i++) push(B[i]); };
-  const placeholder = (i: number) => para(B[i], STUDENT, { noNum: true });
+  const section = (i: number, lines?: string[]) => (lines?.length ? lines.map((x) => para(B[i], x)) : [para(B[i], STUDENT, { noNum: true })]); const rep = inp.report;
 
   push(B[0].replace('Practicum No.2', `Practicum No.${p.n}${batchLabel(inp.cls) ? ` (${escapeXml(batchLabel(inp.cls))})` : ''}`).replace(/Date: 15\.12\.2026/, `Date: ${escapeXml(inp.date)}`), B[1], para(B[2], p.title), B[3], B[4], B[5], para(B[6], p.significance));
   for (const o of p.outcomes) push(para(B[7], o));
@@ -86,7 +87,7 @@ export function buildRecordDocx(inp: RecordInput, template: Template): Uint8Arra
   for (const f of inp.files) { push(para(B[54], f.name)); for (const line of f.content.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n')) push(para(B[56], line, { rPr: codeRPr })); push(B[59]); }
   push(B[373], B[374], rebuildTable(B[375], p.resources.map((r, i) => [String(i + 1), r.name, r.spec, r.qty])), B[376], B[377], B[378]);
   for (const s of p.safety) push(para(B[379], s)); push(B[383], B[384], B[385]);
-  for (const s of p.procedure) push(para(B[386], s)); push(B[407], B[408], B[409], mapRows(B[410], Object.fromEntries([1, 2, 3, 4, 5].map((i) => [i, [String(i), '', '', '']]))), B[411], B[412], placeholder(413), B[418], B[419], B[420], placeholder(421), B[426], B[427], placeholder(428), B[436], B[437], placeholder(438), B[441], B[442], placeholder(443), B[444], B[445], B[446], B[447], B[448]);
+  for (const s of p.procedure) push(para(B[386], s)); push(B[407], B[408], B[409], rep ? rebuildTable(B[410], rep.resources) : mapRows(B[410], Object.fromEntries([1, 2, 3, 4, 5].map((i) => [i, [String(i), '', '', '']]))), B[411], B[412], ...section(413, rep?.procedure), B[418], B[419], B[420], ...section(421, rep?.observations), B[426], B[427], ...section(428, rep?.results), B[436], B[437], ...section(438, rep?.interpretation), B[441], B[442], ...section(443, rep?.conclusion), ...(rep ? [para(B[443], DRAFT_NOTE)] : []), B[444], B[445], B[446], B[447], B[448]);
   for (const v of p.viva) push(para(B[449], v.q), para(B[450], v.a, { lead: 'Ans: ' })); push(B[469], B[470], B[471]);
   for (const r of p.references) push(para(B[475], r)); push(B[480], B[481], B[482], B[483], B[484], B[485], B[486], B[487]);
   const short = p.title.replace(/\s*\(.*\)\s*$/, '');

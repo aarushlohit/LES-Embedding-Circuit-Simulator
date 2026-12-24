@@ -80,7 +80,7 @@ test('empty circuit: a note instead of an image; no body drawing left over from 
   assert.ok(plain(doc).includes('No circuit was drawn.')); assert.ok(!z.names.includes('word/media/circuit.png')); assert.equal((doc.match(/<w:drawing>/g) ?? []).length, 0);
 });
 
-test('results sections stay for the student; assessment marks keep their totals', () => {
+test('without a run the written sections stay blank; assessment marks keep their totals', () => {
   const t = plain(unzipAll(buildRecordDocx(input(), template)).text('word/document.xml'));
   assert.ok((t.match(/To be filled by the student\./g) ?? []).length >= 5);
   const doc = unzipAll(buildRecordDocx(input(), template)).text('word/document.xml');

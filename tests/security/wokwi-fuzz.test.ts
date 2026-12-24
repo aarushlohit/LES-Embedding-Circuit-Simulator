@@ -1,4 +1,4 @@
-// Security fuzz/property tests: Wokwi diagram import (untrusted JSON; blueprint §9/§18, docs/threat-model.md).
+// Security fuzz/property tests: Wokwi diagram import (untrusted JSON; blueprint §9/§18).
 // Properties: importWokwi never throws, stays within a time bound, rejects everything JSON.parse rejects, reports at least one
 // error when it refuses, and anything it accepts is a well-formed circuit that round-trips through exportWokwi. Created by AarushLohit.
 import { test } from 'node:test';

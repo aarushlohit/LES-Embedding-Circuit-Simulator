@@ -4,17 +4,21 @@ import { Graph as GraphPanel } from './Graph.tsx';
 import type { Reference } from './GraphPanel.tsx';
 import { localeFix } from './locale-guard.ts';
 import { CircuitView } from './CircuitView.tsx';
-import { ArmView } from './ArmView.tsx';
-import { projectManifest } from './help/agentPrompt.ts';
+import { ArmView, type ArmOut } from './ArmView.tsx';
+import { draftReport, type Evidence } from './recordReport.ts';
+import { practicumByNumber } from './practicum.ts';
+import { PARTS } from './partGuide.ts';
 import { Help } from './help/Help.tsx';
-import { ProjectFile } from './ProjectFile.tsx';
+import { Projects, openProject } from './Projects.tsx';
+import { StartPanel } from './StartPanel.tsx';
+import { AccountMenu } from './AccountMenu.tsx';
 import { AutoFixPanel } from './AutoFixPanel.tsx';
 import { useAvr, useMotor, useSpiceRc, useVhdl, type MotorInputs } from './sources/useSources.ts';
 import { VibrationCard } from './VibrationCard.tsx';
 import { useVibration } from './sources/useSources.ts';
 import { checkSketch } from '../../../packages/sim/arduino.ts';
 import { useSketchSim } from './useSim.ts';
-import { chooseMode, MODE_LABEL, MODE_SHORT, MAIN_FILE, validFileName, packSources, unpackSources, type ExecMode, type ProjectFile as SrcFile, type ProjectSources } from './projectSrc.ts';
+import { chooseMode, MODE_LABEL, MODE_SHORT, MAIN_FILE, validFileName, type ExecMode, type ProjectFile as SrcFile, type ProjectSources } from './projectSrc.ts';
 import { EXAMPLES, exampleById } from './examples.ts';
 import { InfoTab } from './InfoTab.tsx';
 import { PRACTICUMS, BLANK_SKETCH } from './practicum.ts';
@@ -28,7 +32,7 @@ import { loadUnlocks, saveUnlock, practicumOfExample, practicumOfExperiment, pra
 import { exportBlocker, recordTarget } from './exportGate.ts';
 import { PROGRAM_SOURCE, PROGRAM_NOTE } from './programSource.ts';
 import { infoKeyFor } from './experimentInfo.ts';
-import { LAB_LIST } from './labs.ts';
+import { LAB_LIST, type LabEntry } from './labs.ts';
 import { SignalTrace, PenStroke } from './SignalTrace.tsx';
 import { partGraphs, type PartGraph } from './partInfo.ts';
 import { SketchEditor } from './SketchEditor.tsx';
@@ -36,6 +40,7 @@ import { call, inTauri, type Capability } from './host.ts';
 import { Settings } from './Settings.tsx';
 import { greeting, batchLabel, type User } from './user.ts';
 import { loadSession, saveSession, clearSession } from './user.ts';
+import { AUTHOR } from './author.ts';
 import { DraftStore, type Draft } from './drafts.ts';
 import { History } from '../../../packages/circuit/history.ts';
 import { importWokwi, exportWokwi, type Circuit } from '../../../packages/circuit/index.ts';
@@ -88,6 +93,8 @@ export function App() {
 function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [projectName, setProjectName] = useState('experiment-01');
   const [view, setView] = useState<'home' | 'workspace'>('home');
+  /** False until something is opened: the Simulator page then offers projects and practicums instead of a circuit nobody chose. */
+  const [opened, setOpened] = useState(false); const openWorkspace = () => { setOpened(true); setView('workspace'); };
   const [drawer, setDrawer] = useState<Drawer>('none');
   const toggleDrawer = (d: Drawer) => setDrawer((cur) => (cur === d ? 'none' : d));
   const [pane, setPane] = useState<string>('sim');
@@ -106,11 +113,11 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [gateFor, setGateFor] = useState<{ n: number; then: () => void } | null>(null);
   const gate = (n: number | null, then: () => void) => { if (n === null || unlocksRef.current[n]) then(); else setGateFor({ n, then }); };
   const locked = (n: number | null) => n !== null && !unlocks[n];
-  const openExp = (id: Exp) => gate(practicumOfExperiment(id), () => { setPracticum(null); setExp(id); setPane('sim'); setView('workspace'); });
+  const openExp = (id: Exp) => gate(practicumOfExperiment(id), () => { setPracticum(null); setExp(id); setPane('sim'); openWorkspace(); });
   const [exp, setExp] = useState<Exp>(pref('experiment', 'blink') as Exp);
   const [moreGraphs, setMoreGraphs] = useState(false);
   useEffect(() => { try { localStorage.setItem('les.experiment', exp); } catch { /* preference only */ } }, [exp]);
-  const [theme, setTheme] = useState(pref('theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  const [theme, setTheme] = useState(pref('theme', 'dark'));
   const [rt, setRt] = useState(pref('reduceTransparency', 'false')); const [rm, setRm] = useState(pref('reduceMotion', 'false'));
   useEffect(() => { const d = document.documentElement.dataset; d.theme = theme; d.reduceTransparency = rt; d.reduceMotion = rm;
     localStorage.setItem('les.theme', theme); localStorage.setItem('les.reduceTransparency', rt); localStorage.setItem('les.reduceMotion', rm); }, [theme, rt, rm]);
@@ -131,10 +138,12 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
       if (!parsed.ok) { setDraftError('Could not read the local draft. Current circuit kept.'); return; }
       history.apply('Recover local draft', () => parsed.circuit);
       setProjectName(recovery.project); if (recovery.body.sketch !== undefined) setSketch(recovery.body.sketch);
-      setAux((recovery.body.aux ?? []).map((f) => ({ name: f.name, content: f.content })) as never); if (recovery.body.extra) setExtra(recovery.body.extra);
-      bump();
+      setAux((recovery.body.aux ?? []).map((f) => ({ name: f.name, content: f.content })) as never); setExtra(recovery.body.extra ?? {}); setExtraMode({});
+      const m = recovery.body.mode; setExecPref(m === 'avr' || m === 'wasm' || m === 'interp' ? m : 'auto');
+      const pn = Number(/^practicum-(\d+)$/.exec(recovery.project)?.[1]); setPracticum(pn >= 1 && pn <= 15 ? pn : null); // a blank practicum carries on as that practicum
+      sim.stop(); setLoadedExample(null); setActiveFile(MAIN_FILE); setFitKey((k) => k + 1); setExp('sandbox'); setPane('sketch'); setDrawer('none'); openWorkspace(); bump();
     }
-    try { if (recovery) drafts.clear(recovery.project); }
+    try { if (recovery && !restore) drafts.clear(recovery.project); }
     catch { setDraftError('Could not clear local draft.'); }
     setRecovery(null);
   };
@@ -165,7 +174,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [aux, setAux] = useState<SrcFile[]>(() => { try { const v = JSON.parse(pref('aux', '[]')); return Array.isArray(v) ? v.filter((f): f is SrcFile => !!f && typeof f.name === 'string' && typeof f.content === 'string' && validFileName(f.name)) : []; } catch { return []; } });
   useEffect(() => {
     // Project-keyed recovery draft with a previous generation (IV-06). Never overwrite a pending recovery on launch.
-    if (!rev || recovery || !inTauri()) return;
+    if (!rev || recovery?.project === projectName || !inTauri()) return; // other projects have their own slot, so they are always autosaved
     try {
       drafts.write(projectName, { circuit: exportWokwi(history.state), sketch, aux: aux.map((f) => ({ name: f.name, content: f.content })), extra, mode: execPref });
       setDraftError('');
@@ -187,13 +196,23 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [loadedExample, setLoadedExample] = useState<string | null>(null);
   /** Practicum mode: 1..15 while a practicum is open (empty circuit, empty sketch, procedure in Info); null otherwise. */
   const [practicum, setPracticum] = useState<number | null>(null);
-  const [armRun, setArmRun] = useState<{ id: string; ran: boolean } | null>(null);
+  const [armRun, setArmRun] = useState<{ id: string; ran: boolean; out: ArmOut | null } | null>(null);
   /** The practicum whose record can be exported now: a blank one, or a pre-filled one opened with its code. */
   const target = (() => { const t = recordTarget({ practicum, exp, loadedExample, armFixture: armRun?.id ?? null }); return t && (practicum !== null || unlocks[t.n]) ? t : null; })();
   const exportWhy = !target ? null : target.kind === 'sketch' ? exportBlocker({ files, extra, circuit: history.state, ranKey: sim.ranKey })
     : target.kind === 'model' ? `This is a model with no code. Open EXP ${target.n} from Home to export its record.`
     : exp === 'arm' ? (armRun?.ran ? null : 'Press Run: the program must finish without errors.')
     : vhdl.state === 'completed' && vhdl.design === (exp === 'traffic' ? 'traffic' : 'counter4') ? null : 'Press Run testbench: it must pass.';
+  /** The draft of the record's written sections, from the run on screen. */
+  const draft = () => {
+    if (!target) return undefined; const base = { n: target.n, aim: practicumByNumber(target.n)!.aim }; let e: Evidence | null = null; const r = sim.lastRun.current;
+    if (target.kind === 'sketch' && r) {
+      const count = new Map<string, number>(); for (const c of history.state.components) { const l = PARTS.find((p) => p.type === c.externalType)?.label ?? c.externalType.replace(/^wokwi-|^les-/, ''); count.set(l, (count.get(l) ?? 0) + 1); }
+      e = { ...base, kind: 'sketch', prepared: practicum === null, ...r, parts: [...count].map(([label, k]) => ({ label, count: k })), wires: history.state.wires.length, files: [...files, ...Object.entries(extra).map(([id, content]) => ({ name: `${id}.ino`, content }))] };
+    } else if (target.kind === 'program' && exp === 'arm' && armRun?.out) e = { ...base, kind: 'arm', fixture: PROGRAM_SOURCE[armRun.id][0].name, regs: armRun.out.regs, cpsr: armRun.out.cpsr, flags: armRun.out.flags, steps: armRun.out.steps, leds: armRun.out.leds };
+    else if (target.kind === 'program' && vhdl.run) e = { ...base, kind: 'vhdl', endNs: Math.round(vhdl.run.tMax * 1e9), signals: [...vhdl.run.channels].filter(([k]) => /\.(lights|sensor|rst|q|flag|clk)$/.test(k)).map(([k, c]) => ({ name: k.split('.').pop()!, values: Array.from(c.s.v.slice(0, c.s.n)).filter((_, i) => !c.s.missingAt(i)) })) };
+    return e ? draftReport(e) : undefined;
+  };
   const [newOpen, setNewOpen] = useState(false); const [recordOpen, setRecordOpen] = useState(false);
   const startPracticum = (n: number) => {
     logEvent('practicum-start', n);
@@ -201,15 +220,21 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     if (dirty && practicum !== null && !window.confirm('Switch practicum? Your current circuit and code in the editor will be replaced (save the project first if you need it).')) return;
     const r = importWokwi('{"version":1,"parts":[],"connections":[]}'); if (!r.ok) return;
     sim.stop(); sim.forgetRun(); history.apply(`New practicum ${n}`, () => r.circuit); bump(); setSketch(BLANK_SKETCH); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto');
-    setLoadedExample(null); setProjectName(`practicum-${n}`); setFitKey((k) => k + 1); setPracticum(n); setExp('sandbox'); setPane('info'); setView('workspace'); setNewOpen(false);
+    setLoadedExample(null); setProjectName(`practicum-${n}`); setFitKey((k) => k + 1); setPracticum(n); setExp('sandbox'); setPane('info'); openWorkspace(); setNewOpen(false);
   };
   const newBlank = () => {
     setPracticum(null); setLoadedExample(null); setNewOpen(false);
                 const r = importWokwi('{"version":1,"parts":[],"connections":[]}');
     if (r.ok) { history.apply('New blank circuit', () => r.circuit); bump(); }
     setProjectName('untitled-project'); sim.stop(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto'); setFitKey((k) => k + 1);
-    setExp('sandbox'); setPane('sketch'); setView('workspace');
+    setExp('sandbox'); setPane('sketch'); openWorkspace();
   };
+  const projectTarget = { history, bump, setName: setProjectName,
+    onOpened: (n: string) => { sim.stop(); setPracticum(null); setLoadedExample(null); setFitKey((k) => k + 1); if (recovery?.project === n) setRecovery(null); setExp('sandbox'); setPane('sim'); openWorkspace(); setDrawer('none'); },
+    applySources: (src: ProjectSources) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); } };
+  const labNo = (l: LabEntry) => parseInt(String(l.n), 10);
+  const labBlocked = (l: LabEntry) => (l.needs && cap(l.needs)?.available !== true ? `Not available on this computer: ${cap(l.needs)?.detail ?? 'requires the desktop host'}` : undefined);
+  const openLab = (l: LabEntry) => gate(labNo(l), () => { setArmProg(l.prog); if (l.sim) { loadExample(l.sim); setExp('sandbox'); setPane('sim'); openWorkspace(); } else openExp(l.exp as Exp); });
   const loadExample = (id: string) => {
     const pn = practicumOfExample(id); if (pn !== null && !unlocksRef.current[pn]) { setGateFor({ n: pn, then: () => loadExample(id) }); return; }
     logEvent('example-open', pn ?? undefined, id);
@@ -244,7 +269,8 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           <button className="pill" aria-expanded={drawer === 'admin'} onClick={() => toggleDrawer('admin')}>Admin</button>
           <button className="pill" aria-expanded={drawer === 'about'} onClick={() => toggleDrawer('about')}>About</button>
         </nav>
-        <button className="pill" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Theme: ${theme}. Switch to ${theme === 'dark' ? 'light' : 'dark'}`}>Theme: {theme === 'dark' ? 'Dark' : 'Light'}</button>
+        <button className="pill" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Theme: ${theme === 'dark' ? 'chalkboard' : 'paper'}. Switch to ${theme === 'dark' ? 'paper' : 'chalkboard'}`}>Theme: {theme === 'dark' ? 'Chalkboard' : 'Paper'}</button>
+        <AccountMenu user={user} onLogOut={onSignOut} />
       </header>
 
       {drawer !== 'none' && (
@@ -255,13 +281,13 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
               <button className="pill" onClick={() => setDrawer('none')}>Close</button>
             </div>
             {drawer === 'projects' && <>
-              {recovery && <div className="row" title={`Draft of “${recovery.project || 'unsaved project'}” (${recovery.generation} generation)`}>
-                <span>Previous local circuit available. Autosave paused until you choose.</span>
-                <button className="pill" onClick={() => resolveDraft(true)}>Recover draft</button>
+              {recovery && <div className="recover" title={`Draft of “${recovery.project || 'unsaved project'}” (${recovery.generation} generation)`}>
+                <span>Continue where you left off?</span>
+                <button className="pill primary" onClick={() => resolveDraft(true)}>Recover draft</button>
                 <button className="pill" onClick={() => resolveDraft(false)}>Discard draft</button>
               </div>}
               {draftError && <p role="alert">{draftError}</p>}
-              <Projects name={projectName} setName={setProjectName} history={history} bump={bump} onOpened={() => { sim.stop(); setPracticum(null); setLoadedExample(null); setFitKey((k) => k + 1); resolveDraft(false); setPane('sim'); setView('workspace'); setDrawer('none'); }} sources={{ files, extra, mode: execPref }} applySources={(src) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); }} />
+              <Projects target={projectTarget} name={projectName} sources={{ files, extra, mode: execPref }} onBlank={() => { newBlank(); setDrawer('none'); }} />
             </>}
             {drawer === 'help' && <Help />}
             {drawer === 'compilers' && <Compilers deps={deps} refresh={refreshDeps} />}
@@ -277,7 +303,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           <div className="wokwi-hero">
             <div className="home-who">
               <div className="greeting-wrap"><h1 className="greeting">{greeting(user)}</h1><PenStroke /></div>
-              <p className="note">{batchLabel(user.cls)}<button type="button" className="link" onClick={() => { if (confirm('Sign out? The next sign-in asks for name and batch again.')) onSignOut(); }}>Sign out</button></p>
+              <p className="note">{batchLabel(user.cls)}</p>
             </div>
             <div className="home-actions">
               <button className="pill primary" aria-expanded={newOpen} onClick={() => setNewOpen((v) => !v)}>+ New project</button>
@@ -287,22 +313,22 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
                 const part = k === 'uno' ? { type: 'wokwi-arduino-uno', id: 'uno', left: 0, top: 0, attrs: {} } : { type: 'wokwi-esp32-devkit-v1', id: 'esp1', left: 0, top: 0, attrs: {} };
                 const r = importWokwi(JSON.stringify({ version: 1, parts: [part], connections: [] })); if (!r.ok) return;
                 sim.stop(); history.apply(`New blank ${k} project`, () => r.circuit); bump(); setSketch('void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n'); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto'); setProjectName('untitled-project'); setFitKey((n) => n + 1);
-                setPracticum(null); setLoadedExample(null); setExp('sandbox'); setPane('sketch'); setView('workspace');
+                setPracticum(null); setLoadedExample(null); setExp('sandbox'); setPane('sketch'); openWorkspace();
               }}>Blank · {k === 'uno' ? 'Arduino UNO R3' : 'ESP32 DevKit V1'}</button>)}
               </span>
               <span className="home-group" role="group" aria-label="Open a blink example"><span className="note">Open a blink example</span>
               <button className="pill" onClick={() => {
-                loadExample('blink'); setExp('sandbox'); setPane('sketch'); setView('workspace');
+                loadExample('blink'); setExp('sandbox'); setPane('sketch'); openWorkspace();
               }}>Arduino UNO</button>
               <button className="pill" onClick={() => {
-                loadExample('esp32'); setExp('sandbox'); setPane('sketch'); setView('workspace');
+                loadExample('esp32'); setExp('sandbox'); setPane('sketch'); openWorkspace();
               }}>ESP32 DevKit V1</button>
               </span>
             </div>
             {newOpen && <div className="card new-project" role="group" aria-label="New project">
               <button className="pill" onClick={newBlank}>Blank project (empty circuit and code)</button>
               <label className="note">Load an example
-                <select className="field" aria-label="Load an example" value="" onChange={(e) => { if (e.target.value) { loadExample(e.target.value); setNewOpen(false); setExp('sandbox'); setPane('sketch'); setView('workspace'); } }}>
+                <select className="field" aria-label="Load an example" value="" onChange={(e) => { if (e.target.value) { loadExample(e.target.value); setNewOpen(false); setExp('sandbox'); setPane('sketch'); openWorkspace(); } }}>
                   <option value="">Choose an example…</option>{EXAMPLES.map((x) => <option key={x.id} value={x.id}>{x.name} — {x.sub}</option>)}
                 </select></label>
               <label className="note">Practicum (nothing pre-built; step-by-step procedure in the Info tab)
@@ -314,7 +340,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           <h2 className="wokwi-section-title">Practicums for 25CS211 Embedded Systems</h2>
           <div className="wokwi-grid" aria-label="Lab manual practicals">
             {LAB_LIST.map((l) => (
-              <button key={l.n} className="wokwi-card" disabled={!!l.needs && cap(l.needs)?.available !== true} title={l.needs && cap(l.needs)?.available !== true ? `Not available on this computer: ${cap(l.needs)?.detail ?? 'requires the desktop host'}` : undefined} style={l.needs && cap(l.needs)?.available !== true ? { opacity: 0.55, cursor: 'not-allowed' } : undefined} onClick={() => gate(parseInt(String(l.n), 10), () => { setArmProg(l.prog); if (l.sim) { loadExample(l.sim); setExp('sandbox'); setPane('sim'); setView('workspace'); } else openExp(l.exp as Exp); })}>
+              <button key={l.n} className="wokwi-card" disabled={!!labBlocked(l)} title={labBlocked(l)} style={labBlocked(l) ? { opacity: 0.55, cursor: 'not-allowed' } : undefined} onClick={() => openLab(l)}>
                 <div className="wokwi-card-art"><span className="wokwi-chip">EXP {l.n}{locked(parseInt(String(l.n), 10)) && <><span className="sr-only"> 🔒</span><LockIcon /></>}</span><SignalTrace id={String(l.n)} /></div>
                 <div className="wokwi-card-foot"><b>{l.name}</b><small>{l.sub.replace(/ · simulator$/, '')}</small></div>
               </button>
@@ -335,8 +361,10 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
       )}
 
       {gateFor && <CodeGate n={gateFor.n} cls={user.cls} table={codeTable as CodeTable} onClose={() => setGateFor(null)} onUnlocked={(cls) => { const g = gateFor; unlocksRef.current = { ...unlocksRef.current, [g.n]: cls }; setUnlocks(unlocksRef.current); void saveUnlock(localStorage, codeTable as CodeTable, g.n, cls); setGateFor(null); logEvent('unlock', g.n); g.then(); }} />}
-      {recordOpen && target && exportWhy === null && <RecordExport practicum={target.n} circuitNote={target.kind === 'program' ? PROGRAM_NOTE : undefined} cls={user.cls} defaultName={user.name} files={target.kind === 'program' ? PROGRAM_SOURCE[exp === 'arm' ? armRun!.id : exp] : [...files, ...Object.entries(extra).map(([id, content]) => ({ name: `${id}.ino`, content }))]} onClose={() => setRecordOpen(false)} />}
-      {view === 'workspace' && <main className="main wokwi-split">
+      {recordOpen && target && exportWhy === null && <RecordExport practicum={target.n} draft={draft} circuitNote={target.kind === 'program' ? PROGRAM_NOTE : undefined} cls={user.cls} defaultName={user.name} files={target.kind === 'program' ? PROGRAM_SOURCE[exp === 'arm' ? armRun!.id : exp] : [...files, ...Object.entries(extra).map(([id, content]) => ({ name: `${id}.ino`, content }))]} onClose={() => setRecordOpen(false)} />}
+      {view === 'workspace' && !opened && <StartPanel draft={recovery} onContinue={() => resolveDraft(true)} onOpen={(n) => openProject(n, projectTarget)} onAllProjects={() => setDrawer('projects')} onBlank={newBlank}
+        practicums={LAB_LIST.map((l) => ({ key: String(l.n), label: String(l.n), name: l.name, disabled: labBlocked(l), locked: locked(labNo(l)) && <><span className="sr-only"> (locked)</span><LockIcon /></>, open: () => openLab(l) }))} />}
+      {view === 'workspace' && opened && <main className="main wokwi-split">
           <section className="content wokwi-left" aria-label="Workspace">
             <div className="wokwi-subtabs">
               <button className={`subtab ${pane === 'sketch' ? 'on' : ''}`} onClick={() => setPane('sketch')}>sketch.ino</button>
@@ -477,7 +505,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
               <GraphPanel title="RC charging — capacitor voltage" run={rc.run} ids={rc.run ? [...rc.run.channels.keys()].filter((k) => k.includes('v_c')) : []} liveWindowS={1e9}
                 reference={rcReference(rc.params)} />
             </>}
-            {exp === 'arm' && <ArmView onProgram={(id, ran) => setArmRun({ id, ran })} key={`${armProg ?? 'exp07'}:${Object.keys(unlocks).join(',')}`} allowed={(f) => !locked(practicumOfFixture(f))} initial={armProg} available={cap('arm')} qemu={cap('arm-qemu')} />}
+            {exp === 'arm' && <ArmView onProgram={(id, ran, out) => setArmRun({ id, ran, out })} key={`${armProg ?? 'exp07'}:${Object.keys(unlocks).join(',')}`} allowed={(f) => !locked(practicumOfFixture(f))} initial={armProg} available={cap('arm')} qemu={cap('arm-qemu')} />}
             {(exp === 'traffic' || exp === 'counter') && <>
               <div className="section"><h3>{exp === 'traffic' ? 'Traffic light · VHDL' : '4-bit counter · VHDL'}</h3>
                 <div className={`card ${cap('ghdl')?.available === false || !inTauri() ? 'unavailable' : ''}`}>
@@ -557,93 +585,6 @@ function RcCard({ rc, available }: { rc: ReturnType<typeof useSpiceRc>; availabl
     </div>);
 }
 
-type ProjectEntry = { name: string; trashed: boolean };
-type Action = 'rename' | 'duplicate' | 'trash' | 'restore';
-
-function Projects({ history, bump, name, setName, sources, applySources, onOpened }: {
-  history: History<Circuit>; bump: () => void; name: string; setName: (name: string) => void; sources: ProjectSources; applySources: (s: ProjectSources) => void; onOpened?: () => void;
-}) {
-  const [list, setList] = useState<ProjectEntry[]>([]);
-  const [query, setQuery] = useState('');
-  const [msg, setMsg] = useState('');
-  const [pending, setPending] = useState<{ action: Action; source: string } | null>(null);
-  const [target, setTarget] = useState('');
-  const [busy, setBusy] = useState(false);
-  const refresh = () => call<ProjectEntry[]>('project_list').then(setList).catch(e => setMsg(String(e)));
-  useEffect(() => { if (inTauri()) refresh(); }, []);
-  const manage = async () => {
-    if (!pending || busy) return;
-    const { action, source } = pending;
-    setBusy(true);
-    try {
-      const result = await call<string>('project_manage', { name: source, action, target });
-      if (name === source && action === 'rename') setName(result);
-      if (name === source && action === 'trash') setName('');
-      setMsg(action === 'trash' ? `Moved “${source}” to Trash.` : `Project ready: “${result}”.`);
-      setPending(null);
-      await refresh();
-    } catch (e) { setMsg(String(e)); }
-    finally { setBusy(false); }
-  };
-  const save = async () => {
-    try {
-      const files: Record<string, string> = { 'diagram.json': exportWokwi(history.state) };
-      // The complete project is saved: circuit AND source files (.ino/.cpp/.h per board) AND the execution mode, inside project.json under "les".
-      // Imported project metadata is preserved when updating a saved project.
-      let manifest: Record<string, unknown> = projectManifest(name) as unknown as Record<string, unknown>;
-      if (list.some(p => !p.trashed && p.name === name)) { try { const cur = await call<Record<string, string>>('project_load', { name }); if (cur['project.json']) manifest = JSON.parse(cur['project.json']); } catch { /* new manifest */ } }
-      manifest.les = packSources(sources); files['project.json'] = JSON.stringify(manifest, null, 2);
-      await call('project_save', { name, files });
-      setMsg(`Saved “${name}”.`);
-      refresh();
-    } catch (e) { setMsg(`Save failed: ${e}`); }
-  };
-  const load = async (n: string) => {
-    try {
-      const f = await call<Record<string, string>>('project_load', { name: n });
-      const r = importWokwi(f['diagram.json'] ?? '');
-      if (!r.ok) { setMsg(`“${n}”: diagram.json invalid — ${r.diagnostics.map(d => d.code).join(', ')}. Current circuit kept.`); return; }
-      history.apply(`Open project ${n}`, () => r.circuit);
-      const src = unpackSources(f['project.json']); if (src) applySources(src); onOpened?.();
-      bump(); setName(n); setMsg(`Opened “${n}” (undoable)${src ? `, with ${src.files.length} source file${src.files.length === 1 ? '' : 's'}` : ' (circuit only: this project has no saved code)'}.`);
-    } catch (e) { setMsg(`Open failed: ${e}`); }
-  };
-  const blank = () => {
-    const r = importWokwi('{"version":1,"parts":[],"connections":[]}');
-    if (!r.ok) { setMsg('Could not initialize an empty circuit.'); return; }
-    history.apply('New blank circuit', () => r.circuit);
-    bump(); setName(''); setMsg('Blank circuit ready. Enter a new name to save it. Undo is available in Circuit.');
-  };
-  return (
-    <div className="card about">
-      <h3>Local projects</h3>
-      {!inTauri() && <p className="note">Requires the desktop host.</p>}
-      <div className="row">
-        <input className="field" value={name} onChange={e => setName(e.target.value)} aria-label="Project name" placeholder="Project name" maxLength={64} />
-        <button className="pill primary" onClick={save} disabled={!inTauri() || !name || busy}>Save project</button>
-        <button className="pill" onClick={blank}>New blank circuit</button>
-      </div>
-      <ProjectFile key={msg} name={name} onImported={n => { refresh(); load(n); }} />
-      <p className="note">Saving stores the circuit, every source file (.ino/.cpp/.h) and the execution mode. Applied circuit edits autosave to one local recovery slot; unapplied JSON is excluded. Export uses the last saved project version. Duplicate copies the saved files. Trash keeps projects locally until restored.</p>
-      <input className="field" type="search" aria-label="Search projects" placeholder="Search projects" value={query} onChange={e => setQuery(e.target.value)} />
-      {pending && <div className="row">
-        <strong>{pending.action === 'trash' ? 'Move to Trash' : pending.action} “{pending.source}”?</strong>
-        {['rename','duplicate'].includes(pending.action) && <input className="field" aria-label="New project name" maxLength={64} value={target} onChange={e => setTarget(e.target.value)} />}
-        <button className="pill primary" disabled={busy} onClick={manage}>Confirm</button>
-        <button className="pill" disabled={busy} onClick={() => setPending(null)}>Cancel</button>
-      </div>}
-      {msg && <p className="note" role="status">{msg}</p>}
-      <table className="table"><tbody>{list.filter(p => p.name.toLowerCase().includes(query.toLowerCase())).map(p =>
-        <tr key={String(p.trashed) + p.name}><td>{p.name}</td><td>
-          {!p.trashed && <button className="pill" onClick={() => load(p.name)}>Open</button>}
-          {(p.trashed ? ['restore'] as const : ['rename','duplicate','trash'] as const).map(action =>
-            <button key={action} className="pill" disabled={busy} onClick={() => {
-              setPending({ action, source: p.name }); setTarget(action === 'duplicate' ? p.name.slice(0,59) + ' copy' : p.name);
-            }}>{action === 'trash' ? 'Move to Trash' : action[0].toUpperCase() + action.slice(1)}</button>)}
-        </td></tr>)}</tbody></table>
-    </div>);
-}
-
 function About({ caps, rt, setRt, rm, setRm }: { caps: Capability[]; rt: string; setRt: (v: string) => void; rm: string; setRm: (v: string) => void }) {
   return (
     <div className="card about">
@@ -651,6 +592,7 @@ function About({ caps, rt, setRt, rm, setRm }: { caps: Capability[]; rt: string;
       <p><strong>{PRODUCT.credit}</strong> · version {PRODUCT.version}<br />{PRODUCT.tagline}</p>
       <p className="note">Pre-alpha prototype. Not affiliated with or endorsed by any university or by Wokwi; diagram.json support is a documented subset. Numerical models are not certified hardware measurements.</p>
       {localeFix?.replaced && <p className="note" data-locale-fix="">System locale "{localeFix.original ?? '(none)'}" is not a valid language tag; number formatting uses {localeFix.language}.</p>}
+      <section className="author" aria-label="About the author"><h3>About the author</h3><p className="author-name">{AUTHOR.name}</p><PenStroke /><ul>{AUTHOR.roles.map((r) => <li key={r}>{r}</li>)}</ul></section>
       <h3>Display settings</h3>
       <div className="row">
         <button className={`pill ${rt === 'true' ? 'on' : ''}`} aria-pressed={rt === 'true'} onClick={() => setRt(rt === 'true' ? 'false' : 'true')}>Reduce transparency</button>
@@ -658,7 +600,7 @@ function About({ caps, rt, setRt, rm, setRm }: { caps: Capability[]; rt: string;
       </div>
       <details><summary>Engines on this machine</summary>
         <table className="table"><tbody>{caps.map((c) => <tr key={c.id}><td>{c.id}</td><td>{c.available ? 'available' : 'unavailable'}</td><td className="note">{c.detail}</td></tr>)}</tbody></table></details>
-      <h3>Third-party</h3><p className="note">avr8js (MIT), uPlot (MIT), React (MIT), Tauri (MIT/Apache-2.0). External tools (ngspice, GHDL) are invoked as separate programs and are not bundled.</p>
+      <h3>Third-party</h3><p className="note">avr8js (MIT), uPlot (MIT), React (MIT), Tauri (MIT/Apache-2.0), Gochi Hand and Patrick Hand fonts (SIL OFL 1.1). External tools (ngspice, GHDL) are invoked as separate programs and are not bundled.</p>
     </div>);
 }
 

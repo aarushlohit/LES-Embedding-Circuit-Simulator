@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:2374366d-76e3-4f7d-8eaa-992b18239da9",
+  "serialNumber": "urn:uuid:c0ef9f67-489b-4c9a-a0ed-3a0d08bf10fb",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-18T15:46:13.130Z",
+    "timestamp": "2026-12-24T21:35:17.020Z",
     "tools": {
       "components": [
         {
@@ -22,7 +22,7 @@
       "licenses": [
         {
           "license": {
-            "name": "LicenseRef-LES-Proprietary"
+            "id": "MIT"
           }
         }
       ]
@@ -5075,7 +5075,7 @@
     {
       "type": "library",
       "name": "avr-libc (crt startup code in bundled blink.hex)",
-      "version": "from les-dev sysroot (see docs/validation/toolchains.md)",
+      "version": "from les-dev sysroot",
       "purl": "pkg:generic/avr-libc",
       "licenses": [
         {

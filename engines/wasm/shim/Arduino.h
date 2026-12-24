@@ -4,7 +4,6 @@
 // import from the module "les" implemented by the simulator host; nothing here touches a real machine. It is a compatibility layer:
 // APIs that are not declared here produce a normal "was not declared" compile error on the student's line, which is how unsupported
 // hardware is reported. Time is virtual: delay()/delayMicroseconds() suspend the program and advance the simulation clock.
-// Documented API list: docs/validation/wasm-api.md
 #pragma once
 #include <stdint.h>
 #include <stddef.h>

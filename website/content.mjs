@@ -99,7 +99,7 @@ export const CONTENT = {
     next: ['Replace the fixed 1/3600 with the time measured by `millis()`.', 'Save automatically every 0.1 kWh, and work out how many writes a year that makes.', 'Hold the button for five seconds to reset the total to zero.'],
   },
   4: {
-    lede: 'Sample a temperature exactly once a second, and raise an alert above 8 °C.',
+    lede: 'Sample a temperature exactly once a second, and raise an alert above 8 °C.',
     idea: [
       'Vaccines and fresh food travel in a cold chain, where the usual upper limit is 8 °C. A monitor must take readings at a steady rate. If the loop uses `delay(1000)`, each pass takes one second plus the time spent working, and the readings slowly slip.',
       'A hardware timer counts on its own, whatever the program is doing. Here it counts one million ticks a second and calls a function every million ticks. That function only raises a flag, and the main loop does the work.',

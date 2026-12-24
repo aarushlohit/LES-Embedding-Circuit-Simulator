@@ -1,7 +1,0 @@
-# T08 analog render red run against 2b07b1d
-✖ model reference on D/Q elements is validated (1.083589ms)
-✖ model type is validated at runtime (0.227087ms)
-✖ unknown element kinds and missing fields are rejected, not rendered (0.134342ms)
-✖ analysis kind and numbers are validated at runtime (0.119295ms)
-✔ a valid netlist still renders (0.293261ms)
-ℹ pass 1

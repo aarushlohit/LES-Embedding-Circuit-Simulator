@@ -18,7 +18,6 @@ export function pulseEdgesNs(freqHz: number, horizonNs: number): number[] {
 }
 
 /** One HDL input change at `tNs` (absolute): a rising clock edge and/or a new reset level. */
-export type HdlInput = { tNs: number; clk?: true; rst?: 0 | 1 };
 export function counterTrace(edgesNs: number[], horizonNs: number, resets: { tNs: number; level: 0 | 1 }[] = []): HdlTrace {
   const dir = mkdtempSync(join(tmpdir(), 'les-cosim-'));
   try {

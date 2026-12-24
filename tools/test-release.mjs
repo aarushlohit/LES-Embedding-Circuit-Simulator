@@ -91,7 +91,7 @@ const networkUnrun = unrun.filter((u) => u.lane === 'network');
 const releaseMissing = [];
 if (!FULL) releaseMissing.push('desktop E2E and locale matrix for this revision (run `npm run test:release -- --full`)');
 if (networkUnrun.length) releaseMissing.push(`${networkUnrun.length} online-provisioning test(s) not run (LES_TEST_NETWORK=1 lane)`);
-releaseMissing.push('signed installer / updater evidence (see docs/validation/capability-matrix.md; not produced locally)');
+releaseMissing.push('signed installer / updater evidence (not produced locally)');
 summary.releaseEligible = false; summary.releaseMissing = releaseMissing; summary.problems = problems;
 writeFileSync(join(ROOT, 'docs/validation/test-results.json'), JSON.stringify(summary, null, 2) + '\n');
 console.log(`\nLOCAL GATE: node ${summary.node.passed}/${summary.node.total} passed, ${summary.node.skipped} skipped, ${summary.node.failed} failed across ${files.length} files; ` +

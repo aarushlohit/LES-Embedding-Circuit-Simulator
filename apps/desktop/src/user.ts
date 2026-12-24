@@ -26,6 +26,6 @@ export function loadSession(s: Store): User | null {
     return { name, provider: u.provider, email: typeof u.email === 'string' ? u.email : null, cls: u.cls };
   } catch { return null; }
 }
-/** Sign out: the next person is asked for their name and batch again. */
+/** Log out: the next person is asked for their name and batch again. */
 export const clearSession = (s: Store) => { try { s.removeItem(SKEY); s.removeItem(CKEY); s.removeItem(KEY); } catch { /* nothing stored */ } };
 export const greeting = (u: User) => `Welcome, ${u.name}!`;

@@ -1,6 +1,0 @@
-# T12 red evidence: old les-motor API at 8d5c446, program docs/review/evidence/red/T12-motor-red.rs
-X-M1 Coulomb breakaway, one 1 s step: omega(1) = 0.500000 (piecewise analytic 0.042285)
-X-M1 Coulomb breakaway, dt = 1 ms:   omega(1) = 0.042405
-X-M1 steady state Kt=0,b=1: (NaN, -0.1) (finite physical solution exists)
-X-M1 R=1000 L=1mH dt=10us: i = -2.4507493639185676e243 A (analytic 9.99955e-4), no error raised
-C-M3 desktop pump, load 0.3 N*m (allowed by UI), duty 191: rpm = -532.0 (pump driven backwards)

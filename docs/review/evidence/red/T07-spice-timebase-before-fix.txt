@@ -1,7 +1,0 @@
-# T07 red run against 5e10358 (unfixed engines/analog toSamples)
-✖ tau = 1 ps: conversion is refused with a resolution diagnostic instead of collapsing 5008 instants onto t = 0 (34.96117ms)
-✖ tau = 1 µs: 12 colliding instants and 0.5 ns shifts are refused, not rounded (31.892106ms)
-✔ tau = 1 ms: representable run converts with strictly increasing exact timestamps (31.829929ms)
-ℹ pass 1
-ℹ fail 2
-ℹ skipped 0

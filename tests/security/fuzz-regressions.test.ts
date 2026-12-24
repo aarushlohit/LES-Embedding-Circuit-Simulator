@@ -1,5 +1,4 @@
-// Named regressions for defects found by the security fuzzers (tests/security/*-fuzz.test.ts). Failing inputs before the fix are
-// recorded in docs/review/evidence/red/SEC-fuzz-before-fix.txt. Created by AarushLohit.
+// Named regressions for defects found by the security fuzzers (tests/security/*-fuzz.test.ts). Created by AarushLohit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseVcd, vcdToTelemetry, VcdError } from '../../engines/vhdl/vcd.ts';

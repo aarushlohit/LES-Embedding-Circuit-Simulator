@@ -1,6 +1,6 @@
 // Builds a signed offline bundle from archives that match tools/deps.lock.json. Created by AarushLohit.
 // usage: node tools/make-offline-bundle.mjs <dir-with-archives> <out-dir> [--keygen]   (private key: $LES_SIGNING_KEY or ~/.local/share/les-dev/signing/bundle.key.pem)
-// The key is a DEVELOPMENT key kept outside the repository; a release identity is an owner decision (docs/validation/capability-matrix.md).
+// The key is a DEVELOPMENT key kept outside the repository; a release identity is an owner decision.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
 import { createHash, generateKeyPairSync, createPrivateKey, createPublicKey, sign } from 'node:crypto';
 import { homedir } from 'node:os';

@@ -18,7 +18,6 @@ export function mean(x: readonly number[]): number {
   let s = 0, c = 0; for (const v of x) { const y = v - c; const t = s + y; c = t - s - y; s = t; } return s / x.length;
 }
 export function centeredRms(x: readonly number[]): number { const m = mean(x); return Math.sqrt(mean(x.map((v) => (v - m) ** 2))); }
-export function peakAbs(x: readonly number[]): number { return x.reduce((a, v) => Math.max(a, Math.abs(v)), 0); }
 
 /** Non-overlapping blocks; a trailing partial block is reported, not silently padded. */
 export function blocks(raw: readonly number[], n = WINDOW): { windows: number[][]; leftover: number } {

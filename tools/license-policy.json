@@ -1,5 +1,5 @@
 {
-  "_comment": "T11 license policy for SHIPPED components. 'permissive' licenses are acceptable with notice reproduction. Anything else must be listed in 'reviewed' with a recorded decision; tools/license-inventory.mjs --check fails otherwise. Decisions here are engineering reviews, not legal opinions; see docs/legal/LICENSING_REVIEW.md. Created by AarushLohit.",
+  "_comment": "T11 license policy for SHIPPED components. 'permissive' licenses are acceptable with notice reproduction. Anything else must be listed in 'reviewed' with a recorded decision; tools/license-inventory.mjs --check fails otherwise. Decisions here are engineering reviews, not legal opinions. Created by AarushLohit.",
   "permissive": [
     "MIT",
     "MIT-0",
@@ -58,7 +58,7 @@
     {
       "ecosystem": "firmware",
       "name": "avr-libc (crt startup code in bundled blink.hex)",
-      "version": "from les-dev sysroot (see docs/validation/toolchains.md)",
+      "version": "from les-dev sysroot",
       "license": "BSD-3-Clause",
       "purl": "pkg:generic/avr-libc"
     },

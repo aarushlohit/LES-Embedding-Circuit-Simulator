@@ -8,10 +8,9 @@ import { importWokwi, LIMITS } from '../../../packages/circuit/index.ts';
 import { CONTRACT_REVISION, QUALITIES, validateSample } from '../../../packages/protocol/index.ts';
 import { CHANNEL_LABELS } from '../src/sources/channels.ts';
 
-const blueprint = readFileSync(new URL('../../../LES_MASTER_BLUEPRINT.md', import.meta.url), 'utf8');
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
-// The prompt sentence exactly as the blueprint states it (between the curly quotes after "Prompt:").
-const bpSentence = (() => { const m = /Prompt: “([^”]+)”/.exec(blueprint); assert.ok(m, 'blueprint §16 prompt not found'); return m[1]; })();
+// The specification's prompt sentence (§16), word for word. It is a fixed requirement: change it here only if the specification changes.
+const bpSentence = 'Generate a project for Lohit Embedded Studio, Created by AarushLohit, using only the supplied versioned schemas and supported registry. Include required files, relative paths, valid pins, firmware, graph channels and reproducible instructions. Do not invent support or include host scripts/executables. Request missing context and validate against supplied schemas.';
 
 test('prompt contains the blueprint §16 sentence verbatim and the attribution', () => {
   assert.equal(H.BLUEPRINT_PROMPT, bpSentence);

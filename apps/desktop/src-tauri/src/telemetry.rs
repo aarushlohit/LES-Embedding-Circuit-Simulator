@@ -1,4 +1,4 @@
-// Optional class-activity sync to the institution's own server (see server/README.md). The endpoint and ingest key come ONLY from the packaged
+// Optional class-activity sync to the institution's own server. The endpoint and ingest key come ONLY from the packaged
 // `telemetry.json` (empty by default = feature off), never from the web view, so the UI cannot redirect uploads. The payload is activity metadata
 // (name, class, practicum numbers, event types, register number on record export): never source code, circuits or measurements. Created by AarushLohit.
 use std::time::Duration;

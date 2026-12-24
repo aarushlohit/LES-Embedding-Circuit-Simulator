@@ -1,5 +1,5 @@
 # Source this to use the private dev toolchains (no root install). Created for LES development only;
-# this is NOT a distribution mechanism. See docs/validation/toolchains.md.
+# this is NOT a distribution mechanism.
 L="$HOME/.local/share/les-dev"; S="$L/sysroot"
 export PATH="$L/bin:$S/usr/bin:$(ls -d $L/qemu-esp/qemu/bin 2>/dev/null):$PATH"
 export LD_LIBRARY_PATH="$S/usr/lib/x86_64-linux-gnu:$S/usr/lib/x86_64-linux-gnu/ngspice${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"

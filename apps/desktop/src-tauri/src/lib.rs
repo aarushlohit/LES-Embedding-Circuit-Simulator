@@ -1,6 +1,6 @@
 //! Lohit Embedded Studio desktop host. Created by AarushLohit.
 //!
-//! Security posture (see docs/threat-model.md):
+//! Security posture:
 //! - Only the typed commands below are exposed. No shell/fs/http plugins.
 //! - External tools come from a fixed allowlist, take only Rust-built arguments, run on BUNDLED
 //!   fixtures inside a fresh temp dir, with a timeout and kill. Student code is never compiled or run

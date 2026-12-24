@@ -7,7 +7,7 @@ import { Simulation } from '../sim.ts';
 import { compileWasm, haveToolchain } from '../../../engines/wasm/index.ts';
 import { exampleById } from '../../../apps/desktop/src/examples.ts';
 
-const skip = haveToolchain() ? false : 'WebAssembly toolchain missing (see docs/validation/wasm-api.md)';
+const skip = haveToolchain() ? false : 'WebAssembly toolchain missing';
 const cache = new Map<string, WebAssembly.Module>();
 export function mod(src: string): WebAssembly.Module { let m = cache.get(src); if (!m) { const b = compileWasm([{ name: 'sketch.ino', content: src }]); assert.ok(b.ok, `compile failed: ${b.raw.slice(0, 800)}`); m = new WebAssembly.Module(b.wasm!); cache.set(src, m); } return m; }
 export function circuitOf(id: string, mutate?: (c: any) => void) { const ex = exampleById(id); const j = JSON.parse(JSON.stringify(ex.circuit)); mutate?.(j); const r = importWokwi(JSON.stringify(j)); assert.ok(r.ok, JSON.stringify(r.ok ? [] : r.diagnostics)); return r.circuit; }

@@ -62,7 +62,7 @@ test('malformed or unsupported input is rejected with a diagnostic, never skippe
 const ghdl = spawnSync('ghdl', ['--version'], { encoding: 'utf8' });
 test('real GHDL 5 fixture: std_logic U/H/L, signed and integer survive conversion', { skip: ghdl.status !== 0 && 'ghdl not on PATH' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'les-vcd-'));
-  copyFileSync(new URL('../../../docs/review/repro/vcd_std_logic_probe.vhd', import.meta.url), join(dir, 'u.vhd'));
+  copyFileSync(new URL('./fixtures/std_logic_probe.vhd', import.meta.url), join(dir, 'u.vhd'));
   for (const a of [['-a', '--std=08', 'u.vhd'], ['-e', '--std=08', 'u_tb'], ['-r', '--std=08', 'u_tb', '--vcd=u.vcd', '--stop-time=5ns']])
     assert.equal(spawnSync('ghdl', a, { cwd: dir }).status, 0, a.join(' '));
   const ss = conv(readFileSync(join(dir, 'u.vcd'), 'utf8'), { signed: ['u_tb.n'] });
