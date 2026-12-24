@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: c
         uses: actions/cache@v4
-        with: { path: avr-win64, key: "avr-win64-${{ hashFiles('tools/build-avr-win64.sh', 'tools/avr-win64.sources') }}" }
+        with: { path: avr-win64, key: "avr-win64-${{ hashFiles('tools/build-avr-win64.sh', 'tools/avr-win64.sources', 'tools/avr-win64-nul.patch') }}" }
       - if: steps.c.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix bison flex

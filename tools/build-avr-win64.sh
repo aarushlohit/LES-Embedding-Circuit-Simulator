@@ -16,7 +16,7 @@ tar xf "$(get "$TC_URL" "$TC_SHA")" -C src; P=$(echo src/toolchain-avr-*)
 tar xf "$(get "$BINUTILS_URL" "$BINUTILS_SHA")" -C src; tar xf "$(get "$GCC_URL" "$GCC_SHA")" -C src
 for l in gmp mpfr mpc; do u=${l^^}_URL; s=${l^^}_SHA; tar xf "$(get "${!u}" "${!s}")" -C src; done
 (cd src/binutils && for p in ../../"$P"/binutils-patches/*.patch; do patch -s -p1 < "$p"; done)
-mv src/gcc-7.3.0 src/gcc; (cd src/gcc && patch -s -p1 < ../../"$P"/avr-gcc-patches/atmel-patches-gcc.7.3.0-arduino2.patch)
+mv src/gcc-7.3.0 src/gcc; (cd src/gcc && patch -s -p1 < ../../"$P"/avr-gcc-patches/atmel-patches-gcc.7.3.0-arduino2.patch && patch -s -p1 < "$HERE/avr-win64-nul.patch")
 for l in gmp mpfr mpc; do mv src/$l-* src/gcc/$l; done
 find src -name '*.info' -exec touch {} +; find src \( -name configure -o -name 'config.in' -o -name 'config.h.in' -o -name Makefile.in -o -name aclocal.m4 \) -exec touch {} + # shipped generated files are current
 # ASLR: --dynamicbase needs relocations, which --nxcompat/--high-entropy-va builds keep
