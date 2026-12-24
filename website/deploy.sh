@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 node --test tests/website/website.test.ts >/dev/null || { echo 'Site tests failed; nothing was published.' >&2; exit 1; }
 node website/build.mjs
-url=$(git remote get-url origin); name=$(git config user.name); mail=$(git config user.email); work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+url=$(git remote get-url origin); name=$(git log -1 --format=%an); mail=$(git log -1 --format=%ae); work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 git init -q -b gh-pages "$work"; cd "$work"; git remote add origin "$url"
 git config credential.helper ''; git config --add credential.helper '!gh auth git-credential'
 if git ls-remote --exit-code origin gh-pages >/dev/null; then git fetch -q --depth 1 origin gh-pages; git reset -q --soft FETCH_HEAD; fi
