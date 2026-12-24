@@ -28,7 +28,7 @@ jobs:
         with: { path: avr-win64, key: "avr-win64-${{ hashFiles('tools/build-avr-win64.sh', 'tools/avr-win64.sources') }}" }
       - if: steps.c.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix bison flex texinfo gcc-avr
+          sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix bison flex
           tools/build-avr-win64.sh "$RUNNER_TEMP/avr" avr-win64
       - uses: actions/upload-artifact@v4
         with: { name: avr-win64, path: avr-win64, if-no-files-found: error }
@@ -81,9 +81,13 @@ jobs:
         shell: bash
         env: { LES_REQUIRE_SANDBOX: '1', RUST_BACKTRACE: '1' }
         run: |
+          node tools/export-practicum-sketches.mjs "$RUNNER_TEMP/sketches"
+          export LES_SKETCHES="$(cygpath -w "$RUNNER_TEMP/sketches")" LES_SKETCHES_OUT="$(cygpath -w "$RUNNER_TEMP/builds.sha256")"
           cd apps/desktop/src-tauri && set -o pipefail
           cargo test --lib -- --nocapture --test-threads=4 2>&1 | tee "$RUNNER_TEMP/rust.log"
           echo "tests that did not run:"; grep LES-UNRUN "$RUNNER_TEMP/rust.log" || echo none
+          echo "every practicum sketch must build into exactly the same firmware as on Linux:"
+          diff --strip-trailing-cr ../../../tests/reference/practicum-builds.sha256 "$RUNNER_TEMP/builds.sha256" && echo identical
       - name: Self-test (every packed tool through the app's own code)
         if: always()
         shell: bash

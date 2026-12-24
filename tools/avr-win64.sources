@@ -11,3 +11,6 @@ MPFR_URL=https://mirrors.kernel.org/gnu/mpfr/mpfr-3.1.6.tar.xz
 MPFR_SHA=7a62ac1a04408614fccdc506e4844b10cf0ad2c2b1677097f8f35d3a1344a950
 MPC_URL=https://mirrors.kernel.org/gnu/mpc/mpc-1.1.0.tar.gz
 MPC_SHA=6985c538143c1208dcb1ac42cedad6ff52e267b47e5f970183a3e75125b43c2e
+# Arduino's own Linux build: used while configuring, so the compiler detects the same assembler and linker features as the original. Not shipped.
+REF_URL=https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-pc-linux-gnu.tar.bz2
+REF_SHA=bd8c37f6952a2130ac9ee32c53f6a660feb79bee8353c8e289eb60fdcefed91e

@@ -147,3 +147,29 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running Lohit Embedded Studio");
 }
+
+#[cfg(test)]
+mod practicum_sketches {
+    use sha2::Digest;
+    /// LES_SKETCHES: folder from tools/export-practicum-sketches.mjs. Compiles each one exactly as the app does and writes `<name> <sha256>` lines to
+    /// LES_SKETCHES_OUT, so CI can compare Windows with Linux.
+    #[test]
+    fn every_practicum_sketch_compiles() {
+        let Some(dir) = std::env::var_os("LES_SKETCHES") else { return crate::tools::unrun("every_practicum_sketch_compiles", "LES_SKETCHES not set") };
+        let mut names: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect(); names.sort();
+        let (mut out, mut bad) = (String::new(), Vec::new());
+        for d in &names {
+            let name = d.file_name().unwrap().to_string_lossy().to_string();
+            let files: Vec<_> = std::fs::read_dir(d).unwrap().map(|f| f.unwrap().path()).map(|f| crate::wasm_compile::SourceFile { name: f.file_name().unwrap().to_string_lossy().into(), content: std::fs::read_to_string(&f).unwrap() }).collect();
+            let t = std::time::Instant::now();
+            let r = if name.ends_with("avr") { crate::avr_compile::compile_with(crate::avr_compile::cli().as_deref(), &files).map(|b| (b.ok, b.hex.replace('\r', ""), format!("{:?} {}", b.diagnostics, b.raw))) }
+                else { crate::wasm_compile::compile_with(crate::wasm_compile::root().as_deref(), crate::wasm_compile::clang().as_deref(), &files).map(|b| (b.ok, b.wasm_b64, format!("{:?} {}", b.diagnostics, b.raw))) };
+            match r {
+                Ok((true, code, _)) if !code.is_empty() => { out += &format!("{name} {:x}\n", sha2::Sha256::digest(code.as_bytes())); println!("{name}: {} ms", t.elapsed().as_millis()); }
+                Ok((_, _, why)) | Err(why) => bad.push(format!("{name}: {why}")),
+            }
+        }
+        if let Some(p) = std::env::var_os("LES_SKETCHES_OUT") { std::fs::write(p, &out).unwrap(); }
+        assert!(bad.is_empty() && !names.is_empty(), "{}", bad.join("\n"));
+    }
+}
