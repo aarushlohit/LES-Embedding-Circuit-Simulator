@@ -67,6 +67,7 @@ if (FULL) {
   const out = mkdtempSync(join(tmpdir(), 'les-e2e-gate-'));
   e2e.push(step('desktop E2E (Xvfb)', 'node', ['tests/e2e/run-matrix.mjs', '1', out]));
   e2e.push(step('desktop lock + Word export E2E (Xvfb)', 'xvfb-run', ['-a', '-s', '-screen 0 1600x1000x24', 'env', '-u', 'WAYLAND_DISPLAY', 'GDK_BACKEND=x11', `LES_E2E_OUT=${join(out, 'lock-export')}`, 'node', 'tests/e2e/lock-export.e2e.mjs']));
+  e2e.push(step('every practicum in the app E2E (Xvfb)', 'xvfb-run', ['-a', '-s', '-screen 0 1600x1000x24', 'env', '-u', 'WAYLAND_DISPLAY', 'GDK_BACKEND=x11', `LES_E2E_OUT=${join(out, 'practicums')}`, 'node', 'tests/e2e/practicums.e2e.mjs']));
   e2e.push({ ...step('locale matrix x3', 'node', ['tests/e2e/run-matrix.mjs', '3']), locale: true });
 }
 const unchanged = initialKey === evidenceKey();

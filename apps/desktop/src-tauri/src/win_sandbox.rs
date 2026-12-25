@@ -21,8 +21,6 @@ use windows_sys::Win32::System::Threading::{CreateProcessW, DeleteProcThreadAttr
 const JOB_MEMORY: usize = 3 * 1024 * 1024 * 1024;
 const JOB_PROCESSES: u32 = 64;
 const CONTAINER: &str = "LohitEmbeddedStudio.Compiler";
-#[cfg(test)]
-static MITIGATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0); // probe only
 const READ_EXECUTE: u32 = 0x0012_00A9; // FILE_GENERIC_READ | FILE_GENERIC_EXECUTE
 const MODIFY: u32 = 0x0013_01BF; // read, write, execute, delete; not "change permissions" or "take ownership"
 const INHERIT: u32 = 3; // OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE
@@ -156,15 +154,11 @@ pub fn run(s: Spec) -> Result<Outcome, String> {
     let mut pi = PROCESS_INFORMATION::default();
     // SAFETY: the attribute list is initialised before use and deleted after CreateProcessW; caps, handles, env and the strings outlive the call.
     let started = unsafe {
-        let mut size = 0usize; InitializeProcThreadAttributeList(null_mut(), 3, 0, &mut size);
+        let mut size = 0usize; InitializeProcThreadAttributeList(null_mut(), 2, 0, &mut size);
         let mut buf = vec![0usize; size.div_ceil(size_of::<usize>())]; let list = buf.as_mut_ptr().cast();
-        if InitializeProcThreadAttributeList(list, 3, 0, &mut size) == 0 { return Err(last("process attributes")); }
+        if InitializeProcThreadAttributeList(list, 2, 0, &mut size) == 0 { return Err(last("process attributes")); }
         let set = UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES as usize, (&raw const caps).cast(), size_of_val(&caps), null_mut(), null()) != 0
             && UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize, handles.as_ptr().cast(), size_of_val(&handles), null_mut(), null()) != 0;
-        #[cfg(test)]
-        let mit = MITIGATION.load(std::sync::atomic::Ordering::Relaxed);
-        #[cfg(test)]
-        let set = set && (mit == 0 || UpdateProcThreadAttribute(list, 0, 0x20007, (&raw const mit).cast(), 8, null_mut(), null()) != 0);
         let mut si = STARTUPINFOEXW::default(); si.StartupInfo.cb = size_of::<STARTUPINFOEXW>() as u32; si.lpAttributeList = list;
         si.StartupInfo.dwFlags = STARTF_USESTDHANDLES; si.StartupInfo.hStdInput = handles[0]; si.StartupInfo.hStdOutput = handles[1]; si.StartupInfo.hStdError = handles[2];
         let r = if set && CreateProcessW(app.as_ptr(), line.as_mut_ptr(), null(), null(), 1, EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW | CREATE_SUSPENDED, env.as_ptr().cast(), cwd.as_ptr(), (&raw const si).cast(), &mut pi) != 0 { Ok(()) } else { Err(last(&format!("could not start {}", s.bin.display()))) };
@@ -244,53 +238,5 @@ mod tests {
         assert!(r.is_err() && t.elapsed() < Duration::from_secs(10), "{r:?}");
         let n = std::fs::metadata(&beat).expect("the background process must have run").len();
         std::thread::sleep(Duration::from_millis(700)); assert_eq!(std::fs::metadata(&beat).unwrap().len(), n, "a background process survived");
-    }
-
-    /// Not a check: prints how the real tools behave in the sandbox, for the Windows CI log. Run with `--ignored`.
-    #[test]
-    #[ignore]
-    fn probe() {
-        let Some(root) = crate::deps::bundled_root() else { return };
-        let t = root.display().to_string();
-        let go = |name: &str, script: &str| {
-            let d = TempDir::new("José K").unwrap(); let j = d.path();
-            std::fs::create_dir(j.join("sketch")).unwrap();
-            std::fs::write(j.join("sketch/sketch.ino"), "#include <Servo.h>\nServo s;\nvoid setup(){ s.attach(9); go(); }\nvoid loop(){ Serial.println(analogRead(0)*1.5); }\nvoid go(){ Serial.begin(9600); }\n").unwrap();
-            std::fs::write(j.join("t.bat"), format!("@echo off\r\n{}\r\n", script.replace("{T}", &t).replace('\n', "\r\n"))).unwrap();
-            let r = run_confined(&sys("cmd.exe"), &["/d", "/c", "t.bat"], j, Duration::from_secs(60), None, &Confine { ro: vec![root.clone()], rw: j });
-            println!("PROBE {name}: {}", match r { Ok((ok, o)) => format!("ok={ok}\n{}", o.chars().take(2500).collect::<String>()), Err(e) => e });
-        };
-        go("env", "echo TEMP=%TEMP%\necho LOCAL=%LOCALAPPDATA%\necho PROFILE=%USERPROFILE%\nif exist \"%TEMP%\\\" (echo temp exists) else (echo temp MISSING)\necho x>\"%TEMP%\\w.txt\" && echo temp writable\necho -- root\ndir /b C:\\\necho -- pf\ndir /b \"C:\\Program Files\" | find /c \" \"\necho -- tools\ndir /b \"{T}\"\necho -- packages\ndir /b \"{T}\\arduino15\\packages\"");
-        let cli = "\"{T}\\arduino-cli\\arduino-cli.exe\" compile --fqbn arduino:avr:uno --build-path";
-        go("cli-absolute", &format!("set ARDUINO_DIRECTORIES_DATA={{T}}\\arduino15\nset ARDUINO_DIRECTORIES_USER={{T}}\\arduino-user\n{cli} build sketch"));
-        go("cli-relative-data", &format!("set J=%CD%\ncd /d \"{{T}}\"\nset ARDUINO_DIRECTORIES_DATA=arduino15\nset ARDUINO_DIRECTORIES_USER=arduino-user\n{cli} \"%J%\\build\" \"%J%\\sketch\""));
-        go("cli-drive-data", &format!("dir /b L:\\\nset ARDUINO_DIRECTORIES_DATA=L:\\arduino15\nset ARDUINO_DIRECTORIES_USER=L:\\arduino-user\nset ARDUINO_DIRECTORIES_DOWNLOADS=%CD%\\dl\n{cli} build sketch"));
-        go("avr-gcc", "for /d %%g in (\"{T}\\arduino15\\packages\\arduino\\tools\\avr-gcc\\*\") do set G=%%~g\necho int main(){for(;;);}>a.cpp\nmkdir tmp\nset TEMP=%CD%\\tmp\nset TMP=%CD%\\tmp\n\"%G%\\bin\\avr-g++\" -Os -flto -mmcu=atmega328p -c a.cpp -o a.o\necho compile %errorlevel%\n\"%G%\\bin\\avr-gcc\" -Os -flto -fuse-linker-plugin -Wl,--gc-sections -mmcu=atmega328p -o a.elf a.o -lm\necho link %errorlevel%\n\"%G%\\bin\\avr-objcopy\" -O ihex -R .eeprom a.elf a.hex\ntype a.hex");
-        for m in [0x200u64, 0x20200, 0x220200] { // force-relocate off; + bottom-up ASLR off; + high-entropy ASLR off
-            MITIGATION.store(m, std::sync::atomic::Ordering::Relaxed);
-            go(&format!("avr mitigation {m:#x}"), "for /d %%g in (\"{T}\\arduino15\\packages\\arduino\\tools\\avr-gcc\\*\") do set G=%%~g\n\"%G%\\bin\\avr-g++\" --version\n\"%G%\\bin\\avr-objcopy\" --version\nC:\\Windows\\SysWOW64\\cmd.exe /d /c echo 32-bit cmd runs");
-        }
-        MITIGATION.store(0, std::sync::atomic::Ordering::Relaxed);
-        go("ctags", "for /r \"{T}\\arduino15\\packages\\builtin\" %%f in (ctags.exe) do if exist \"%%f\" \"%%f\" -u --language-force=c++ -f - --c++-kinds=svpf --fields=KSTtzns --line-directives sketch\\sketch.ino");
-
-        let q = root.join("qemu/qemu-system-arm.exe"); let elf = crate::arm_run::fw_dir().join("exp09.elf");
-        for (name, extra, wait, keep) in [
-            ("stdio-0.5s", vec!["-monitor", "stdio"], 500u64, false), ("stdio-4s", vec!["-monitor", "stdio"], 4000, false), ("stdio-4s-stdin-open", vec!["-monitor", "stdio"], 4000, true),
-            ("tcp", vec!["-monitor", "tcp:127.0.0.1:45991,server=on,wait=off"], 3000, true),
-        ] {
-            use std::{io::{Read, Write}, process::{Command, Stdio}};
-            let d = TempDir::new("q").unwrap(); std::fs::copy(&elf, d.path().join("e.elf")).unwrap(); let t0 = Instant::now();
-            let log = |n: &str| std::fs::File::create(d.path().join(n)).unwrap();
-            let mut c = Command::new(&q).args(["-M", "versatilepb", "-cpu", "arm926", "-display", "none", "-serial", "none", "-kernel", "e.elf"]).args(&extra).current_dir(d.path())
-                .stdin(Stdio::piped()).stdout(log("o")).stderr(log("e")).spawn().unwrap();
-            let mut w = c.stdin.take(); std::thread::sleep(Duration::from_millis(wait)); let cmds = b"stop\ninfo registers\nquit\n"; let mut net = String::new();
-            if name == "tcp" {
-                match std::net::TcpStream::connect("127.0.0.1:45991") { Ok(mut s) => { let _ = s.set_read_timeout(Some(Duration::from_secs(4))); let _ = s.write_all(cmds); let mut b = Vec::new(); let _ = s.read_to_end(&mut b); net = String::from_utf8_lossy(&b).into(); } Err(e) => net = e.to_string() }
-            } else { let _ = w.as_mut().unwrap().write_all(cmds); if !keep { w = None; } }
-            let mut code = None; for _ in 0..50 { if let Some(s) = c.try_wait().unwrap() { code = Some(s); break; } std::thread::sleep(Duration::from_millis(100)); }
-            let ms = t0.elapsed().as_millis(); let _ = c.kill(); let _ = c.wait(); drop(w);
-            let rd = |n: &str| String::from_utf8_lossy(&std::fs::read(d.path().join(n)).unwrap_or_default()).chars().take(900).collect::<String>();
-            println!("PROBE qemu {name}: exit={code:?} {ms}ms\nOUT {}\nERR {}\nNET {}", rd("o"), rd("e"), net.chars().take(900).collect::<String>());
-        }
     }
 }
