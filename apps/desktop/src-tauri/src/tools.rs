@@ -45,7 +45,7 @@ impl TempDir {
                     return Ok(Self(p));
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(e) => return Err(e),
+                Err(e) => return Err(std::io::Error::new(e.kind(), format!("cannot create a temporary folder in {}: {e}", std::env::temp_dir().display()))),
             }
         }
         Err(std::io::Error::other("could not create a private temp directory"))

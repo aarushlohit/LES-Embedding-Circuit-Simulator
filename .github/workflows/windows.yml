@@ -190,22 +190,7 @@ jobs:
       - name: install it, then run every tool as an ordinary user, offline, with nothing else on PATH
         shell: pwsh
         run: |
-          $msi = (Get-ChildItem dist -Filter *.msi).FullName; $t = Get-Date
-          $p = Start-Process msiexec -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart', '/l*v', 'install.log' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 60; throw "msiexec failed ($($p.ExitCode))" }
-          "installed in $([int]((Get-Date) - $t).TotalSeconds) s"
-          $dir = "$env:ProgramFiles\Lohit Embedded Studio"; $exe = "$dir\lohit-studio.exe"; if (-not (Test-Path $exe)) { throw 'not installed' }
-          "size on disk: $([int]((Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)) MB"
-          Get-ChildItem $dir -Recurse -Filter *.exe | ForEach-Object { New-NetFirewallRule -DisplayName "LES test $($_.Name)" -Direction Outbound -Action Block -Program $_.FullName | Out-Null }
-          Set-NetFirewallProfile -All -Enabled True
-          $pw = ConvertTo-SecureString "Les-$([guid]::NewGuid())" -AsPlainText -Force; New-LocalUser student -Password $pw | Out-Null; Add-LocalGroupMember Users student
-          $out = 'C:\Users\Public\les-self-test'; New-Item $out -ItemType Directory -Force | Out-Null; icacls $out /grant 'Users:(OI)(CI)M' | Out-Null
-          # a bare environment: only what Windows itself provides
-          Set-Content "$out\run.cmd" "@echo off`r`nset PATH=%SystemRoot%\System32;%SystemRoot%`r`nfor /f `"tokens=1 delims==`" %%v in ('set LES_ 2^>nul') do set %%v=`r`n`"$exe`" --self-test `"$out\self-test.json`"`r`necho %errorlevel%>`"$out\code.txt`"`r`n"
-          $cred = New-Object System.Management.Automation.PSCredential 'student', $pw
-          Start-Process "$env:SystemRoot\System32\cmd.exe" -ArgumentList '/d', '/c', "$out\run.cmd" -Credential $cred -LoadUserProfile -WorkingDirectory $out -Wait
-          Get-Content "$out\self-test.json"; Copy-Item "$out\self-test.json" .
-          if ((Get-Content "$out\code.txt").Trim() -ne '0') { throw 'a packed tool failed' }
+          tools/test-installed-msi.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: les-windows-msi-full, path: "dist/\nself-test.json\ninstall.log", if-no-files-found: warn, compression-level: 0 }
@@ -256,6 +241,19 @@ jobs:
         if: always()
         with: { name: e2e-windows, path: "${{ runner.temp }}/e2e-*", if-no-files-found: warn }
 
+  # Quick check ([e2e-probe] commits): test the MSI of an earlier run again without building it.
+  msi-retest:
+    if: contains(github.event.head_commit.message, '[e2e-probe]')
+    runs-on: windows-latest
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: les-windows-msi-full, run-id: 51688643090, github-token: "${{ github.token }}", path: old }
+      - shell: pwsh
+        run: |
+          Move-Item old/dist dist; tools/test-installed-msi.ps1
+
   # Diagnosis only ([e2e-probe] commits): why Edge's driver does or does not get a session with the app.
   e2e-probe:
     needs: [firmware]
@@ -273,15 +271,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: arm-firmware, path: engines/arm/fw/build }
       - shell: bash
-        run: npm ci && cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml && node tools/license-inventory.mjs | head -1; node tests/e2e/build-e2e-app.mjs
+        run: npm ci && cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml && node tools/license-inventory.mjs | head -1; node tests/e2e/build-e2e-app.mjs; cargo install tauri-driver --locked
       - name: Edge driver for the installed WebView2
         shell: pwsh
         run: |
           $k = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'; $v = (Get-ItemProperty $k).pv; "WebView2 $v"
           Invoke-WebRequest "https://msedgedriver.microsoft.com/$v/edgedriver_win64.zip" -OutFile d.zip; Expand-Archive d.zip "$env:RUNNER_TEMP\edgedriver"
           "LES_EDGE_DRIVER=$env:RUNNER_TEMP\edgedriver\msedgedriver.exe" >> $env:GITHUB_ENV
-      - shell: bash
-        run: node tests/e2e/win-session-probe.mjs
       - if: always()
         shell: bash
         env: { LES_E2E_REAL_PROFILE: '1' }
