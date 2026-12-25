@@ -1,0 +1,10 @@
+# Source of the other GPL and LGPL programs in the Windows installer (attached to every release).
+ACLI_URL=https://github.com/arduino/arduino-cli/archive/refs/tags/v1.6.0.tar.gz
+ACLI_SHA=d513a9fbac5a30e63dde600d3e44e3376d68a7e2c11e9c692c1afa9b479479b4
+UNICORN_URL=https://github.com/unicorn-engine/unicorn/archive/refs/tags/2.1.4.tar.gz
+UNICORN_SHA=ea8863f095a0136388694e5a6063afd9bb7650e30243dd6251af59c5ce5601f4
+GHDL_URL=https://github.com/ghdl/ghdl/archive/refs/tags/v6.1.0.tar.gz
+GHDL_SHA=23af8b19f0e6e6a88229abd3714f4444ba89b18de46610833870dc0a6dcddce9
+# sndfile.dll beside ngspice (LGPL)
+SNDFILE_URL=https://github.com/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz
+SNDFILE_SHA=3799ca9924d3125038880367bf1468e53a1b7e3686a934f098b7e1d286cdb80e
