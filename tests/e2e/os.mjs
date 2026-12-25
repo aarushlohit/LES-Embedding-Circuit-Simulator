@@ -26,6 +26,8 @@ export function folders(OUT) {
 }
 /** tauri-driver arguments; on Windows it drives WebView2 through Edge's driver (LES_EDGE_DRIVER). */
 export const driverArgs = (port, native) => ['--port', String(port), '--native-port', String(native), ...(WIN && process.env.LES_EDGE_DRIVER ? ['--native-driver', process.env.LES_EDGE_DRIVER] : [])];
+/** Session options. On Windows Edge's driver gives the app a new empty profile at every start; a fixed one lets the suites check that LES remembers the student after a restart. */
+export const session = (OUT) => ({ capabilities: { alwaysMatch: { 'tauri:options': { application: APP, ...(WIN ? { webviewOptions: { userDataFolder: join(OUT, 'webview') } } : {}) } } } });
 export const inside = (p, dir) => { const r = relative(realpathSync(dir), realpathSync(p)); return !!r && !r.startsWith('..') && !isAbsolute(r); };
 export const findFiles = (dir, ext) => readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith(ext)).sort().join('\n');
 /** Kill the app under test without warning; returns how many processes died. */

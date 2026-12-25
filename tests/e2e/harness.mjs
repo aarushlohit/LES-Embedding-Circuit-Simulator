@@ -1,6 +1,6 @@
 // Shared WebDriver harness for the focused desktop E2E files (lock-export.e2e.mjs). Created by AarushLohit.
 // Same isolation as desktop.e2e.mjs: own HOME, XDG dirs and Downloads under LES_E2E_OUT, free ports, readiness predicates instead of sleeps.
-import { APP, CODES, folders, driverArgs } from './os.mjs';
+import { APP, CODES, folders, driverArgs, session } from './os.mjs';
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync, mkdtempSync, existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -46,7 +46,7 @@ export async function createHarness() {
   h.setSelect = (selector, value) => h.js(`const s=document.querySelector(arguments[0]); if(!s) return false; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,String(arguments[1])); s.dispatchEvent(new Event('change',{bubbles:true})); return true;`, selector, value);
   h.shot = async (name) => { try { writeFileSync(join(OUT, `${name}.png`), Buffer.from(await h.wd('GET', `/session/${h.sid}/screenshot`), 'base64')); } catch (e) { console.log(`  (screenshot ${name} unavailable: ${e.message})`); } };
   h.waitDriver = async () => { for (let i = 0; ; i++) { try { await fetch(`http://127.0.0.1:${PORT}/status`); return; } catch { if (i > 200 || driverExit) throw new Error(`tauri-driver did not start (${driverExit ?? 'timeout'})`); await sleep(50); } } };
-  h.open = async () => { h.sid = (await h.wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: E2E_APP } } } })).sessionId;
+  h.open = async () => { h.sid = (await h.wd('POST', '/session', session(OUT))).sessionId;
     await h.js(`window.__lesE2eErrors=[]; const push=(k,v)=>window.__lesE2eErrors.length<50&&window.__lesE2eErrors.push(k+': '+String(v).slice(0,300)); const ce=console.error; console.error=(...a)=>{ push('console.error', a.map(String).join(' ')); ce(...a); };
       addEventListener('error',(e)=>push('error',e.message)); addEventListener('unhandledrejection',(e)=>push('rejection',e.reason));`); };
   /** Closes the app window and starts it again on the same HOME (what a student does when restarting LES). */

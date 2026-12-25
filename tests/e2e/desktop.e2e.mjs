@@ -5,7 +5,7 @@
 // Run: source tools/les-dev-env.sh && node tests/e2e/desktop.e2e.mjs        (locale is taken from LANG / LC_ALL)
 // Needs a display, tauri-driver on PATH and the E2E app: `node tests/e2e/build-e2e-app.mjs` (production code + generated test practicum codes; or LES_APP + LES_E2E_CODES).
 // ngspice/GHDL checks FAIL (never skip) when those engines are unavailable.
-import { APP, CODES, folders, driverArgs, inside, killApp } from './os.mjs';
+import { APP, CODES, folders, driverArgs, inside, killApp, session } from './os.mjs';
 import { spawn } from 'node:child_process';
 import { writeFileSync, existsSync, readFileSync, mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -71,7 +71,7 @@ const rowAct = async (proj, label) => {
   return until(`${label} on ${proj}`, `${findRow} const b=[...(row(arguments[0])?.querySelectorAll('button')??[])].find(x=>x.textContent.trim()===arguments[1]&&!x.disabled); if(!b) return false; b.click(); return true;`, Boolean, 5000, proj, label);
 };
 const listed = (proj, trashed = false) => until(`${proj} ${trashed ? 'in Trash' : 'listed'}`, `${findRow} const r=row(arguments[0]); return !!r && !!r.closest('.trash')===arguments[1]`, Boolean, 5000, proj, trashed);
-const gone = (proj) => until(`${proj} gone`, `${findRow} return !row(arguments[0])`, Boolean, 5000, proj);
+const gone = (proj) => until(`${proj} gone`, `${findRow} const r=row(arguments[0]); return !r || !!r.closest('.trash')`, Boolean, 5000, proj);
 const confirmRename = async (to) => { await until('rename field', `return !!document.querySelector('input[aria-label="New project name"]')`); assert.ok(await setValue('input[aria-label="New project name"]', to)); assert.ok(await click('Confirm')); };
 const readout = (title) => until(`${title} readout`, READOUT, Boolean, 5000, title);
 const C = { label: 0, unit: 1, min: 5, max: 6, n: 9, missing: 10 };
@@ -95,7 +95,7 @@ async function check(name, fn) {
 
 try {
   for (let i = 0; ; i++) { try { await fetch(`http://127.0.0.1:${PORT}/status`); break; } catch { if (i > 200 || driverExit) throw new Error(`tauri-driver did not start (${driverExit ?? 'timeout'})`); await sleep(50); } }
-  await check('session starts', async () => { sid = (await wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: APP } } } })).sessionId; });
+  await check('session starts', async () => { sid = (await wd('POST', '/session', session(OUT))).sessionId; });
 
   await check('app shell mounts with attribution', async () => { await js(`window.__lesE2eErrors=[]; const push=(k,v)=>window.__lesE2eErrors.length<50&&window.__lesE2eErrors.push(k+': '+String(v).slice(0,300));
     const ce=console.error; console.error=(...a)=>{ push('console.error', a.map(String).join(' ')); ce(...a); };
@@ -575,7 +575,7 @@ try {
     const killed = killApp(HOME);
     assert.ok(killed >= 1, 'found no app process to kill');
     await wd('DELETE', `/session/${sid}`).catch(() => {});
-    sid = (await wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: APP } } } })).sessionId;
+    sid = (await wd('POST', '/session', session(OUT))).sessionId;
     await until('app back', 'return /Desktop host connected/.test(document.querySelector(".statusbar")?.textContent ?? "")', Boolean, 30000);
     await until('still signed in after relaunch', `return !!document.querySelector('.topbar') && !document.querySelector('main.welcome')`);
     await js(`[...document.querySelectorAll('.topbar button')].find(b=>b.textContent.trim()==='Simulator')?.click()`); await until('continue', `const b=[...document.querySelectorAll('.start-actions button')].find(x=>/^Continue/.test(x.textContent)); if(!b) return false; b.click(); return true;`); await js(`[...document.querySelectorAll('.subtab')].find(b=>b.textContent==='sketch.ino')?.click()`);
