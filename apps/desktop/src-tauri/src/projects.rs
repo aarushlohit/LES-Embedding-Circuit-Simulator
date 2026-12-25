@@ -508,6 +508,7 @@ mod winstore {
     }
     pub fn export_to(dir: &Path, file_name: &str, content: &[u8]) -> Result<PathBuf, String> {
         if file_name.is_empty() || file_name.contains(['/', '\\', ':', '\0']) || file_name.starts_with('.') || reserved(file_name.split('.').next().unwrap_or("")) { return Err("invalid export file name".into()); }
+        fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?; // the first export ever: LES-exports does not exist yet
         no_link(dir)?; let (stem, ext) = file_name.rsplit_once('.').unwrap_or((file_name, ""));
         for k in 1..=999 {
             let cand = if k == 1 { file_name.to_string() } else { format!("{stem}-{k}.{ext}") };
@@ -792,6 +793,12 @@ mod tests {
         assert_eq!(got["project.json"], got["tuning.json"]);
     }
 
+    #[test]
+    fn the_first_export_creates_its_folder() {
+        let d = crate::tools::TempDir::new("José K first").unwrap(); let dir = d.path().join("Downloads").join("LES-exports");
+        std::fs::create_dir(d.path().join("Downloads")).unwrap();
+        let p = export_to(&dir, "a.csv", b"1").unwrap(); assert_eq!(std::fs::read(&p).unwrap(), b"1"); assert!(p.starts_with(&dir));
+    }
     #[test]
     fn exports_never_overwrite_and_pick_the_next_free_name() {
         let d = crate::tools::TempDir::new("exp").unwrap();

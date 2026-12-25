@@ -13,7 +13,7 @@ Set-NetFirewallProfile -All -Enabled True
 $pw = ConvertTo-SecureString "Les-$([guid]::NewGuid())" -AsPlainText -Force; New-LocalUser student -Password $pw | Out-Null; Add-LocalGroupMember Users student
 $out = 'C:\Users\Public\les-self-test'; New-Item $out -ItemType Directory -Force | Out-Null; icacls $out /grant 'Users:(OI)(CI)M' | Out-Null
 # a bare environment: only what Windows itself provides
-Set-Content "$out\run.cmd" "@echo off`r`nwhoami >`"$out\env.txt`"`r`nset >>`"$out\env.txt`"`r`nset PATH=%SystemRoot%\System32;%SystemRoot%`r`nfor /f `"tokens=1 delims==`" %%v in ('set LES_ 2^>nul') do set %%v=`r`n`"$exe`" --self-test `"$out\self-test.json`"`r`necho %errorlevel%>`"$out\code.txt`"`r`n"
+Set-Content "$out\run.cmd" "@echo off`r`nwhoami >`"$out\env.txt`"`r`nset >>`"$out\env.txt`"`r`nset PATH=%SystemRoot%\System32;%SystemRoot%`r`nfor /f `"tokens=1 delims==`" %%v in ('set LES_ 2^>nul') do set %%v=`r`n`"$exe`" --self-test `"$out\self-test.json`"`r`n>`"$out\code.txt`" echo %errorlevel%`r`n"
 $cred = New-Object System.Management.Automation.PSCredential 'student', $pw
 Start-Process "$env:SystemRoot\System32\cmd.exe" -ArgumentList '/d', '/c', "$out\run.cmd" -Credential $cred -LoadUserProfile -UseNewEnvironment -WorkingDirectory $out -Wait
 "the student account:"; Get-Content "$out\env.txt" | Select-String "^(TEMP|TMP|LOCALAPPDATA|USERPROFILE|APPDATA|USERNAME)=|\\student$"

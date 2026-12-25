@@ -298,7 +298,9 @@ fn win_confined(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin:
         Some(root) => {
             let d = crate::win_drive::Drive::map(&root)?;
             bin = d.path(&bin); ro = ro.iter().map(|p| d.path(p)).collect();
-            for (k, v) in env.iter_mut().filter(|(k, _)| k.starts_with("ARDUINO_DIRECTORIES_")) { *v = if k.ends_with("DOWNLOADS") { cwd.join("downloads").into() } else { d.path(Path::new(v)).into() }; }
+            env.retain(|(k, _)| k != "ARDUINO_DIRECTORIES_DOWNLOADS"); // always ours: the default is a folder inside the read-only tools, and arduino-cli stops when it cannot create it
+            for (_, v) in env.iter_mut().filter(|(k, _)| k.starts_with("ARDUINO_DIRECTORIES_")) { *v = d.path(Path::new(v)).into(); }
+            env.push(("ARDUINO_DIRECTORIES_DOWNLOADS".into(), cwd.join("downloads").into()));
             Some(d)
         }
         None => None,

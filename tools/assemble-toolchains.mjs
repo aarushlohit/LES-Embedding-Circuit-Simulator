@@ -106,6 +106,13 @@ for (const c of comps) {
   if (a.primary && !existsSync(join(into, a.primary))) throw new Error(`${c.id}: ${a.primary} missing after unpacking`);
   done.push({ id: c.id, version: c.version, file: a.file, sha256: a.sha256 });
 }
+// QEMU: the ARM emulator only, from tools/build-qemu-win64.sh
+const qemu = lock.components.find((c) => c.id === 'qemu' && c.built?.[PLATFORM]);
+if (qemu && !SKIP.includes('qemu')) {
+  const from = arg('--qemu-programs', null); if (!from) throw new Error('--qemu-programs <folder from tools/build-qemu-win64.sh> is required for Windows');
+  const into = join(OUT, 'qemu'); mkdirSync(into, { recursive: true }); for (const f of readdirSync(from)) if (/\.(exe|dll)$|^COPYING/.test(f)) copyFileSync(join(from, f), join(into, f));
+  if (!existsSync(join(into, 'qemu-system-arm.exe'))) throw new Error(`qemu-system-arm.exe is missing from ${from}`); done.push({ id: 'qemu', version: qemu.version });
+}
 // AVR core + approved libraries through the pinned arduino-cli, into the bundled data folders
 const cli = join(OUT, 'arduino-cli', exe('arduino-cli')); const env = { ...process.env, ARDUINO_DIRECTORIES_DATA: join(OUT, 'arduino15'), ARDUINO_DIRECTORIES_USER: join(OUT, 'arduino-user'), ARDUINO_DIRECTORIES_DOWNLOADS: join(CACHE, 'arduino-staging') };
 const core = lock.components.find((c) => c.installer === 'arduino-core'), libs = lock.components.find((c) => c.installer === 'arduino-libs');
@@ -130,7 +137,7 @@ cpSync(join(ROOT, 'docs/legal/tool-licenses'), join(OUT, 'licenses'), { recursiv
 writeFileSync(join(OUT, 'licenses/README.txt'), ['Programs packed with Lohit Embedded Studio - Created by AarushLohit', '',
   'Lohit Embedded Studio is MIT licensed. It starts the programs below as separate programs; each keeps its own licence (texts in this folder).',
   'The complete source of the GPL and LGPL programs is offered with each release at https://github.com/aarushlohit/LES-Embedding-Circuit-Simulator/releases', '',
-  ...lock.components.filter((c) => done.some((d) => d.id === c.id)).flatMap((c) => { const a = c.artifacts?.[PLATFORM]; return [`${c.name} ${c.version}`, `  licence: ${c.license}`, ...(a ? [`  from:    ${a.url}`, `  sha256:  ${a.sha256}`] : []), ...(c.libs ? [`  ${c.libs.join(', ')}`] : []), '']; }),
+  ...lock.components.filter((c) => done.some((d) => d.id === c.id)).flatMap((c) => { const a = c.artifacts?.[PLATFORM]; return [`${c.name} ${c.version}`, `  licence: ${c.license}`, ...(a ? [`  from:    ${a.url}`, `  sha256:  ${a.sha256}`] : []), ...(c.built?.[PLATFORM] ? [`  built by ${c.built[PLATFORM]} in the LES source`] : []), ...(c.libs ? [`  ${c.libs.join(', ')}`] : []), '']; }),
   ...(PLATFORM === 'windows-x86_64' ? ['The AVR compiler programs are a 64-bit build of the source Arduino publishes, with one change (tools/avr-win64-nul.patch in the LES source);', 'the source addresses and checksums are in tools/avr-win64.sources, the build script is tools/build-avr-win64.sh.',
     'arduino-cli is the published version built with one change to how it starts programs (tools/arduino-cli-nul.patch, tools/build-arduino-cli-win64.sh).',
     'The Visual C++ runtime files beside clang are Microsoft redistributables.', ''] : [])].join('\r\n'));

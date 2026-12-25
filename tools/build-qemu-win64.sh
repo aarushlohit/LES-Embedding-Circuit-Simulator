@@ -9,7 +9,7 @@ PKG='mingw64-gcc mingw64-gcc-c++ mingw64-glib2 mingw64-pixman mingw64-headers mi
 rpm -q $PKG >/dev/null || dnf -y --setopt=retries=20 --setopt=install_weak_deps=False install $PKG > "$W/dnf.log" 2>&1 || { tail -20 "$W/dnf.log"; exit 1; }
 cd "$W"; if [ -n "${3:-}" ]; then cp "$3" qemu.tar.xz; else curl -sfL --retry 3 -o qemu.tar.xz "$QEMU_URL"; fi
 echo "$QEMU_SHA  qemu.tar.xz" | sha256sum -c --quiet; rm -rf "qemu-$V"; tar xJf qemu.tar.xz; mkdir -p "qemu-$V/b"; cd "qemu-$V/b"
-../configure --cross-prefix=x86_64-w64-mingw32- --target-list=arm-softmmu --without-default-features --enable-system --enable-tcg --disable-docs --disable-guest-agent --disable-tools --disable-werror --disable-debug-info > configure.log || { tail -40 configure.log; exit 1; }
+../configure --cross-prefix=x86_64-w64-mingw32- --target-list=arm-softmmu --without-default-features --enable-system --enable-tcg --enable-hmp --disable-docs --disable-guest-agent --disable-tools --disable-werror --disable-debug-info > configure.log || { tail -40 configure.log; exit 1; }
 ninja -j"${JOBS:-$(nproc)}" qemu-system-arm.exe | tail -1; x86_64-w64-mingw32-strip qemu-system-arm.exe; cp qemu-system-arm.exe "$OUT/"
 # the DLLs it needs, and theirs
 D=/usr/x86_64-w64-mingw32/sys-root/mingw/bin; todo=("$OUT/qemu-system-arm.exe"); : > "$OUT/dlls.txt"
