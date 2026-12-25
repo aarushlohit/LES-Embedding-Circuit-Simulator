@@ -42,6 +42,14 @@ function pruneWasi(dir) {
   const sys = join(dir, 'share/wasi-sysroot'); if (existsSync(sys)) { for (const g of ['include', 'lib']) { const d = join(sys, g); for (const f of existsSync(d) ? readdirSync(d) : []) if (f !== 'wasm32-wasi') rmSync(join(d, f), { recursive: true, force: true }); } }
   for (const f of existsSync(join(dir, 'share')) ? readdirSync(join(dir, 'share')) : []) if (f !== 'wasi-sysroot') rmSync(join(dir, 'share', f), { recursive: true, force: true });
 }
+/** The publisher's Windows and Linux archives hold differently built copies of the WebAssembly C/C++ libraries. They are not Windows files, so every platform gets the Linux copies:
+ *  the same sketch then becomes exactly the same program everywhere (checked against tests/reference/practicum-builds.sha256). */
+async function useLinuxWasmLibraries(into, a) {
+  const p = await download(a); if (sha(p) !== a.sha256) throw new Error(`checksum mismatch for ${a.file}`);
+  const tmp = `${into}-linux`, top = a.file.replace(/\.tar\.gz$/, ''), parts = ['share/wasi-sysroot', 'lib/clang/19/lib']; mkdirSync(tmp, { recursive: true });
+  run(TAR, ['-xzf', p, '-C', tmp, `--strip-components=${a.strip}`, ...parts.map((x) => `${top}/${x}`)]);
+  for (const x of parts) { rmSync(join(into, x), { recursive: true, force: true }); cpSync(join(tmp, x), join(into, x), { recursive: true }); } rmSync(tmp, { recursive: true, force: true });
+}
 /** clang for Windows needs the Visual C++ runtime, which many laptops lack. Microsoft lets programs ship these files beside themselves; they come from Visual Studio's own Redist folder. */
 function addVcRuntime(bin) {
   if (process.platform !== 'win32') { console.log('NOT ADDED: the Visual C++ runtime (assemble on Windows for a release)'); return; }
@@ -91,6 +99,7 @@ for (const c of comps) {
   if (/^PENDING/.test(a.sha256)) throw new Error(`${c.id} (${PLATFORM}) has no pinned sha256 yet: run with --print-hashes, review, and pin it in tools/deps.lock.json`);
   const p = await download(a); const got = sha(p); if (got !== a.sha256) throw new Error(`checksum mismatch for ${a.file}: expected ${a.sha256}, got ${got}`);
   const into = join(OUT, c.id === 'wasi-sdk' ? 'wasi-sdk' : c.id); extract(p, into, a.strip ?? 0);
+  if (c.id === 'wasi-sdk' && PLATFORM === 'windows-x86_64') await useLinuxWasmLibraries(into, c.artifacts['linux-x86_64']);
   if (c.id === 'wasi-sdk') pruneWasi(into);
   if (a.keep) keepOnly(into, a.keep);
   if (c.id === 'wasi-sdk' && PLATFORM === 'windows-x86_64') addVcRuntime(join(into, 'bin'));

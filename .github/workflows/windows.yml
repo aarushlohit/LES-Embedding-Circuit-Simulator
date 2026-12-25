@@ -54,7 +54,7 @@ jobs:
         with: { name: avr-win64, path: avr-win64 }
       - id: tc
         uses: actions/cache/restore@v4
-        with: { path: '${{ runner.temp }}/tc-cache', key: "tc-${{ hashFiles('tools/deps.lock.json') }}" }
+        with: { path: '${{ runner.temp }}/tc-cache', key: "tc2-${{ hashFiles('tools/deps.lock.json') }}" }
       - shell: bash
         run: |
           npm ci && npm --prefix apps/desktop run build
@@ -63,7 +63,7 @@ jobs:
           node tools/assemble-toolchains.mjs --platform windows-x86_64 --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache" --avr-programs avr-win64
       - if: steps.tc.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
-        with: { path: '${{ runner.temp }}/tc-cache', key: "tc-${{ hashFiles('tools/deps.lock.json') }}" }
+        with: { path: '${{ runner.temp }}/tc-cache', key: "tc2-${{ hashFiles('tools/deps.lock.json') }}" }
       # Tested where the MSI puts them. Program Files lets sandboxed programs read; the build folder does not, and the sandbox is not loosened for it.
       - name: Put the compilers in Program Files
         shell: pwsh
@@ -178,7 +178,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: avr-win64, path: avr-win64 }
       - uses: actions/cache/restore@v4
-        with: { path: '${{ runner.temp }}/tc-cache', key: "tc-${{ hashFiles('tools/deps.lock.json') }}" }
+        with: { path: '${{ runner.temp }}/tc-cache', key: "tc2-${{ hashFiles('tools/deps.lock.json') }}" }
       - name: pack the compilers and build the MSI
         shell: bash
         run: |
@@ -215,7 +215,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: avr-win64, path: avr-win64 }
       - uses: actions/cache/restore@v4
-        with: { path: '${{ runner.temp }}/tc-cache', key: "tc-${{ hashFiles('tools/deps.lock.json') }}" }
+        with: { path: '${{ runner.temp }}/tc-cache', key: "tc2-${{ hashFiles('tools/deps.lock.json') }}" }
       - name: build the test app and pack the compilers
         shell: bash
         run: |

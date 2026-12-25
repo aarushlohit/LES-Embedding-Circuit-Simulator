@@ -153,12 +153,22 @@ pub fn compile_with(cli: Option<&Path>, files: &[SourceFile]) -> Result<AvrBuild
     Ok(AvrBuild { ok: false, hex: String::new(), diagnostics, raw: if note.is_empty() { raw } else { format!("{note}\n{raw}") }, toolchain, provisioned })
 }
 
+/// The AVR core packed by the installer, looked up on disk. Asking arduino-cli (`core list`) fails for an ordinary user after an MSI install,
+/// because it wants to write into its data folder and Program Files is read-only; the app then fell back to the interpreter although compiling worked.
+fn packed_core(root: &std::path::Path) -> Option<String> {
+    let a = root.join("arduino15/packages/arduino");
+    let newest = |p: std::path::PathBuf, has: &str| std::fs::read_dir(p).ok()?.flatten().filter(|e| e.path().join(has).is_file()).map(|e| e.file_name().to_string_lossy().into_owned()).max();
+    newest(a.join("tools/avr-gcc"), &format!("bin/{}", crate::deps::exe("avr-gcc")))?;
+    newest(a.join("hardware/avr"), "platform.txt")
+}
+
 /// Capability probe: arduino-cli present and the arduino:avr core installed. Cached for the session.
 pub fn availability() -> (bool, String) {
     static CACHE: std::sync::OnceLock<(bool, String)> = std::sync::OnceLock::new();
     if let Some(v) = CACHE.get() { return v.clone() }
     let r = (|| {
             let Some(c) = cli() else { return (false, "arduino-cli not found (install it with the arduino:avr core, or set LES_ARDUINO_CLI)".into()) };
+            if let Some((root, v)) = crate::deps::bundled_root().filter(|r| c.starts_with(r)).and_then(|r| packed_core(&r).map(|v| (r, v))) { return (true, format!("real avr-gcc, Arduino AVR core {v}, packed in {}", root.display())) }
             let Ok(d) = TempDir::new("avrprobe") else { return (false, "cannot create a scratch directory".into()) };
             match run_bounded(&c, &["core", "list"], d.path(), Duration::from_secs(20)) {
                 Ok((true, o)) if o.contains("arduino:avr") => (true, format!("real avr-gcc via {}", c.display())),
@@ -194,6 +204,16 @@ mod tests {
         assert!(d[0].message.starts_with("expected ';'"));
         assert_eq!(d[1].severity, "warning");
         assert!(parse_diagnostics("nothing useful here").is_empty());
+    }
+
+    #[test]
+    fn the_packed_core_is_found_on_disk_and_only_when_complete() {
+        let d = TempDir::new("José K core").unwrap(); let a = d.path().join("arduino15/packages/arduino");
+        assert_eq!(packed_core(d.path()), None);
+        std::fs::create_dir_all(a.join("hardware/avr/1.8.8")).unwrap(); std::fs::write(a.join("hardware/avr/1.8.8/platform.txt"), "").unwrap();
+        assert_eq!(packed_core(d.path()), None, "the core without its compiler is not usable");
+        std::fs::create_dir_all(a.join("tools/avr-gcc/7.3.0/bin")).unwrap(); std::fs::write(a.join("tools/avr-gcc/7.3.0/bin").join(crate::deps::exe("avr-gcc")), "").unwrap();
+        assert_eq!(packed_core(d.path()).as_deref(), Some("1.8.8"));
     }
 
     #[test]
