@@ -109,7 +109,10 @@ jobs:
           sudo apt-get install -y ./dist/*.deb
           xvfb-run -a lohit-studio --self-test "$PWD/evidence/self-test-deb.json" || true
           chmod +x dist/*.AppImage; APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a ./dist/*.AppImage --self-test "$PWD/evidence/self-test-appimage.json" || true
-          cat evidence/*.json; node -e "for (const f of ['deb','appimage']) { const r=JSON.parse(require('fs').readFileSync('evidence/self-test-'+f+'.json','utf8')); if(!r.complete){console.error(f+': toolchains incomplete');process.exit(1)} }"
+          # Ubuntu 24.04 can forbid the sandbox bubblewrap needs. Run once more with that rule off, so the report says whether it is the only cause.
+          bwrap --ro-bind / / --unshare-all true 2> evidence/bwrap.txt || true; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          xvfb-run -a lohit-studio --self-test "$PWD/evidence/self-test-userns-allowed.json" || true
+          cat evidence/*; node tools/report-self-test.mjs evidence self-test-deb self-test-appimage
       - name: installation test (Windows) - silent install, run self-test
         if: runner.os == 'Windows'
         shell: pwsh
