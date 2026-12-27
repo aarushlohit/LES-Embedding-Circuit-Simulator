@@ -170,7 +170,7 @@ pub fn sandbox_available() -> Result<(), String> {
             let _ = OK.set(());
             Ok(())
         }
-        _ => Err("SANDBOX_UNAVAILABLE: this system does not allow unprivileged user namespaces, so student code is not compiled (enable them or install the packaged helper)".into()),
+        _ => Err("SANDBOX_UNAVAILABLE: this system blocks the compiler sandbox (unprivileged user namespaces), so your code is not compiled. On Ubuntu 23.10 and later install LES from the .deb package, which sets the permission for LES only".into()),
     }
     }
 }
@@ -279,6 +279,9 @@ fn child_env(cwd: &Path) -> Vec<(String, std::ffi::OsString)> {
     }
     env.push(("HOME".into(), cwd.as_os_str().to_owned()));
     env.push(("TMPDIR".into(), cwd.as_os_str().to_owned()));
+    // arduino-cli creates its downloads folder on every start and stops when it cannot; the default lies inside the installed, read-only tools
+    env.retain(|(k, _)| k != "ARDUINO_DIRECTORIES_DOWNLOADS");
+    env.push(("ARDUINO_DIRECTORIES_DOWNLOADS".into(), cwd.join("downloads").into()));
     if cfg!(windows) { // Windows programs look here instead of HOME/TMPDIR; later entries replace the inherited ones
         for k in ["TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA"] { env.push((k.into(), cwd.as_os_str().to_owned())); }
     }
@@ -691,6 +694,14 @@ mod tests {
         let r = run_bounded(&crate::deps::on_path("cmd").unwrap(), &["/C", "ping", "-n", "30", "127.0.0.1"], d.path(), Duration::from_millis(700));
         assert!(r.unwrap_err().contains("timed out"));
         assert!(t.elapsed() < Duration::from_secs(10), "a grandchild outlived the timeout: {:?}", t.elapsed());
+    }
+
+    /// Regression: from an installed package the default downloads folder is read-only and every UNO compile failed.
+    #[test]
+    fn arduino_downloads_always_go_to_the_job_folder() {
+        let d = TempDir::new("dl").unwrap(); let env = child_env(d.path());
+        let v: Vec<_> = env.iter().filter(|(k, _)| k == "ARDUINO_DIRECTORIES_DOWNLOADS").map(|(_, v)| PathBuf::from(v)).collect();
+        assert_eq!(v, [d.path().join("downloads")]);
     }
 
     #[test]

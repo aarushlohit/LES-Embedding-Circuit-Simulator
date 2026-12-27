@@ -1,0 +1,10 @@
+# Ubuntu 23.10 and later stop ordinary programs from creating user namespaces, which bubblewrap needs for the LES compiler sandbox.
+# This gives that right to Lohit Embedded Studio (and what it starts) only; the rule stays on for every other program. Created by AarushLohit.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile lohit-studio /usr/bin/lohit-studio flags=(unconfined) {
+  userns,
+
+  include if exists <local/lohit-studio>
+}

@@ -1,0 +1,16 @@
+{
+  "bundle": {
+    "linux": {
+      "deb": {
+        "depends": [
+          "bubblewrap"
+        ],
+        "files": {
+          "/usr/share/lohit-studio/apparmor-lohit-studio": "../../../packaging/linux/apparmor-lohit-studio"
+        },
+        "postInstallScript": "../../../packaging/linux/postinst.sh",
+        "postRemoveScript": "../../../packaging/linux/postrm.sh"
+      }
+    }
+  }
+}
