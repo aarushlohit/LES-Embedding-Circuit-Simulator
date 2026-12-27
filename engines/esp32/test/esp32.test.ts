@@ -1,6 +1,7 @@
 // Tolerances fixed in advance: with -icount, esp_timer within 0.1% of 1 s, timer ISR 1000 +/- 2, runs bit-identical.
 // Determinism (two runs agree) is a property of QEMU -icount, NOT evidence of ESP32 hardware timing accuracy.
 // "Pinned" tests record CURRENTLY OBSERVED unsupported behavior; they fail if QEMU changes, forcing re-evaluation.
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -13,7 +14,7 @@ const runImage = (bin: string, s?: number): EspRun => { const r = run(bin, s); a
 
 const have = !spawnSync(bins.cli(), ['version']).error && !spawnSync(bins.qemu(), ['--version']).error;
 const skip = have ? false : 'arduino-cli/esp32 core or Espressif QEMU missing';
-const sketch = new URL('../probe', import.meta.url).pathname;
+const sketch = fileURLToPath(new URL('../probe', import.meta.url));
 let noadc: string, full: string;
 if (have) {
   const a = mkdtempSync(join(tmpdir(), 'les-espb-')), b = mkdtempSync(join(tmpdir(), 'les-espb-'));
@@ -42,6 +43,6 @@ test('PINNED unsupported: analogRead(34) never returns (no SAR ADC model)', { sk
   const k = runImage(full, 25).kv; assert.equal(k.timer_isr !== undefined, true); assert.equal(k.adc34_raw, undefined); assert.equal(k.done, undefined);
 });
 test('runner reports a QEMU that exits early instead of treating silence as a result', { skip, timeout: 60_000 }, () => {
-  const r = run(new URL('../probe/probe.ino', import.meta.url).pathname, 10); // not a flash image: QEMU must refuse or fail fast
+  const r = run(fileURLToPath(new URL('../probe/probe.ino', import.meta.url)), 10); // not a flash image: QEMU must refuse or fail fast
   assert.notEqual(r.reason, 'timeout', 'a non-image must not look like a normal run'); assert.deepEqual(r.kv, {});
 });

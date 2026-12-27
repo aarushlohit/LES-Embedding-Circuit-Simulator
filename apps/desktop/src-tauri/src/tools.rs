@@ -292,7 +292,7 @@ fn win_confined(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin:
     for p in &c.ro { // never expose a drive, the user's folder or anything above it
         if p.parent().is_none() || home.as_ref().is_some_and(|h| h.starts_with(p)) { return Err(format!("refusing to expose {} to the sandbox", p.display())); }
     }
-    let mut env = child_env(cwd); let (mut bin, mut ro) = (bin.to_path_buf(), c.ro.clone());
+    let mut env = child_env(cwd); let (mut bin, mut ro) = (bin.to_path_buf(), c.ro.clone()); let mut own: Vec<String> = Vec::new();
     // the packed arduino-cli needs its folders at the root of a drive (see win_drive.rs); it unpacks nothing at compile time, so "downloads" can be the job folder
     let _drive = match crate::deps::bundled_root().filter(|r| bin.starts_with(r) && bin.file_stem().is_some_and(|n| n == "arduino-cli")) {
         Some(root) => {
@@ -303,8 +303,21 @@ fn win_confined(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin:
             env.push(("ARDUINO_DIRECTORIES_DOWNLOADS".into(), cwd.join("downloads").into()));
             Some(d)
         }
-        None => None,
+        // Compilers downloaded into the user's own folder: LLVM programs resolve their own path by listing every folder above them, which the sandbox may not
+        // do there (Program Files allows it). Same answer: the tools folder becomes a drive, in the program path and in the arguments.
+        None => {
+            let tc = crate::deps::tc_dir();
+            if crate::deps::bundled_root().is_none() && bin.starts_with(&tc) {
+                let d = crate::win_drive::Drive::map(&std::path::absolute(&tc).map_err(|e| e.to_string())?)?;
+                let (from, to) = (tc.to_string_lossy().into_owned(), d.path(&std::path::absolute(&tc).map_err(|e| e.to_string())?).to_string_lossy().trim_end_matches('\\').to_string());
+                bin = PathBuf::from(bin.to_string_lossy().replace(&from, &to));
+                own = args.iter().map(|a| a.replace(&from, &to)).collect(); ro.push(tc);
+                Some(d)
+            } else { None }
+        }
     };
+    let mapped: Vec<&str> = own.iter().map(String::as_str).collect();
+    let args = if own.is_empty() { args } else { &mapped[..] };
     let bin = bin.as_path();
     match crate::win_sandbox::run(crate::win_sandbox::Spec { bin, args, cwd, timeout, stdin, env, ro: &ro, rw: c.rw })? {
         crate::win_sandbox::Outcome::TimedOut => Err(format!("{} timed out after {timeout:?} and was killed (with every process it started)", bin.display())),
@@ -385,7 +398,15 @@ fn run_inner(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration, stdin: In
     }
 }
 
-fn kill_tree(child: &mut std::process::Child) {
+pub(crate) fn kill_tree(child: &mut std::process::Child) {
+    // Windows has no process groups to signal: taskkill /T also ends the programs our child started. They would otherwise survive the timeout
+    // and keep the output pipes open. (Student code runs in the sandbox's Job Object instead, see win_sandbox.rs.)
+    #[cfg(windows)]
+    if let Some(root) = std::env::var_os("SystemRoot") {
+        let mut k = Command::new(PathBuf::from(root).join("System32").join("taskkill.exe"));
+        k.args(["/PID", &child.id().to_string(), "/T", "/F"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        let _ = crate::deps::quiet(&mut k).status();
+    }
     #[cfg(unix)]
     // SAFETY: plain kill(2) on the process group we created with process_group(0).
     unsafe {
@@ -420,12 +441,17 @@ pub struct Capability {
     detail: String,
 }
 
+/// Off the window's thread: the first check starts Python and arduino-cli, which can take seconds on a slow disk.
 #[tauri::command]
-pub fn capabilities() -> Vec<Capability> {
+pub async fn capabilities() -> Result<Vec<Capability>, String> {
+    tauri::async_runtime::spawn_blocking(probe_capabilities).await.map_err(|e| e.to_string())
+}
+
+fn probe_capabilities() -> Vec<Capability> {
     let t = |n: &str| tool(n).map(|p| p.display().to_string());
     vec![
         Capability { id: "motor", available: true, detail: format!("in-process numerical model {}", les_motor::MODEL_VERSION) },
-        Capability { id: "avr", available: true, detail: "avr8js in the UI, bundled reference blink firmware (avr-gcc 14.2.0)".into() },
+        Capability { id: "avr", available: true, detail: "avr8js in the UI, bundled reference blink firmware (compiled by avr-gcc)".into() },
         Capability { id: "ngspice", available: t("ngspice").is_some(), detail: t("ngspice").unwrap_or_else(|| "ngspice not found".into()) },
         Capability { id: "ghdl", available: t("ghdl").is_some(), detail: t("ghdl").unwrap_or_else(|| "ghdl not found".into()) },
         {
@@ -657,6 +683,16 @@ mod tests {
     }
 
     #[cfg(unix)]
+    /// The deadline must end grandchildren too: a surviving one keeps the pipes open and the call would block until it exits by itself.
+    #[cfg(windows)]
+    #[test]
+    fn timeout_ends_the_whole_process_tree() {
+        let d = TempDir::new("tree").unwrap(); let t = Instant::now();
+        let r = run_bounded(&crate::deps::on_path("cmd").unwrap(), &["/C", "ping", "-n", "30", "127.0.0.1"], d.path(), Duration::from_millis(700));
+        assert!(r.unwrap_err().contains("timed out"));
+        assert!(t.elapsed() < Duration::from_secs(10), "a grandchild outlived the timeout: {:?}", t.elapsed());
+    }
+
     #[test]
     fn missing_sandbox_fails_closed_for_confined_jobs() {
         // run_confined must never fall through to an unconfined run: with the sandbox check failing it returns SANDBOX_UNAVAILABLE.

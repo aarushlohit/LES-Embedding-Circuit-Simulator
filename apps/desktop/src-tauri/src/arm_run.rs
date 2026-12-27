@@ -191,8 +191,8 @@ pub fn fw_dir_from(override_dir: Option<PathBuf>, exe: Option<&Path>) -> PathBuf
 /// Argument vector that runs `script` with isolated Python (-I) and, when the app installed Unicorn itself, its private package folder on sys.path.
 pub fn python_args(script: &str) -> Vec<String> {
     match crate::deps::managed_unicorn() {
-        Some(site) => vec!["-I".into(), "-c".into(), format!("import sys,runpy; sys.path.insert(0, {:?}); runpy.run_path({:?}, run_name='__main__')", site.display().to_string(), script)],
-        None => vec!["-I".into(), script.into()],
+        Some(site) => vec!["-I".into(), "-B".into(), "-c".into(), format!("import sys,runpy; sys.path.insert(0, {:?}); runpy.run_path({:?}, run_name='__main__')", site.display().to_string(), script)],
+        None => vec!["-I".into(), "-B".into(), script.into()],
     }
 }
 
@@ -234,22 +234,23 @@ pub fn run_with(py: Option<&Path>, fw: &Path, id: &str) -> Result<ArmOut, String
 /// Capability probe: python + `import unicorn` + all fixtures present. Cached for the session.
 pub fn availability() -> (bool, String) {
     static CACHE: std::sync::OnceLock<(bool, String)> = std::sync::OnceLock::new();
-    CACHE
-        .get_or_init(|| {
+    if let Some(v) = CACHE.get() { return v.clone(); }
+    let r = (|| {
             let Some(py) = python() else { return (false, "python3 not found (set LES_EMU_PY)".into()) };
             let fw = fw_dir();
             if let Some(f) = FIXTURES.iter().find(|f| !fw.join(format!("{}.bin", f.elf)).is_file() || !fw.join(format!("{}.elf", f.elf)).is_file()) {
                 return (false, format!("ARM fixture {} not built (run: node engines/arm/build.mjs)", f.elf));
             }
             let probe = TempDir::new("armprobe").map_err(|e| e.to_string()).and_then(|d| {
-                { let code = "import unicorn; print(unicorn.__version__)"; let av = match crate::deps::managed_unicorn() { Some(s) => vec!["-I".to_string(), "-c".into(), format!("import sys; sys.path.insert(0, {:?}); {code}", s.display().to_string())], None => vec!["-I".to_string(), "-c".into(), code.into()] }; let ar: Vec<&str> = av.iter().map(String::as_str).collect(); run_bounded_input(&py, &ar, d.path(), Duration::from_secs(10), None) }
+                { let code = "import unicorn; print(unicorn.__version__)"; let av = match crate::deps::managed_unicorn() { Some(s) => vec!["-I".to_string(), "-B".into(), "-c".into(), format!("import sys; sys.path.insert(0, {:?}); {code}", s.display().to_string())], None => vec!["-I".to_string(), "-B".into(), "-c".into(), code.into()] }; let ar: Vec<&str> = av.iter().map(String::as_str).collect(); run_bounded_input(&py, &ar, d.path(), Duration::from_secs(10), None) }
             });
             match probe {
                 Ok((true, v)) => (true, format!("Unicorn {} (ARM926EJ-S core, not ARM7TDMI) via {}", v.trim(), py.display())),
                 _ => (false, format!("the unicorn Python package is not importable by {}", py.display())),
             }
-        })
-        .clone()
+    })();
+    if r.0 { let _ = CACHE.set(r.clone()); } // only success is cached: a later install must be noticed
+    r
 }
 
 #[tauri::command]
@@ -302,12 +303,18 @@ pub fn run_exp9_with(qemu: Option<&Path>, fw: &Path) -> Result<ArmOut, String> {
     let dir = TempDir::new("armq").map_err(|e| e.to_string())?;
     std::fs::write(dir.path().join("exp09.elf"), &elf).map_err(|e| e.to_string())?;
     // The program loops forever at ex9_done; give it 0.5 s of host time, then stop and read the registers.
-    let (ok, out) = run_bounded_typed(qemu, &["-M", "versatilepb", "-cpu", "arm926", "-display", "none", "-serial", "none", "-monitor", "stdio", "-kernel", "exp09.elf"],
-        dir.path(), Duration::from_secs(15), Duration::from_millis(500), "stop\ninfo registers\nquit\n")?;
-    if !ok {
-        return Err(format!("QEMU failed: {}", &out[out.len().saturating_sub(300)..]));
+    // A busy or slow computer may need longer just to start QEMU, so an early stop is repeated with more time before it is reported.
+    let mut result = (Vec::new(), 0);
+    for wait_ms in [500, 2_000, 6_000] {
+        let (ok, out) = run_bounded_typed(qemu, &["-M", "versatilepb", "-cpu", "arm926", "-display", "none", "-serial", "none", "-monitor", "stdio", "-kernel", "exp09.elf"],
+            dir.path(), Duration::from_secs(20), Duration::from_millis(wait_ms), "stop\ninfo registers\nquit\n")?;
+        if !ok {
+            return Err(format!("QEMU failed: {}", out.chars().rev().take(300).collect::<Vec<_>>().into_iter().rev().collect::<String>()));
+        }
+        result = parse_qemu_regs(&out)?;
+        if result.0[15] == done { break; }
     }
-    let (regs, cpsr) = parse_qemu_regs(&out)?;
+    let (regs, cpsr) = result;
     let reached = regs[15] == done;
     Ok(ArmOut {
         fixture: "exp09".into(),
@@ -326,15 +333,16 @@ pub fn run_exp9_with(qemu: Option<&Path>, fw: &Path) -> Result<ArmOut, String> {
 /// Capability probe for Exp 9 (QEMU + built fixture). Cached for the session.
 pub fn qemu_availability() -> (bool, String) {
     static CACHE: std::sync::OnceLock<(bool, String)> = std::sync::OnceLock::new();
-    CACHE
-        .get_or_init(|| {
+    if let Some(v) = CACHE.get() { return v.clone(); }
+    let r = (|| {
             let Some(q) = qemu() else { return (false, "qemu-system-arm not found (install QEMU or set LES_QEMU_ARM)".into()) };
             if !fw_dir().join("exp09.elf").is_file() {
                 return (false, "ARM fixture exp09 not built (run: node engines/arm/build.mjs)".into());
             }
             (true, format!("QEMU versatilepb / ARM926EJ-S via {}", q.display()))
-        })
-        .clone()
+    })();
+    if r.0 { let _ = CACHE.set(r.clone()); } // only success is cached: a later install must be noticed
+    r
 }
 
 #[tauri::command]

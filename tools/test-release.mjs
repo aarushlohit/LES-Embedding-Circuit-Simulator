@@ -3,6 +3,7 @@
 // the Rust suites, and the license check. Writes docs/validation/test-results.json (per test: file, name, outcome),
 // which tools/probe-capabilities.mjs uses as the ONLY source for "verified" capabilities.
 // usage: source tools/les-dev-env.sh && npm run test:release      (exit 0 only if everything ran and passed)
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +12,7 @@ import { join } from 'node:path';
 import { evidenceKey } from './test-evidence.mjs';
 import { distHasTestCodeTable } from './check-release-config.mjs';
 const initialKey = evidenceKey();
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 // One node process per test file: node's junit reporter has no per-test file attribute, and the probe maps
 // capabilities by file. Discovery is shared with `npm test` (tools/test-files.mjs): the gate cannot drop a directory.
 import { testFiles } from './test-files.mjs';

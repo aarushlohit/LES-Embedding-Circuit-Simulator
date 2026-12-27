@@ -13,7 +13,7 @@ import { Projects, openProject } from './Projects.tsx';
 import { StartPanel } from './StartPanel.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
 import { AutoFixPanel } from './AutoFixPanel.tsx';
-import { useAvr, useMotor, useSpiceRc, useVhdl, type MotorInputs } from './sources/useSources.ts';
+import { BLINK_TOOLCHAIN, useAvr, useMotor, useSpiceRc, useVhdl, type MotorInputs } from './sources/useSources.ts';
 import { VibrationCard } from './VibrationCard.tsx';
 import { useVibration } from './sources/useSources.ts';
 import { checkSketch } from '../../../packages/sim/arduino.ts';
@@ -122,7 +122,9 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   useEffect(() => { const d = document.documentElement.dataset; d.theme = theme; d.reduceTransparency = rt; d.reduceMotion = rm;
     localStorage.setItem('les.theme', theme); localStorage.setItem('les.reduceTransparency', rt); localStorage.setItem('les.reduceMotion', rm); }, [theme, rt, rm]);
   const [caps, setCaps] = useState<Capability[]>([]);
-  useEffect(() => { if (inTauri()) call<Capability[]>('capabilities').then(setCaps).catch(() => setCaps([])); }, []);
+  // Until the desktop host has reported its compilers, "Automatic" would wrongly pick the interpreter: a Start pressed that early waits for the answer.
+  const [capsReady, setCapsReady] = useState(!inTauri()); const [startWaiting, setStartWaiting] = useState(false);
+  useEffect(() => { if (inTauri()) call<Capability[]>('capabilities').then(setCaps).catch(() => setCaps([])).finally(() => setCapsReady(true)); }, []);
   const cap = (id: string) => caps.find((c) => c.id === id);
   const [deps, setDeps] = useState<DepStatus[]>([]);
   const refreshDeps = useCallback(() => { if (!inTauri()) return; call<DepStatus[]>('deps_status').then(setDeps).catch(() => setDeps([])); call<Capability[]>('capabilities').then(setCaps).catch(() => {}); }, []);
@@ -184,6 +186,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [activeFile, setActiveFile] = useState(MAIN_FILE); const [newFile, setNewFile] = useState('');
   const files = useMemo<SrcFile[]>(() => [{ name: MAIN_FILE, content: sketch }, ...aux], [sketch, aux]);
   const sim = useSketchSim(history, rev, files, extra, modes, primaryId);
+  useEffect(() => { if (capsReady && startWaiting) { setStartWaiting(false); if (chosen.available && !sketchErr) sim.start(); } }, [capsReady, startWaiting]); // eslint-disable-line react-hooks/exhaustive-deps
   // every extra board in the circuit gets its own program (a starter template); boards removed from the circuit lose theirs
   useEffect(() => {
     const mcus = history.state.components.filter((c) => c.externalType === 'wokwi-arduino-uno' || c.externalType === 'wokwi-esp32-devkit-v1').map((c) => c.id);
@@ -413,7 +416,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
                 </div>
                 <SketchEditor file={cur.name} value={cur.content} onChange={setCur} errorLine={errHere || (cur.name === MAIN_FILE && sketchErr && !(sketchErr as { board?: string }).board ? sketchErr.line : 0)} />
                 <p className={`note sketch-status ${sketchErr || sim.error || !chosen.available ? 'bad' : 'ok'}`} role="status">
-                  {sim.building ? 'Compiling…' : sim.error ? `${sim.error.line > 0 || sim.error.file ? 'Compile error' : 'Error'} — ${sim.error.file ? `${sim.error.file}:` : ''}${sim.error.line ? `${sim.error.line}: ` : ''}${sim.error.message}`
+                  {startWaiting ? 'Checking the compilers…' : sim.building ? 'Compiling…' : sim.error ? `${sim.error.line > 0 || sim.error.file ? 'Compile error' : 'Error'} — ${sim.error.file ? `${sim.error.file}:` : ''}${sim.error.line ? `${sim.error.line}: ` : ''}${sim.error.message}`
                     : !chosen.available ? (chosen.note ?? 'This execution mode is not available.') : sketchErr ? `Compile error — ${sketchErr.message}${(caps2.avr && primaryBoard === 'uno') || (caps2.wasm && primaryBoard === 'esp32') ? ' · The interpreter supports only a subset of C++. Set Execution to the real compiler to run this code.' : ''}` : `Ready · ${MODE_LABEL[mode]}. ▶ Start ${mode === 'interp' ? 'runs' : 'compiles and runs'} it.`}
                 </p>
                 {deps.some((d) => d.required && !d.installed && d.forModes.includes(primaryBoard === 'uno' ? 'avr' : 'wasm')) && <p className="note" role="note">The real compiler for this board is not installed yet. <button className="pill" onClick={() => toggleDrawer('compilers')}>Download compilers…</button> (one time, then fully offline)</p>}
@@ -486,7 +489,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
                     <button className="pill" onClick={avr.reset}>Reset</button>
                     <span className="status num">LED {d13 == null ? '—' : d13 ? 'ON' : 'OFF'} · {simS.toFixed(2)} s</span>
                   </div>
-                  <details className="note"><summary>Details</summary>Bundled blink firmware compiled with avr-gcc 14.2.0 and executed instruction by instruction by avr8js. Before the firmware sets the pin as an output it is floating and shown as unknown. Student firmware compilation is disabled until sandboxing exists.</details>
+                  <details className="note"><summary>Details</summary>Bundled blink firmware compiled with {BLINK_TOOLCHAIN} and executed instruction by instruction by avr8js. Before the firmware sets the pin as an output it is floating and shown as unknown. Student firmware compilation is disabled until sandboxing exists.</details>
                 </div></div>
               <GraphPanel title="AVR GPIO D13 waveform" run={avr.run} ids={['gpio.D13']} stepped liveWindowS={3} height={160} />
             </>}
@@ -526,7 +529,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
               toolbarLeft={exp === 'sandbox' ? <>
                 {sim.status === 'running'
                   ? <button className="pill start" onClick={sim.pause} aria-label="Pause simulation">Pause</button>
-                  : <button className="pill start" onClick={() => { if (sim.status === 'error') sim.stop(); sim.start(); }} aria-label="Start simulation" disabled={((!!sketchErr || !chosen.available) || sim.building) && sim.status !== 'paused'} title={!chosen.available ? (chosen.note ?? 'This execution mode is not available') : sketchErr ? sketchErr.message : `Compile and run (${MODE_SHORT[mode]})`}>{sim.building ? 'Compiling…' : `▶ ${sim.status === 'paused' ? 'Resume' : 'Start'}`}</button>}
+                  : <button className="pill start" onClick={() => { if (sim.status === 'error') sim.stop(); if (capsReady) sim.start(); else setStartWaiting(true); }} aria-label="Start simulation" disabled={((capsReady && (!!sketchErr || !chosen.available)) || sim.building || startWaiting) && sim.status !== 'paused'} title={!chosen.available ? (chosen.note ?? 'This execution mode is not available') : sketchErr ? sketchErr.message : `Compile and run (${MODE_SHORT[mode]})`}>{sim.building ? 'Compiling…' : `▶ ${sim.status === 'paused' ? 'Resume' : 'Start'}`}</button>}
                 <button className="pill" onClick={sim.stop} disabled={sim.status === 'idle' && !sim.building} aria-label="Stop simulation">Stop</button>
                 <span className={`badge sim-state ${sim.status}`} role="status">{sim.status === 'running' ? `● ${sim.timeS.toFixed(1)} s` : sim.status === 'paused' ? 'paused' : sim.status === 'error' ? 'error' : 'stopped'}</span>
                 <select className="field" data-auto="" aria-label="Simulation speed" value={sim.speed} onChange={(e) => sim.setSpeed(Number(e.target.value))}>
@@ -600,7 +603,7 @@ function About({ caps, rt, setRt, rm, setRm }: { caps: Capability[]; rt: string;
       </div>
       <details><summary>Engines on this machine</summary>
         <table className="table"><tbody>{caps.map((c) => <tr key={c.id}><td>{c.id}</td><td>{c.available ? 'available' : 'unavailable'}</td><td className="note">{c.detail}</td></tr>)}</tbody></table></details>
-      <h3>Third-party</h3><p className="note">avr8js (MIT), uPlot (MIT), React (MIT), Tauri (MIT/Apache-2.0), Gochi Hand and Patrick Hand fonts (SIL OFL 1.1). External tools (ngspice, GHDL) are invoked as separate programs and are not bundled.</p>
+      <h3>Third-party</h3><p className="note">avr8js (MIT), uPlot (MIT), React (MIT), Tauri (MIT/Apache-2.0), Gochi Hand and Patrick Hand fonts (SIL OFL 1.1). External tools (compilers, Python, QEMU, GHDL, ngspice) are unmodified and invoked as separate programs; the full Windows installer includes them with their licence texts.</p>
     </div>);
 }
 
@@ -621,9 +624,9 @@ function Compilers({ deps, refresh }: { deps: DepStatus[]; refresh: () => void }
   };
   if (!inTauri()) return <p className="note">Compilers are managed by the desktop app.</p>;
   return <div>
-    <p className="note">LES does not ship compilers inside the installer. The pinned official releases below are downloaded <b>once</b> from their publishers, verified against a SHA-256 checksum before they are unpacked, and kept in a local cache. After that, building works offline. Only these fixed files are fetched; no project data is ever sent.</p>
+    <p className="note">The full Windows installer already contains everything below. In other builds, the pinned official releases are downloaded <b>once</b> from their publishers, verified against a SHA-256 checksum before they are unpacked, and kept in a local cache. After that, building works offline. Only these fixed files are fetched; no project data is ever sent.</p>
     <table className="mono" style={{ width: '100%', fontSize: 12 }}><thead><tr><th align="left">Component</th><th align="left">Needed for</th><th align="right">Download</th><th align="left">State</th></tr></thead><tbody>
-      {deps.map((d) => <tr key={d.id}><td>{d.name} <span className="note">{d.version}</span></td><td>{d.forModes.map((m) => (m === 'avr' ? 'UNO' : 'ESP32')).join(', ')}{d.required ? '' : ' (optional)'}</td><td align="right">{mb(d.downloadBytes)}</td><td>{busy === d.id ? 'installing…' : d.installed ? 'installed' : d.cached ? 'cached (offline install)' : 'not installed'}</td></tr>)}
+      {deps.map((d) => <tr key={d.id}><td>{d.name} <span className="note">{d.version}</span></td><td>{d.forModes.map((m) => ({ avr: 'UNO', wasm: 'ESP32', arm: 'ARM', vhdl: 'VHDL', analog: 'RC circuit' }[m] ?? m)).join(', ')}{d.required ? '' : ' (optional)'}</td><td align="right">{mb(d.downloadBytes)}</td><td>{busy === d.id ? 'installing…' : d.installed ? 'installed' : <>{d.cached ? 'cached (offline install)' : 'not installed'}{!d.required && <>{' '}<button className="pill" disabled={!!busy} aria-label={`Install ${d.name}`} onClick={() => run([d.id])}>Install</button></>}</>}</td></tr>)}
     </tbody></table>
     <p>
       <button className="pill primary" disabled={!!busy || todo.length === 0} onClick={() => run(todo.map((d) => d.id))}>{todo.length === 0 ? 'All required compilers installed' : `Download and install (${mb(need)})`}</button>

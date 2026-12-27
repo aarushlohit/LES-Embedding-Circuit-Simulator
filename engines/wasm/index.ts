@@ -20,7 +20,7 @@ export type WasmBuild = { ok: boolean; wasm: Uint8Array | null; diagnostics: Dia
 /** Parse clang output (`sketch.ino:12:5: error: message`). */
 export function parseClang(out: string): Diagnostic[] {
   const v: Diagnostic[] = [];
-  for (const l of out.split('\n')) { const m = /^(?:.*\/)?([^/:\s][^:]*):(\d+):(\d+): (error|warning|fatal error|note): (.*)$/.exec(l); if (m) v.push({ file: m[1], line: +m[2], column: +m[3], severity: m[4] === 'warning' ? 'warning' : m[4] === 'note' ? 'note' : 'error', message: m[5].slice(0, 300) }); }
+  for (const l of out.split(/\r?\n/)) { const m = /^(?:.*\/)?([^/:\s][^:]*):(\d+):(\d+): (error|warning|fatal error|note): (.*)$/.exec(l); if (m) v.push({ file: m[1], line: +m[2], column: +m[3], severity: m[4] === 'warning' ? 'warning' : m[4] === 'note' ? 'note' : 'error', message: m[5].slice(0, 300) }); }
   return v.slice(0, 40);
 }
 

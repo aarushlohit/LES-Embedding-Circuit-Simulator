@@ -1,4 +1,5 @@
 // ARM feasibility adapters: Unicorn (primary harness) and QEMU system emulation (independent cross-check).
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const env = (k: string, d: string) => process.env[k] ?? d;
 export const toolchain = { gcc: () => env('LES_ARM_GCC', 'arm-none-eabi-gcc'), qemu: () => env('LES_QEMU_ARM', 'qemu-system-arm'), py: () => env('LES_EMU_PY', 'python3') };
@@ -6,7 +7,7 @@ export const toolchain = { gcc: () => env('LES_ARM_GCC', 'arm-none-eabi-gcc'), q
 export function symbols(elf: string): Record<string, number> {
   const r = spawnSync(toolchain.gcc().replace(/gcc$/, 'nm'), [elf], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error(r.stderr);
-  return Object.fromEntries(r.stdout.trim().split('\n').map((l) => l.split(/\s+/)).filter((p) => p.length === 3).map((p) => [p[2], parseInt(p[0], 16)]));
+  return Object.fromEntries(r.stdout.trim().split(/\r?\n/).map((l) => l.split(/\s+/)).filter((p) => p.length === 3).map((p) => [p[2], parseInt(p[0], 16)]));
 }
 
 export type UnicornSpec = { bin: string; base: number; start: number; until: number; max_steps?: number; dump?: [number, number][]; trace?: boolean;
@@ -15,7 +16,7 @@ export type UnicornOut = { regs: number[]; cpsr: number; pc: number; reached_unt
   pcs?: number[]; gpio?: { dir: number; latch: number; pins: number; pinsel0: number; trace: { step: number; reg: string; value: number; pins: number }[] }; cpu_model: string };
 
 export function runUnicorn(spec: UnicornSpec): UnicornOut {
-  const r = spawnSync(toolchain.py(), [new URL('./unicorn_run.py', import.meta.url).pathname], { input: JSON.stringify(spec), encoding: 'utf8', timeout: 20_000 });
+  const r = spawnSync(toolchain.py(), [fileURLToPath(new URL('./unicorn_run.py', import.meta.url))], { input: JSON.stringify(spec), encoding: 'utf8', timeout: 20_000 });
   if (r.status !== 0) throw new Error(`unicorn harness failed: ${r.stderr}`);
   return JSON.parse(r.stdout);
 }

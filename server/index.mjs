@@ -4,6 +4,7 @@
 //   node server/index.mjs --init                       create the database and print a new ingest key
 //   LES_ADMIN_PASSWORD=... node server/index.mjs --create-admin <username>
 //   LES_INGEST_KEY=<key> node server/index.mjs         serve (PORT=8787, HOST=127.0.0.1, LES_DB=./les-telemetry.db)
+import { pathToFileURL } from 'node:url';
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -113,7 +114,7 @@ export function createApp({ db, ingestKey, secureCookie = false, now = () => Dat
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const db = openDb(process.env.LES_DB ?? './les-telemetry.db'); const arg = process.argv[2];
   if (arg === '--init') { console.log(`Database ready.\nIngest key (put it in packaging/telemetry.json as "key"; keep it private):\n${randomBytes(24).toString('hex')}`); process.exit(0); }
   if (arg === '--create-admin') {

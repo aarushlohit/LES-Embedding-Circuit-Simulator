@@ -76,7 +76,7 @@ Tests that need a missing tool are reported as skipped, never as passed.
 
 ## Known limits
 
-- Windows and macOS are untested.
+- macOS is untested. Windows 11 is supported through an unsigned MSI built by `.github/workflows/windows.yml`; its compilers run in a Windows AppContainer sandbox.
 - There is no signed installer and no published release, so automatic updates are off.
 - Google login has not been checked end to end in a released build.
 - The practicum texts have not been reviewed by faculty.

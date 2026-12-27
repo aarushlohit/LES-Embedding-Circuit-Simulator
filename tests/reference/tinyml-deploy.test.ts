@@ -1,13 +1,14 @@
 // Exp 14 deployment step: the INT8 TFLite network is exported as a C header, compiled by the REAL compilers (avr-gcc for the UNO, clang/WebAssembly
 // for the ESP32) and run on the simulated boards. The printed outputs must equal the independent chained fixed-point reference EXACTLY.
 // The header is a hand-written integer C port of the TFLite reference kernels - NOT TensorFlow Lite Micro. Synthetic seeded data. Created by AarushLohit.
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { build, rig, skipFor, type Board } from '../../packages/sim/test/unseen/kit.ts';
 
 const PY = process.env.LES_PY ?? 'python3';
-const W = new URL('../../workers/ml/tinyml.py', import.meta.url).pathname;
+const W = fileURLToPath(new URL('../../workers/ml/tinyml.py', import.meta.url));
 const hasTf = spawnSync(PY, ['-c', 'import tensorflow']).status === 0;
 type Vec = { features: number[]; xq: number[]; expected: number[] };
 let cached: { header: string; vectors: Vec[] } | undefined;

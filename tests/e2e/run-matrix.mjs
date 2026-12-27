@@ -2,6 +2,7 @@
 // Each run: fresh Xvfb display (xvfb-run -a), fresh isolated HOME/XDG dirs, fresh random WebDriver ports.
 // usage: source tools/les-dev-env.sh && node tests/e2e/run-matrix.mjs [runsPerConfig=13] [outDir]
 // Writes <outDir>/matrix.json and prints a markdown summary (copy it into docs/validation/).
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, existsSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,7 +10,7 @@ import { join, resolve } from 'node:path';
 
 const PER = Number(process.argv[2] ?? 13);
 const OUT = resolve(process.argv[3] ?? mkdtempSync(join(tmpdir(), 'les-e2e-matrix-')));
-const E2E = new URL('./desktop.e2e.mjs', import.meta.url).pathname;
+const E2E = fileURLToPath(new URL('./desktop.e2e.mjs', import.meta.url));
 const CONFIGS = [
   { name: 'en_US.UTF-8', env: { LANG: 'en_US.UTF-8' }, unset: ['LC_ALL'] },
   { name: 'LANG=C', env: { LANG: 'C' }, unset: ['LC_ALL'] },

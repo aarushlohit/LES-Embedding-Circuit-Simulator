@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -6,7 +7,7 @@ import { vcdToSamples, parseVcd } from '../vcd.ts';
 import { validateSample } from '../../../packages/protocol/index.ts';
 
 const skip = spawnSync(ghdlBinary(), ['--version']).error ? 'ghdl not installed' : false;
-const hdl = (f: string) => new URL(`../hdl/${f}`, import.meta.url).pathname;
+const hdl = (f: string) => fileURLToPath(new URL(`../hdl/${f}`, import.meta.url));
 
 test('Exp10 traffic FSM: self-checking testbench passes in GHDL', { skip }, () => {
   const r = runGhdl([hdl('traffic.vhd'), hdl('traffic_tb.vhd')], 'traffic_tb');

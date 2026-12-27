@@ -1,5 +1,6 @@
 // Runs every practicum in the real LES engines and saves what they printed to captured.json, so the tutorials quote real simulator output.
 // Needs the engine toolchains: `source tools/les-dev-env.sh && node website/capture.mjs`. Created by AarushLohit.
+import { fileURLToPath } from 'node:url';
 import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { importWokwi } from '../packages/circuit/index.ts';
@@ -9,7 +10,7 @@ import { runUnicorn, runQemu, symbols } from '../engines/arm/index.ts';
 import { runGhdl } from '../engines/vhdl/index.ts';
 import { vcdToSamples } from '../engines/vhdl/vcd.ts';
 
-const root = (p) => new URL(`../${p}`, import.meta.url).pathname;
+const root = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 function sim(id, { flash, mutate } = {}) {
   const ex = exampleById(id); const c = structuredClone(ex.circuit); mutate?.(c); const r = importWokwi(JSON.stringify(c)); if (!r.ok) throw new Error(id);
   const s = new Simulation(r.circuit, ex.sketch, { extra: ex.sketches, flash }); let seen = 0, t = 0;

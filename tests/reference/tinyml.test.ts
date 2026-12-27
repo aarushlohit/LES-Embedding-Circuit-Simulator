@@ -1,12 +1,13 @@
 // Tolerances fixed before running: RMS/normalize vs numpy 1e-12; INT8 network vs independent chained fixed-point
 // reference: exact (T17; was <= 1 LSB per layer with interpreter intermediates); float TFLite vs Keras 1e-4; INT8/float decision agreement >= 0.98.
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { normalize, centeredRms, blocks } from '../../packages/dsp/index.ts';
 
 const PY = process.env.LES_PY ?? 'python3';
-const W = new URL('../../workers/ml/tinyml.py', import.meta.url).pathname;
+const W = fileURLToPath(new URL('../../workers/ml/tinyml.py', import.meta.url));
 const hasNumpy = spawnSync(PY, ['-c', 'import numpy']).status === 0;
 const hasTf = spawnSync(PY, ['-c', 'import tensorflow']).status === 0;
 const py = (mode: string, input = '') => { const r = spawnSync(PY, [W, mode], { input, encoding: 'utf8', timeout: 300_000 }); assert.equal(r.status, 0, r.stderr.slice(-800)); return JSON.parse(r.stdout); };

@@ -1,4 +1,5 @@
 // Oracle = ARM Architecture Reference Manual semantics, hand-derived below, independent of both emulators.
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -7,8 +8,8 @@ import { runUnicorn, runQemu, symbols, toolchain } from '../index.ts';
 const have = (c: string, a: string[]) => !spawnSync(c, a).error;
 const skip = have(toolchain.gcc(), ['--version']) && spawnSync(toolchain.py(), ['-c', 'import unicorn']).status === 0 ? false : 'ARM toolchain or unicorn missing';
 const skipQ = skip || (have(toolchain.qemu(), ['--version']) ? false : 'qemu-system-arm missing');
-const fw = (f: string) => new URL(`../fw/build/${f}`, import.meta.url).pathname;
-if (!skip) execFileSync('node', [new URL('../build.mjs', import.meta.url).pathname]);
+const fw = (f: string) => fileURLToPath(new URL(`../fw/build/${f}`, import.meta.url));
+if (!skip) execFileSync('node', [fileURLToPath(new URL('../build.mjs', import.meta.url))]);
 const Z = 1 << 30, C = 1 << 29, N = 1 << 31, V = 1 << 28;
 const flags = (cpsr: number) => (cpsr >>> 0) & (N | Z | C | V) >>> 0;
 const uc = (elf: string, start: string, until: string, extra = {}) => {

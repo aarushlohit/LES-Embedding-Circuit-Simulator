@@ -163,6 +163,12 @@ fn cached_ok(art: &serde_json::Value) -> bool {
     p.is_file() && sha256_file(&p).map(|x| x == h).unwrap_or(false)
 }
 
+/// Arduino's own Windows programs do not start inside the compiler sandbox (see tools/build-avr-win64.sh), so downloading them would only end in a
+/// compiler that always fails. The full installer packs a build that works.
+fn needs_full_installer(id: &str) -> bool {
+    cfg!(windows) && bundled_root().is_none() && ["arduino-cli", "avr-core", "arduino-libs"].contains(&id)
+}
+
 fn installed(id: &str, c: &serde_json::Value) -> bool {
     match c["installer"].as_str() {
         Some("arduino-core") => {
@@ -200,7 +206,7 @@ pub fn status() -> Result<Vec<DepStatus>, String> {
         let art = c["artifacts"][platform()].clone();
         let has_art = !art.is_null();
         let is_installer = c["installer"].is_string();
-        if c["bundleOnly"] == true || (!has_art && !is_installer) {
+        if c["bundleOnly"] == true || needs_full_installer(&id) || (!has_art && !is_installer) {
             continue; // packed by the installer only, or no build for this platform
         }
         out.push(DepStatus {
@@ -263,10 +269,7 @@ fn run_step(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration) -> Result<
             break Some(st);
         }
         if start.elapsed() > timeout {
-            #[cfg(unix)]
-            unsafe { libc::kill(-(child.id() as i32), libc::SIGKILL) };
-            let _ = child.kill();
-            let _ = child.wait();
+            crate::tools::kill_tree(&mut child);
             break None;
         }
         std::thread::sleep(Duration::from_millis(20));
@@ -280,8 +283,11 @@ fn run_step(bin: &Path, args: &[&str], cwd: &Path, timeout: Duration) -> Result<
     }
 }
 
+/// curl / tar. Windows ships both in System32; those come first because a GNU tar on PATH (Git for Windows) takes the drive letter for a remote host.
 fn find_tool(name: &str) -> Option<PathBuf> {
-    std::env::var_os("PATH").and_then(|p| std::env::split_paths(&p).map(|d| d.join(name)).find(|f| f.is_file()))
+    #[cfg(windows)]
+    if let Some(p) = std::env::var_os("SystemRoot").map(|r| PathBuf::from(r).join("System32").join(exe(name))).filter(|p| p.is_file()) { return Some(p); }
+    on_path(name)
 }
 
 fn tail(s: &str, n: usize) -> String {
@@ -467,6 +473,7 @@ pub fn unpack_wheel(wheel: &Path, into: &Path) -> Result<(), String> {
 pub fn install(id: &str) -> Result<String, String> {
     let l = lock()?;
     let c = comp(&l, id).ok_or_else(|| format!("unknown component {id}"))?.clone();
+    if needs_full_installer(id) { return Err("On Windows the Arduino UNO compiler comes only with the full LES installer; the one Arduino publishes cannot run inside the compiler sandbox.".into()); }
     if let Some(needs) = c["needs"].as_array() {
         for n in needs.iter().filter_map(|x| x.as_str()) {
             if !comp(&l, n).map(|nc| installed(n, nc)).unwrap_or(false) {
@@ -570,7 +577,7 @@ mod tests {
                 }
             }
         }
-        assert!(status().unwrap().iter().any(|d| d.id == "arduino-cli"));
+        assert_eq!(status().unwrap().iter().any(|d| d.id == "arduino-cli"), !needs_full_installer("arduino-cli"));
     }
 
     #[test]
@@ -670,6 +677,12 @@ mod tests {
         let (bin, args) = (Path::new("/bin/sh"), ["-c", "head -c 5000000 /dev/zero | tr '\\0' 'a'"]);
         let (ok, out) = run_step(bin, &args, &std::env::temp_dir(), Duration::from_secs(20)).unwrap();
         assert!(ok && out.len() <= 2 * STEP_OUTPUT_MAX, "{}", out.len());
+    }
+
+    /// Regression: on Windows the tools are `curl.exe` / `tar.exe`; looking for the bare name made every in-app install fail.
+    #[test]
+    fn the_download_tools_are_found_under_their_platform_file_name() {
+        for t in ["curl", "tar"] { let p = find_tool(t).unwrap_or_else(|| panic!("{t} not found")); assert_eq!(p.file_name().unwrap().to_str().unwrap().to_ascii_lowercase(), exe(t)); }
     }
 
     #[test]

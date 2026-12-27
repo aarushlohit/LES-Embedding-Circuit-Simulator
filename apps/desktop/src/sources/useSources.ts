@@ -8,6 +8,9 @@ import { CHANNEL_LABELS } from './channels.ts';
 import { VibrationSim, DEFAULT_CONFIG, WINDOW_MS, type VibConfig } from './vibration.ts';
 import { parseVcd, vcdToTelemetry } from '../../../../engines/vhdl/vcd.ts';
 import blinkHex from '../../../../firmware/reference/avr-blink/build/blink.hex?raw';
+import blinkBuild from '../../../../firmware/reference/avr-blink/build/blink.manifest.json';
+/** The compiler that really built the bundled firmware, as recorded by tools/build-reference-firmware.mjs. */
+export const BLINK_TOOLCHAIN: string = blinkBuild.toolchain;
 
 export type RunState = 'idle' | 'running' | 'paused' | 'completed' | 'failed';
 const nextId = (() => { let n = 0; return (p: string) => `${p}-${Date.now().toString(36)}-${++n}`; })();
@@ -17,7 +20,7 @@ export function useAvr() {
   const [run, setRun] = useState<TelemetryRun | null>(null); const [state, setState] = useState<RunState>('idle'); const [simNs, setSimNs] = useState('0');
   const w = useRef<Worker | null>(null);
   const reset = useCallback(() => {
-    w.current?.terminate(); const r = new TelemetryRun(nextId('avr'), 'avr8js 0.21.1 · ATmega328P @ 16 MHz · reference blink (avr-gcc 14.2.0)');
+    w.current?.terminate(); const r = new TelemetryRun(nextId('avr'), `avr8js 0.21.1 · ATmega328P @ 16 MHz · reference blink (${BLINK_TOOLCHAIN})`);
     const worker = new Worker(new URL('./avrWorker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (e) => { if (e.data.type === 'batch') { r.ingest(e.data.samples as Sample[], label); setSimNs(e.data.simNs); } else if (e.data.type === 'error') { console.error('AVR load failed:', e.data.message); setState('failed'); } };
     worker.onerror = () => setState('failed');

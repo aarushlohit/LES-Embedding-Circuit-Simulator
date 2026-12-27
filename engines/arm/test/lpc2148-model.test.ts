@@ -1,5 +1,6 @@
 // T15: LPC2148 legacy GPIO + memory-map model checked against NXP UM10139 Rev. 4. The expected values come from the manual's rules, not from the model.
 // Created by AarushLohit.
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -7,8 +8,8 @@ import { runUnicorn, symbols, toolchain } from '../index.ts';
 
 const have = (c: string, a: string[]) => !spawnSync(c, a).error;
 const skip = have(toolchain.gcc(), ['--version']) && spawnSync(toolchain.py(), ['-c', 'import unicorn']).status === 0 ? false : 'ARM toolchain or unicorn missing';
-const fw = (f: string) => new URL(`../fw/build/${f}`, import.meta.url).pathname;
-if (!skip) execFileSync('node', [new URL('../build.mjs', import.meta.url).pathname]);
+const fw = (f: string) => fileURLToPath(new URL(`../fw/build/${f}`, import.meta.url));
+if (!skip) execFileSync('node', [fileURLToPath(new URL('../build.mjs', import.meta.url))]);
 const run = (start: string, until: string, extra = {}) => {
   const s = symbols(fw('lpcmodel.elf'));
   return runUnicorn({ bin: fw('lpcmodel.bin'), base: 0, start: s[start], until: s[until] ?? 0x7fff0, max_steps: 200, lpc2148: { inputs: 0xffffffff }, ...extra });
@@ -47,6 +48,6 @@ test('all fixtures are built for ARMv4T (ARM7TDMI ISA): ELF attribute and reject
   for (const f of ['exp07', 'exp08', 'exp09', 'exp11', 'lpcmodel']) {
     assert.match(execFileSync(readelf, ['-A', fw(`${f}.elf`)], { encoding: 'utf8' }), /Tag_CPU_arch: v4T/, f);
   }
-  const r = spawnSync(toolchain.gcc(), ['-mcpu=arm7tdmi', '-marm', '-c', '-x', 'assembler', '-', '-o', '/dev/null'], { input: '.syntax unified\n.arm\nclz r0, r1\n', encoding: 'utf8' });
+  const r = spawnSync(toolchain.gcc(), ['-mcpu=arm7tdmi', '-marm', '-c', '-x', 'assembler', '-', '-o', process.platform === 'win32' ? 'NUL' : '/dev/null'], { input: '.syntax unified\n.arm\nclz r0, r1\n', encoding: 'utf8' });
   assert.notEqual(r.status, 0, 'CLZ (ARMv5) must not assemble for arm7tdmi'); assert.match(r.stderr, /clz|selected processor does not support/i);
 });

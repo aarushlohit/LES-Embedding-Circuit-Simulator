@@ -1,6 +1,7 @@
 // MCU <-> HDL co-simulation (Exp 12): the pulse counter is the REAL VHDL design (engines/vhdl/hdl/counter4.vhd) run in GHDL against the
 // exact clock-edge schedule of the pulse source, and its q output (decoded from the VCD) drives the simulated MCU's bus pins.
 // counterTrace(): OPEN-LOOP (known pulse schedule, reset low). closedLoopRun(): CLOSED-LOOP in epochs (see below). Values have source 'hdl', not 'firmware'. Created by AarushLohit.
+import { fileURLToPath } from 'node:url';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -8,7 +9,7 @@ import { runGhdl } from './index.ts';
 import { vcdToTelemetry } from './vcd.ts';
 
 export type HdlTrace = { tNs: number[]; q: number[]; source: 'hdl'; version: string };
-const HDL = resolve(new URL('./hdl/', import.meta.url).pathname);
+const HDL = resolve(fileURLToPath(new URL('./hdl/', import.meta.url)));
 
 /** Rising clock edges (ns) of a `freqHz` source up to `horizonNs`: edge k at k / f, matching the behavioral model's floor(f*t). */
 export function pulseEdgesNs(freqHz: number, horizonNs: number): number[] {

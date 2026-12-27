@@ -1,11 +1,12 @@
 // Cross-language contract: the Rust motor engine's output must satisfy the TS protocol validator.
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { parseSampleLine, isGenuine } from '../../packages/protocol/index.ts';
 
-const BIN = new URL('../../engines/motor/target/release/les-motor-run', import.meta.url).pathname;
+const BIN = fileURLToPath(new URL('../../engines/motor/target/release/les-motor-run', import.meta.url)) + (process.platform === 'win32' ? '.exe' : '');
 const skip = existsSync(BIN) ? false : 'build first: cargo build --release --manifest-path engines/motor/Cargo.toml';
 
 test('motor JSONL is contract-valid, behavioral, estimated, monotonic per channel', { skip }, () => {

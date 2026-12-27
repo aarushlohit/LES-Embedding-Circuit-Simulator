@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, createWriteStream, rmSync, readdirSync, statSync, lstatSync, renameSync, copyFileSync, cpSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { join, basename, dirname, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
@@ -14,7 +15,7 @@ import { Readable } from 'node:stream';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const PLATFORM = arg('--platform'), OUT = arg('--out'), CACHE = arg('--cache', join(OUT ?? '.', '..', 'toolchain-cache')), PRINT = process.argv.includes('--print-hashes');
 if (!PLATFORM || !OUT) { console.error('usage: assemble-toolchains.mjs --platform <p> --out <dir> [--cache <dir>] [--print-hashes]'); process.exit(2); }
-const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const lockText = readFileSync(join(ROOT, 'tools/deps.lock.json'), 'utf8'); const lock = JSON.parse(lockText);
 const WIN = PLATFORM.startsWith('windows'); const exe = (n) => (WIN ? `${n}.exe` : n);
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
