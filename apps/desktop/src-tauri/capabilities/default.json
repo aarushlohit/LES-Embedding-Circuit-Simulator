@@ -8,6 +8,8 @@
     "allow-google-sign-in",
     "allow-google-ready",
     "allow-admin-sign-in",
+    "allow-admin-activity",
+    "allow-admin-sign-out",
     "allow-updater-status",
     "allow-updater-check",
     "allow-updater-download",

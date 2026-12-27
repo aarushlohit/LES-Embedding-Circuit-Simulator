@@ -83,7 +83,7 @@ jobs:
         run: node tools/assemble-toolchains.mjs --platform ${{ matrix.platform }} --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache"
       - name: build the installer (updater-signed only if the owner's key and public key are configured)
         shell: bash
-        env: { APPIMAGE_EXTRACT_AND_RUN: '1', NO_STRIP: '1', LES_GOOGLE_CLIENT_SECRET: '${{ secrets.LES_GOOGLE_CLIENT_SECRET }}', LES_TELEMETRY_URL: '${{ secrets.LES_TELEMETRY_URL }}', LES_TELEMETRY_KEY: '${{ secrets.LES_TELEMETRY_KEY }}' }
+        env: { APPIMAGE_EXTRACT_AND_RUN: '1', NO_STRIP: '1', LES_GOOGLE_CLIENT_SECRET: '${{ secrets.LES_GOOGLE_CLIENT_SECRET }}', LES_TELEMETRY_FIREBASE: "${{ github.repository == 'aarushlohit/LES-Embedding-Circuit-Simulator' && '1' || '0' }}", LES_TELEMETRY_URL: '${{ secrets.LES_TELEMETRY_URL }}', LES_TELEMETRY_KEY: '${{ secrets.LES_TELEMETRY_KEY }}' }
         run: |
           node tools/apply-build-config.mjs
           node -e "

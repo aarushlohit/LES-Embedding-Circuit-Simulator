@@ -19,6 +19,7 @@ pub mod wasm_compile;
 pub mod motor_run;
 pub mod lesproj;
 pub mod projects;
+pub mod activity_store;
 mod exports;
 mod telemetry;
 pub mod tools;
@@ -105,11 +106,14 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::UpdaterSlot::default())
         .manage(motor_run::MotorState::default())
+        .manage(activity_store::AdminSession::default())
         .invoke_handler(tauri::generate_handler![
             about,
             google_auth::google_sign_in,
             google_auth::google_ready,
             admin_auth::admin_sign_in,
+            activity_store::admin_activity,
+            activity_store::admin_sign_out,
             updater::updater_status,
             updater::updater_check,
             updater::updater_download,

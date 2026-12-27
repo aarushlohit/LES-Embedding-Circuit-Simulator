@@ -6,6 +6,8 @@ fn main() {
         "google_sign_in",
         "google_ready",
         "admin_sign_in",
+        "admin_activity",
+        "admin_sign_out",
         "updater_status",
         "updater_check",
         "updater_download",

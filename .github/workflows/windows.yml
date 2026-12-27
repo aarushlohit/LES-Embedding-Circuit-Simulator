@@ -214,7 +214,7 @@ jobs:
         with: { path: '${{ runner.temp }}/tc-cache', key: "tc2-${{ hashFiles('tools/deps.lock.json') }}" }
       - name: pack the compilers, build the MSI and setup.exe
         shell: bash
-        env: { LES_GOOGLE_CLIENT_SECRET: '${{ secrets.LES_GOOGLE_CLIENT_SECRET }}', LES_TELEMETRY_URL: '${{ secrets.LES_TELEMETRY_URL }}', LES_TELEMETRY_KEY: '${{ secrets.LES_TELEMETRY_KEY }}' }
+        env: { LES_GOOGLE_CLIENT_SECRET: '${{ secrets.LES_GOOGLE_CLIENT_SECRET }}', LES_TELEMETRY_FIREBASE: "${{ github.repository == 'aarushlohit/LES-Embedding-Circuit-Simulator' && '1' || '0' }}", LES_TELEMETRY_URL: '${{ secrets.LES_TELEMETRY_URL }}', LES_TELEMETRY_KEY: '${{ secrets.LES_TELEMETRY_KEY }}' }
         run: |
           node tools/apply-build-config.mjs
           npm ci && cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml && node tools/license-inventory.mjs | head -1

@@ -49,7 +49,7 @@ export default function Welcome({ product, onDone, onExam }: { product: { name: 
       <img src="/icon.png" alt="" width={64} height={64} />
       <h1 id="welcome-title">{product.name}</h1>
       <p>{product.tagline}</p>
-      {tele.enabled && <label className="note" style={{ textAlign: 'left', maxWidth: 420 }}><input type="checkbox" aria-label="Agree to class activity sharing" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> This copy of LES shares class activity with your institution's server ({tele.server}): {TELEMETRY_FIELDS.join('; ')}. Your code, circuits and measurements are never sent. I agree.</label>}
+      {tele.enabled && <label className="note" style={{ textAlign: 'left', maxWidth: 420 }}><input type="checkbox" aria-label="Agree to class activity sharing" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> This copy of LES shares class activity with your institution ({tele.server}): {TELEMETRY_FIELDS.join('; ')}. Your code, circuits and measurements are never sent. I agree.</label>}
       <button type="button" className="pill google" onClick={google} disabled={busy || !googleSetUp} aria-describedby="welcome-note">{!googleSetUp ? 'Google sign-in is not set up in this copy' : busy ? 'Waiting for Google…' : 'Continue with Google'}</button>
       <div className="or" aria-hidden="true">or</div>
       <label className="field-row">Your name

@@ -71,7 +71,7 @@ Tests that need a missing tool are reported as skipped, never as passed.
 
 - Your code, circuits and measurements never leave the computer.
 - Guest login keeps your name on this computer only. Google login opens your own browser.
-- Class-activity sharing exists only in builds that an institution configures, and only after the student agrees. This repository ships with it off.
+- Class activity (name, batch, practicum numbers, register number on export, times) is shared only by builds that an institution configures, and only after the student agrees. The official installers send it to the project's Firebase; admins see it in the Admin panel. A build made from this repository has it off.
 - On Linux, sketches are compiled in a `bubblewrap` sandbox with no network. Without the sandbox, compiling is refused.
 - `firebase/firebase-config.json` holds a Firebase web key. Such keys identify a project and ship inside every client; access is decided by `firebase/firestore.rules`, which deny by default.
 
