@@ -11,7 +11,7 @@ const get = async (p, auth) => (await fetch(`${base}/${p}`, { headers: auth ? { 
 const NOW = Date.now(); let n = 0;
 const ev = (uid, o = {}, drop = []) => { const f = { uid, device: 'a'.repeat(32), t: NOW, type: 'unlock', name: 'Asha', cls: 'B', practicum: 3, detail: '', verified: false, ...o }; for (const k of drop) delete f[k]; return f; };
 /** The same request the app sends (src-tauri/src/activity_store.rs). */
-const write = (fields, id = `e${++n}`, serverTime = true) => ({ update: { name: `${root}/activity/${id}`, fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, V(v)])) }, currentDocument: { exists: false }, ...(serverTime ? { updateTransforms: [{ fieldPath: 'received', setToServerValue: 'REQUEST_TIME' }] } : {}) });
+const write = (fields, id = `app-${++n}`, serverTime = true) => ({ update: { name: `${root}/activity/${id}`, fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, V(v)])) }, currentDocument: { exists: false }, ...(serverTime ? { updateTransforms: [{ fieldPath: 'received', setToServerValue: 'REQUEST_TIME' }] } : {}) });
 const add = async (auth, ...w) => (await post(':commit', auth, { writes: w })).s;
 before(async () => { await fetch(`${base}/admins/teacher1`, { method: 'PATCH', headers: { 'content-type': 'application/json', authorization: 'Bearer owner' }, body: JSON.stringify({ fields: { note: V('added in the console') } }) }); });
 
@@ -28,8 +28,8 @@ test('nobody writes for another account, marks an event verified, or writes with
   assert.notEqual(await add(tok('u1'), write(ev('u2'))), 200); assert.notEqual(await add(tok('u1'), write(ev('u1', { verified: true }))), 200); assert.notEqual(await add(undefined, write(ev('u1'))), 200);
 });
 test('an event cannot be changed or sent twice', async () => {
-  assert.equal(await add(tok('u1'), write(ev('u1'), 'once')), 200); assert.notEqual(await add(tok('u1'), write(ev('u1', { name: 'Ravi' }), 'once')), 200);
-  const w = write(ev('u1', { name: 'Ravi' }), 'once'); delete w.currentDocument; assert.notEqual(await add(tok('u1'), w), 200); assert.equal(await get('activity/once', tok('u1')), 200, 'the app uses this to see that an event arrived');
+  assert.equal(await add(tok('u1'), write(ev('u1'), 'app-once')), 200); assert.notEqual(await add(tok('u1'), write(ev('u1', { name: 'Ravi' }), 'app-once')), 200);
+  const w = write(ev('u1', { name: 'Ravi' }), 'app-once'); delete w.currentDocument; assert.notEqual(await add(tok('u1'), w), 200); assert.equal(await get('activity/app-once', tok('u1')), 200, 'the app uses this to see that an event arrived');
 });
 const query = (auth) => post(':runQuery', auth, { structuredQuery: { from: [{ collectionId: 'activity' }], orderBy: [{ field: { fieldPath: 'received' }, direction: 'DESCENDING' }], limit: 3000 } });
 test('the class list opens for admins only: by claim or by the owner listing them in the console', async () => {
