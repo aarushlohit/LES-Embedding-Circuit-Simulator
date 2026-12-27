@@ -34,7 +34,7 @@ jobs:
         run: |
           set +e; npm run test:firebase > rules.log 2>&1; code=$?; cat rules.log
           # the failing tests as annotations, readable without the full log
-          if [ $code -ne 0 ]; then { sed -n '/failing tests/,$p' rules.log | grep -vE '^ +at |^$' || tail -25 rules.log; } | head -60 | tr '\n' '~' | sed 's/~/%0A/g; s/^/::error title=firebase rules::/' | cut -c1-3500; echo; tail -4 rules.log | tr '\n' ' ' | sed 's/^/::error title=end::/'; echo; fi
+          if [ $code -ne 0 ]; then { grep -A14 '^not ok' rules.log | grep -vE '^ +at |duration_ms|type:|^ +---' || tail -25 rules.log; } | head -60 | tr '\n' '~' | sed 's/~/%0A/g; s/^/::error title=firebase rules::/' | cut -c1-3500; echo; tail -4 rules.log | tr '\n' ' ' | sed 's/^/::error title=end::/'; echo; fi
           exit $code
   # Release gate (T18): fails if ANY test is skipped, any Rust suite fails, or the license check fails.
   # Expected to FAIL until a runner with all engine toolchains is provisioned.
