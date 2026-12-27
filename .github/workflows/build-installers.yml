@@ -1,5 +1,6 @@
 name: build installers (offline, native on Linux / macOS Intel + Apple Silicon; artifacts only, never publishes)
 on:
+  push: { branches: [les/macos] }
   workflow_dispatch:
     inputs:
       mode:
@@ -10,7 +11,7 @@ on:
 permissions: { contents: read }
 jobs:
   firmware:
-    if: inputs.mode == 'build'
+    if: inputs.mode != 'pin-hashes'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +46,7 @@ jobs:
           path: pins-${{ matrix.platform }}.txt
 
   installers:
-    if: inputs.mode == 'build'
+    if: inputs.mode != 'pin-hashes'
     needs: firmware
     strategy:
       fail-fast: false
@@ -82,8 +83,9 @@ jobs:
         run: node tools/assemble-toolchains.mjs --platform ${{ matrix.platform }} --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache"
       - name: build the installer (updater-signed only if the owner's key and public key are configured)
         shell: bash
-        env: { APPIMAGE_EXTRACT_AND_RUN: '1', NO_STRIP: '1' }
+        env: { APPIMAGE_EXTRACT_AND_RUN: '1', NO_STRIP: '1', LES_GOOGLE_CLIENT_SECRET: '${{ secrets.LES_GOOGLE_CLIENT_SECRET }}', LES_TELEMETRY_URL: '${{ secrets.LES_TELEMETRY_URL }}', LES_TELEMETRY_KEY: '${{ secrets.LES_TELEMETRY_KEY }}' }
         run: |
+          node tools/apply-build-config.mjs
           node -e "
             const fs=require('fs');const d='apps/desktop/src-tauri/';
             const merge=(a,b)=>{for(const k of Object.keys(b))a[k]=(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k]))?merge(a[k]&&typeof a[k]==='object'?a[k]:{},b[k]):b[k];return a};

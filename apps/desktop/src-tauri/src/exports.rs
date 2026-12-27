@@ -37,12 +37,21 @@ pub async fn export_record(
     app: tauri::AppHandle,
     request: tauri::ipc::Request<'_>,
 ) -> Result<String, String> {
+    save_docx(app, request, "practicum-record.docx").await
+}
+
+#[tauri::command]
+pub async fn export_exam_report(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    save_docx(app, request, "exam-report.docx").await
+}
+
+async fn save_docx(app: tauri::AppHandle, request: tauri::ipc::Request<'_>, name: &'static str) -> Result<String, String> {
     let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
         return Err("expected .docx bytes".into());
     };
     check_record(data)?;
     let bytes = data.clone();
-    tauri::async_runtime::spawn_blocking(move || save(&app, "practicum-record.docx", &bytes))
+    tauri::async_runtime::spawn_blocking(move || save(&app, name, &bytes))
         .await
         .map_err(|e| e.to_string())?
 }

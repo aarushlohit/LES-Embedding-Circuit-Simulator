@@ -184,7 +184,7 @@ jobs:
       - name: a newer version installs over an older one and keeps the student's projects
         shell: pwsh
         run: |
-          Set-Content next.json '{"bundle":{"windows":{"wix":{"version":"0.1.1"}}}}'; Remove-Item apps/desktop/src-tauri/target/release/bundle -Recurse
+          Set-Content next.json '{"bundle":{"windows":{"wix":{"version":"0.1.2"}}}}'; Remove-Item apps/desktop/src-tauri/target/release/bundle -Recurse
           Push-Location apps/desktop; npx tauri build --bundles msi --config ../../next.json; if ($LASTEXITCODE) { throw 'build failed' }; Pop-Location
           tools/test-msi-upgrade.ps1 (Get-ChildItem dist -Filter *.msi).FullName (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/msi -Filter *.msi).FullName
       - uses: actions/upload-artifact@v4
@@ -212,21 +212,27 @@ jobs:
         with: { name: qemu-win64, path: qemu-win64 }
       - uses: actions/cache/restore@v4
         with: { path: '${{ runner.temp }}/tc-cache', key: "tc2-${{ hashFiles('tools/deps.lock.json') }}" }
-      - name: pack the compilers and build the MSI
+      - name: pack the compilers, build the MSI and setup.exe
         shell: bash
+        env: { LES_GOOGLE_CLIENT_SECRET: '${{ secrets.LES_GOOGLE_CLIENT_SECRET }}', LES_TELEMETRY_URL: '${{ secrets.LES_TELEMETRY_URL }}', LES_TELEMETRY_KEY: '${{ secrets.LES_TELEMETRY_KEY }}' }
         run: |
+          node tools/apply-build-config.mjs
           npm ci && cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml && node tools/license-inventory.mjs | head -1
           node tools/assemble-toolchains.mjs --platform windows-x86_64 --out build/bundled-toolchains --cache "$RUNNER_TEMP/tc-cache" --avr-programs avr-win64 --qemu-programs qemu-win64
-          (cd apps/desktop && npx tauri build --bundles msi --config src-tauri/tauri.bundled.conf.json)
+          (cd apps/desktop && npx tauri build --bundles msi,nsis --config src-tauri/tauri.bundled.conf.json)
           node tools/check-windows-dlls.mjs build/bundled-toolchains apps/desktop/src-tauri/target/release/lohit-studio.exe
           node tools/stage-release.mjs apps/desktop/src-tauri/target/release/bundle dist windows-x64
       - name: install it, then run every tool as an ordinary user, offline, with nothing else on PATH
         shell: pwsh
         run: |
           tools/test-installed-msi.ps1
+      - name: the same program from setup.exe
+        shell: pwsh
+        run: |
+          tools/test-installed-setup.ps1
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: les-windows-msi-full, path: "dist/\nself-test.json\ninstall.log", if-no-files-found: warn, compression-level: 0 }
+        with: { name: les-windows-msi-full, path: "dist/\nself-test.json\nself-test-setup.json\ninstall.log", if-no-files-found: warn, compression-level: 0 }
 
   # The app itself, clicked through on Windows: every practicum, projects, Word export, locks, restart.
   e2e:
@@ -275,6 +281,10 @@ jobs:
         if: always()
         shell: bash
         run: LES_E2E_OUT="$RUNNER_TEMP/e2e-desktop" node tests/e2e/desktop.e2e.mjs
+      - name: exam mode suite
+        if: always()
+        shell: bash
+        run: LES_E2E_OUT="$RUNNER_TEMP/e2e-exam" node tests/e2e/exam.e2e.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: e2e-windows, path: "${{ runner.temp }}/e2e-*", if-no-files-found: warn }

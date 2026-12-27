@@ -16,6 +16,9 @@ import { AutoFixPanel } from './AutoFixPanel.tsx';
 import { BLINK_TOOLCHAIN, useAvr, useMotor, useSpiceRc, useVhdl, type MotorInputs } from './sources/useSources.ts';
 import { VibrationCard } from './VibrationCard.tsx';
 import { useVibration } from './sources/useSources.ts';
+import { CUSTOM, EXAM_USER, examTask, type CustomQuestion, type ExamState, clearExam, examProject, isExamProject, loadExam, saveExam } from './exam.ts';
+import { ExamHome, ExamClock } from './ExamHome.tsx';
+import { ExamReport } from './ExamReport.tsx';
 import { checkSketch } from '../../../packages/sim/arduino.ts';
 import { useSketchSim } from './useSim.ts';
 import { chooseMode, MODE_LABEL, MODE_SHORT, MAIN_FILE, validFileName, type ExecMode, type ProjectFile as SrcFile, type ProjectSources } from './projectSrc.ts';
@@ -79,18 +82,23 @@ const Welcome = lazy(() => import('./Welcome.tsx'));
 /** First screen: a lazily loaded sign-in page. The dashboard (and every engine hook) mounts only after the user continues. */
 /** One graph per unit: channels with different units on shared axes squash each other flat and hide lines. */
 export function App() {
-  const [user, setUser] = useState<User | null>(() => { const u = loadSession(localStorage); if (u) setActor(u.name, u.cls ?? ''); return u; });
+  const enter = (u: User | null) => { if (u) setActor(u.name, u.cls ?? ''); return u; };
+  // an exam that was running when the app closed carries on; it ends only with Finish exam
+  const [user, setUser] = useState<User | null>(() => enter(loadExam(localStorage).active ? EXAM_USER : loadSession(localStorage)));
+  const startExam = () => { saveExam(localStorage, { active: true, n: null, startedAt: null }); setUser(enter(EXAM_USER)); };
   if (!user) return (
     <div className="app start-page">
       <Suspense fallback={<main className="welcome" role="status" aria-live="polite"><div className="spinner" aria-hidden="true" /><p>Loading…</p></main>}>
-        <Welcome product={PRODUCT} onDone={(u) => { setActor(u.name, u.cls ?? ''); logEvent('signin'); saveSession(localStorage, u); setUser(u); }} />
+        <Welcome product={PRODUCT} onExam={startExam} onDone={(u) => { setActor(u.name, u.cls ?? ''); logEvent('signin'); saveSession(localStorage, u); setUser(u); }} />
       </Suspense>
       <footer className="statusbar glass" role="contentinfo"><span className="credit">{PRODUCT.credit}</span><span>{PRODUCT.name} {PRODUCT.version}</span><span className="spacer" /><span>{inTauri() ? 'Desktop host connected' : 'Browser preview — host features unavailable'}</span></footer>
     </div>);
-  return <Shell user={user} onSignOut={() => { clearSession(localStorage); setUser(null); }} />;
+  // the key gives exam mode its own editor, circuit and undo history, separate from the student's normal work
+  return <Shell key={user.provider === 'exam' ? 'exam' : 'normal'} user={user} onExam={startExam} onExamEnd={() => { clearExam(localStorage); setUser(enter(loadSession(localStorage))); }} onSignOut={() => { clearSession(localStorage); setUser(null); }} />;
 }
 
-function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+function Shell({ user, onSignOut, onExam, onExamEnd }: { user: User; onSignOut: () => void; onExam: () => void; onExamEnd: () => void }) {
+  const exam = user.provider === 'exam'; const [examRun, setExamRun] = useState(() => loadExam(localStorage)); const [examReportOpen, setExamReportOpen] = useState(false); const examSaved = useRef(false); const task = examTask(examRun);
   const [projectName, setProjectName] = useState('experiment-01');
   const [view, setView] = useState<'home' | 'workspace'>('home');
   /** False until something is opened: the Simulator page then offers projects and practicums instead of a circuit nobody chose. */
@@ -107,11 +115,11 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     let alive = true; let timer: ReturnType<typeof setTimeout> | undefined;
     const run = async () => { const st = await telemetryStatus(); if (!alive) return; if (!st.enabled || !hasConsent(localStorage)) { setSync(''); return; } const n = await flush(); if (alive) setSync(syncError() ? `Class activity sync to ${st.server}: waiting (${syncError().slice(0, 60)})` : `Class activity is shared with ${st.server}${n ? ` · ${n} sent` : ''}`); };
     onEventLogged(() => { clearTimeout(timer); timer = setTimeout(() => void run(), 4000); });
-    void run(); const iv = setInterval(() => void run(), 60_000);
-    return () => { alive = false; clearTimeout(timer); clearInterval(iv); onEventLogged(() => {}); };
+    void run(); const iv = setInterval(() => void run(), 60_000); const online = () => void run(); window.addEventListener('online', online); // waiting events leave as soon as the network is back
+    return () => { alive = false; window.removeEventListener('online', online); clearTimeout(timer); clearInterval(iv); onEventLogged(() => {}); };
   }, []);
   const [gateFor, setGateFor] = useState<{ n: number; then: () => void } | null>(null);
-  const gate = (n: number | null, then: () => void) => { if (n === null || unlocksRef.current[n]) then(); else setGateFor({ n, then }); };
+  const gate = (n: number | null, then: () => void) => { if (exam) return; /* exam mode opens nothing ready-made and accepts no code */ if (n === null || unlocksRef.current[n]) then(); else setGateFor({ n, then }); };
   const locked = (n: number | null) => n !== null && !unlocks[n];
   const openExp = (id: Exp) => gate(practicumOfExperiment(id), () => { setPracticum(null); setExp(id); setPane('sim'); openWorkspace(); });
   const [exp, setExp] = useState<Exp>(pref('experiment', 'blink') as Exp);
@@ -132,9 +140,10 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
 
   const history = useRef(new History<Circuit>(initial, 500)).current; const [rev, setRev] = useState(0); const bump = () => setRev((x) => x + 1);
   const drafts = useRef(new DraftStore(localStorage)).current;
-  const [recovery, setRecovery] = useState<Draft | null>(() => { try { return inTauri() ? drafts.list()[0] ?? null : null; } catch { return null; } });
+  const [recovery0, setRecovery] = useState<Draft | null>(() => { try { return inTauri() && !exam ? drafts.list().find((d) => !isExamProject(d.project)) ?? null : null; } catch { return null; } });
   const [draftError, setDraftError] = useState('');
-  const resolveDraft = (restore: boolean) => {
+  const resolveDraft = (restore: boolean, recovery_: Draft | null = null) => {
+    const recovery = recovery_ ?? recovery0;
     if (restore && recovery) {
       const parsed = importWokwi(recovery.body.circuit);
       if (!parsed.ok) { setDraftError('Could not read the local draft. Current circuit kept.'); return; }
@@ -142,7 +151,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
       setProjectName(recovery.project); if (recovery.body.sketch !== undefined) setSketch(recovery.body.sketch);
       setAux((recovery.body.aux ?? []).map((f) => ({ name: f.name, content: f.content })) as never); setExtra(recovery.body.extra ?? {}); setExtraMode({});
       const m = recovery.body.mode; setExecPref(m === 'avr' || m === 'wasm' || m === 'interp' ? m : 'auto');
-      const pn = Number(/^practicum-(\d+)$/.exec(recovery.project)?.[1]); setPracticum(pn >= 1 && pn <= 15 ? pn : null); // a blank practicum carries on as that practicum
+      const pn = Number(/^(?:practicum|exam)-(\d+)$/.exec(recovery.project)?.[1]); setPracticum((pn >= 1 && pn <= 15) || (exam && pn === CUSTOM) ? pn : null); // a blank practicum carries on as that practicum
       sim.stop(); setLoadedExample(null); setActiveFile(MAIN_FILE); setFitKey((k) => k + 1); setExp('sandbox'); setPane('sketch'); setDrawer('none'); openWorkspace(); bump();
     }
     try { if (recovery && !restore) drafts.clear(recovery.project); }
@@ -176,12 +185,12 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [aux, setAux] = useState<SrcFile[]>(() => { try { const v = JSON.parse(pref('aux', '[]')); return Array.isArray(v) ? v.filter((f): f is SrcFile => !!f && typeof f.name === 'string' && typeof f.content === 'string' && validFileName(f.name)) : []; } catch { return []; } });
   useEffect(() => {
     // Project-keyed recovery draft with a previous generation (IV-06). Never overwrite a pending recovery on launch.
-    if (!rev || recovery?.project === projectName || !inTauri()) return; // other projects have their own slot, so they are always autosaved
+    if (!rev || recovery0?.project === projectName || !inTauri()) return; // other projects have their own slot, so they are always autosaved
     try {
       drafts.write(projectName, { circuit: exportWokwi(history.state), sketch, aux: aux.map((f) => ({ name: f.name, content: f.content })), extra, mode: execPref });
       setDraftError('');
     } catch { setDraftError('Autosave unavailable. Save your work in Projects.'); }
-  }, [rev, recovery, history, projectName, sketch, aux, extra, execPref, drafts]);
+  }, [rev, recovery0, history, projectName, sketch, aux, extra, execPref, drafts]);
   useEffect(() => { try { localStorage.setItem('les.aux', JSON.stringify(aux)); } catch { /* autosave only */ } }, [aux]);
   const [activeFile, setActiveFile] = useState(MAIN_FILE); const [newFile, setNewFile] = useState('');
   const files = useMemo<SrcFile[]>(() => [{ name: MAIN_FILE, content: sketch }, ...aux], [sketch, aux]);
@@ -208,7 +217,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     : vhdl.state === 'completed' && vhdl.design === (exp === 'traffic' ? 'traffic' : 'counter4') ? null : 'Press Run testbench: it must pass.';
   /** The draft of the record's written sections, from the run on screen. */
   const draft = () => {
-    if (!target) return undefined; const base = { n: target.n, aim: practicumByNumber(target.n)!.aim }; let e: Evidence | null = null; const r = sim.lastRun.current;
+    if (!target) return undefined; const base = { n: target.n, aim: exam ? task?.aim ?? '' : practicumByNumber(target.n)!.aim }; let e: Evidence | null = null; const r = sim.lastRun.current;
     if (target.kind === 'sketch' && r) {
       const count = new Map<string, number>(); for (const c of history.state.components) { const l = PARTS.find((p) => p.type === c.externalType)?.label ?? c.externalType.replace(/^wokwi-|^les-/, ''); count.set(l, (count.get(l) ?? 0) + 1); }
       e = { ...base, kind: 'sketch', prepared: practicum === null, ...r, parts: [...count].map(([label, k]) => ({ label, count: k })), wires: history.state.wires.length, files: [...files, ...Object.entries(extra).map(([id, content]) => ({ name: `${id}.ino`, content }))] };
@@ -225,6 +234,23 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     sim.stop(); sim.forgetRun(); history.apply(`New practicum ${n}`, () => r.circuit); bump(); setSketch(BLANK_SKETCH); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto');
     setLoadedExample(null); setProjectName(`practicum-${n}`); setFitKey((k) => k + 1); setPracticum(n); setExp('sandbox'); setPane('info'); openWorkspace(); setNewOpen(false);
   };
+  const startExam = (n: number, custom?: CustomQuestion) => {
+    if (examRun.n !== null && !window.confirm(`Start ${custom ? 'this question' : `practicum ${n}`}? Your work on ${task?.label ?? 'the current one'} will be erased.`)) return;
+    if (examRun.n !== null) drafts.clear(examProject(examRun.n)); drafts.clear(examProject(n));
+    const r = importWokwi('{"version":1,"parts":[],"connections":[]}'); if (!r.ok) return; const e: ExamState = { active: true, n, startedAt: Date.now(), ...(custom ? { custom } : {}) };
+    sim.stop(); sim.forgetRun(); history.reset(r.circuit); bump(); setSketch(BLANK_SKETCH); setAux([]); setActiveFile(MAIN_FILE); setExtra({}); setExtraMode({}); setExecPref('auto');
+    setLoadedExample(null); setProjectName(examProject(n)); setFitKey((k) => k + 1); setPracticum(n); setExp('sandbox'); setPane('info'); examSaved.current = false; saveExam(localStorage, e); setExamRun(e); logEvent('exam-start', n || undefined, custom ? 'custom question' : undefined); openWorkspace();
+  };
+  const continueExam = () => { if (examRun.n === null) return; if (practicum === examRun.n) { openWorkspace(); return; } const d = drafts.read(examProject(examRun.n)); if (d) resolveDraft(true, d); else { setPracticum(examRun.n); setProjectName(examProject(examRun.n)); setSketch(BLANK_SKETCH); setAux([]); setExtra({}); setExp('sandbox'); setPane('info'); openWorkspace(); } };
+  const finishExam = () => {
+    if (!window.confirm(examSaved.current ? 'Finish the exam? Your work is erased from this computer; the saved report stays.' : examRun.n === null ? 'Leave exam mode?' : 'You have NOT saved an exam report. Finish anyway? Your work is erased from this computer.')) return;
+    sim.stop(); if (examRun.n !== null) { logEvent('exam-finish', examRun.n || undefined, examRun.custom ? 'custom question' : undefined); drafts.clear(examProject(examRun.n)); }
+    for (const k of ['sketch', 'aux', 'extra']) { try { localStorage.removeItem(`les.${k}`); } catch { /* nothing stored */ } }
+    onExamEnd();
+  };
+  /** The candidate's work as it is now, for the exam report. */
+  const examWork = () => { const r = sim.lastRun.current; const count = new Map<string, number>(); for (const c of history.state.components) { const l = PARTS.find((p) => p.type === c.externalType)?.label ?? c.externalType.replace(/^wokwi-|^les-/, ''); count.set(l, (count.get(l) ?? 0) + 1); }
+    return { practicum: task!, startedAt: examRun.startedAt!, files: [...files, ...Object.entries(extra).map(([id, content]) => ({ name: `${id}.ino`, content }))], parts: [...count].map(([label, k]) => ({ label, count: k })), wires: history.state.wires.length, notRun: exportWhy, run: r ? { ...r } : null, findings: r && exportWhy === null ? draft()?.observations ?? [] : [] }; };
   const newBlank = () => {
     setPracticum(null); setLoadedExample(null); setNewOpen(false);
                 const r = importWokwi('{"version":1,"parts":[],"connections":[]}');
@@ -233,7 +259,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
     setExp('sandbox'); setPane('sketch'); openWorkspace();
   };
   const projectTarget = { history, bump, setName: setProjectName,
-    onOpened: (n: string) => { sim.stop(); setPracticum(null); setLoadedExample(null); setFitKey((k) => k + 1); if (recovery?.project === n) setRecovery(null); setExp('sandbox'); setPane('sim'); openWorkspace(); setDrawer('none'); },
+    onOpened: (n: string) => { sim.stop(); setPracticum(null); setLoadedExample(null); setFitKey((k) => k + 1); if (recovery0?.project === n) setRecovery(null); setExp('sandbox'); setPane('sim'); openWorkspace(); setDrawer('none'); },
     applySources: (src: ProjectSources) => { const m = src.files.find((f) => f.name === MAIN_FILE)!; sim.stop(); setSketch(m.content); setAux(src.files.filter((f) => f.name !== MAIN_FILE)); setActiveFile(MAIN_FILE); setExtra(src.extra); setExecPref(src.mode ?? 'auto'); } };
   const labNo = (l: LabEntry) => parseInt(String(l.n), 10);
   const labBlocked = (l: LabEntry) => (l.needs && cap(l.needs)?.available !== true ? `Not available on this computer: ${cap(l.needs)?.detail ?? 'requires the desktop host'}` : undefined);
@@ -259,21 +285,25 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
         <button className="brand" style={{ background: 'none', border: 0, cursor: 'pointer', padding: 0 }} onClick={() => setView('home')}>
           <img src="/icon.png" alt="" /><span>{PRODUCT.name} <small>{PRODUCT.version}</small></span>
         </button>
-        <nav className="nav-main" aria-label="Main">
+        {exam ? <nav className="nav-main" aria-label="Exam">
+          <button className={`pill ${view === 'home' ? 'primary' : ''}`} onClick={() => setView('home')}>Practicums</button>
+          {examRun.n !== null && <button className={`pill ${view === 'workspace' ? 'primary' : ''}`} onClick={continueExam}>My work</button>}
+          <span className="badge">Exam mode</span>{examRun.startedAt !== null && <ExamClock startedAt={examRun.startedAt} />}
+        </nav> : <nav className="nav-main" aria-label="Main">
           <button className={`pill ${view === 'home' ? 'primary' : ''}`} aria-current={view === 'home' ? 'page' : undefined} onClick={() => setView('home')}>Home</button>
           <button className={`pill ${view === 'workspace' ? 'primary' : ''}`} aria-current={view === 'workspace' ? 'page' : undefined} onClick={() => { setView('workspace'); setDrawer('none'); }}>Simulator</button>
           <button className="pill" aria-expanded={drawer === 'projects'} onClick={() => toggleDrawer('projects')}>Projects</button>
-        </nav>
+        </nav>}
         <span className="spacer" />
-        <nav className="nav-tools" aria-label="Tools">
+        {!exam && <nav className="nav-tools" aria-label="Tools">
           <button className="pill" aria-expanded={drawer === 'help'} onClick={() => toggleDrawer('help')}>Help</button>
           <button className="pill" aria-expanded={drawer === 'compilers'} onClick={() => toggleDrawer('compilers')}>Compilers{deps.some((d) => d.required && !d.installed) ? ' ●' : ''}</button>
           <button className="pill" aria-expanded={drawer === 'settings'} onClick={() => toggleDrawer('settings')}>Settings</button>
           <button className="pill" aria-expanded={drawer === 'admin'} onClick={() => toggleDrawer('admin')}>Admin</button>
           <button className="pill" aria-expanded={drawer === 'about'} onClick={() => toggleDrawer('about')}>About</button>
-        </nav>
+        </nav>}
         <button className="pill" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Theme: ${theme === 'dark' ? 'chalkboard' : 'paper'}. Switch to ${theme === 'dark' ? 'paper' : 'chalkboard'}`}>Theme: {theme === 'dark' ? 'Chalkboard' : 'Paper'}</button>
-        <AccountMenu user={user} onLogOut={onSignOut} />
+        {exam ? <button className="pill primary" onClick={finishExam}>Finish exam</button> : <AccountMenu user={user} onLogOut={onSignOut} />}
       </header>
 
       {drawer !== 'none' && (
@@ -284,7 +314,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
               <button className="pill" onClick={() => setDrawer('none')}>Close</button>
             </div>
             {drawer === 'projects' && <>
-              {recovery && <div className="recover" title={`Draft of “${recovery.project || 'unsaved project'}” (${recovery.generation} generation)`}>
+              {recovery0 && <div className="recover" title={`Draft of “${recovery0.project || 'unsaved project'}” (${recovery0.generation} generation)`}>
                 <span>Continue where you left off?</span>
                 <button className="pill primary" onClick={() => resolveDraft(true)}>Recover draft</button>
                 <button className="pill" onClick={() => resolveDraft(false)}>Discard draft</button>
@@ -301,7 +331,9 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
         </div>
       )}
 
-      {view === 'home' && (
+      {view === 'home' && exam && <ExamHome running={task?.label ?? null} onStart={(n) => startExam(n)} onCustom={(q) => startExam(CUSTOM, q)} onContinue={continueExam} />}
+      {examReportOpen && examRun.n !== null && <ExamReport work={examWork} onSaved={() => { examSaved.current = true; }} onClose={() => setExamReportOpen(false)} />}
+      {view === 'home' && !exam && (
         <main className="wokwi-home">
           <div className="wokwi-hero">
             <div className="home-who">
@@ -311,6 +343,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
             <div className="home-actions">
               <button className="pill primary" aria-expanded={newOpen} onClick={() => setNewOpen((v) => !v)}>+ New project</button>
               <button className="pill" onClick={() => toggleDrawer('projects')}>Open saved project</button>
+              <button className="pill" onClick={() => { if (window.confirm('Start exam mode? Codes, examples and saved projects are switched off until you finish the exam. Your projects are kept.')) onExam(); }}>Exam mode</button>
               <span className="home-group" role="group" aria-label="Start with a board"><span className="note">Start with a board</span>
               {(['uno', 'esp32'] as const).map((k) => <button key={k} className="pill" aria-label={`Blank project with ${k === 'uno' ? 'Arduino UNO R3' : 'ESP32 DevKit V1'}`} onClick={() => {
                 const part = k === 'uno' ? { type: 'wokwi-arduino-uno', id: 'uno', left: 0, top: 0, attrs: {} } : { type: 'wokwi-esp32-devkit-v1', id: 'esp1', left: 0, top: 0, attrs: {} };
@@ -365,7 +398,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
 
       {gateFor && <CodeGate n={gateFor.n} cls={user.cls} table={codeTable as CodeTable} onClose={() => setGateFor(null)} onUnlocked={(cls) => { const g = gateFor; unlocksRef.current = { ...unlocksRef.current, [g.n]: cls }; setUnlocks(unlocksRef.current); void saveUnlock(localStorage, codeTable as CodeTable, g.n, cls); setGateFor(null); logEvent('unlock', g.n); g.then(); }} />}
       {recordOpen && target && exportWhy === null && <RecordExport practicum={target.n} draft={draft} circuitNote={target.kind === 'program' ? PROGRAM_NOTE : undefined} cls={user.cls} defaultName={user.name} files={target.kind === 'program' ? PROGRAM_SOURCE[exp === 'arm' ? armRun!.id : exp] : [...files, ...Object.entries(extra).map(([id, content]) => ({ name: `${id}.ino`, content }))]} onClose={() => setRecordOpen(false)} />}
-      {view === 'workspace' && !opened && <StartPanel draft={recovery} onContinue={() => resolveDraft(true)} onOpen={(n) => openProject(n, projectTarget)} onAllProjects={() => setDrawer('projects')} onBlank={newBlank}
+      {view === 'workspace' && !opened && <StartPanel draft={recovery0} onContinue={() => resolveDraft(true)} onOpen={(n) => openProject(n, projectTarget)} onAllProjects={() => setDrawer('projects')} onBlank={newBlank}
         practicums={LAB_LIST.map((l) => ({ key: String(l.n), label: String(l.n), name: l.name, disabled: labBlocked(l), locked: locked(labNo(l)) && <><span className="sr-only"> (locked)</span><LockIcon /></>, open: () => openLab(l) }))} />}
       {view === 'workspace' && opened && <main className="main wokwi-split">
           <section className="content wokwi-left" aria-label="Workspace">
@@ -373,16 +406,17 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
               <button className={`subtab ${pane === 'sketch' ? 'on' : ''}`} onClick={() => setPane('sketch')}>sketch.ino</button>
               {Object.keys(extra).map((id) => <button key={id} className={`subtab ${pane === `sketch:${id}` ? 'on' : ''}`} onClick={() => setPane(`sketch:${id}`)} title={`Sketch that runs on board ${id}`}>{id}.ino</button>)}
               <button className={`subtab ${pane === 'sim' ? 'on' : ''}`} onClick={() => setPane('sim')}>Simulator</button>
-              <button className={`subtab ${pane === 'diagram' ? 'on' : ''}`} onClick={() => setPane('diagram')}>diagram.json</button>
-              <button className={`subtab ${pane === 'autofix' ? 'on' : ''}`} onClick={() => setPane('autofix')}>Check circuit</button>
-              <button className={`subtab ${pane === 'info' ? 'on' : ''}`} onClick={() => setPane('info')} title="What this experiment teaches, how to run it, how it is wired and what the simulator can claim">Info</button>
+              {!exam && <><button className={`subtab ${pane === 'diagram' ? 'on' : ''}`} onClick={() => setPane('diagram')}>diagram.json</button>
+              <button className={`subtab ${pane === 'autofix' ? 'on' : ''}`} onClick={() => setPane('autofix')}>Check circuit</button></>}
+              <button className={`subtab ${pane === 'info' ? 'on' : ''}`} onClick={() => setPane('info')} title="What this experiment teaches, how to run it, how it is wired and what the simulator can claim">{exam ? 'Question' : 'Info'}</button>
             </div>
             <div className="workbar">
-              <select className="field" aria-label="Choose an experiment" value={exp} onChange={(e) => { const id = e.target.value as Exp; gate(practicumOfExperiment(id), () => { setExp(id); setPane('sim'); }); }}>
+              {exam ? <strong>{task?.label}{examRun.custom ? `: ${task?.title}` : ''}</strong> : <select className="field" aria-label="Choose an experiment" value={exp} onChange={(e) => { const id = e.target.value as Exp; gate(practicumOfExperiment(id), () => { setExp(id); setPane('sim'); }); }}>
                 {EXPERIMENTS.map((e) => <option key={e.id} value={e.id}>{locked(practicumOfExperiment(e.id)) ? '🔒 ' : ''}{e.name} — {e.sub}</option>)}
-              </select>
+              </select>}
               <span className="spacer" />
-              {target && <>
+              {exam && <button className="pill primary" onClick={() => setExamReportOpen(true)}>Exam report</button>}
+              {target && !exam && <>
                 {exportWhy && <span className="note export-why">{exportWhy}</span>}
                 <button className="pill primary" disabled={exportWhy !== null} onClick={() => setRecordOpen(true)} title={exportWhy ?? 'Fill the practicum record and append your circuit and code'}>Export record</button>
               </>}
@@ -402,9 +436,9 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
                       <option value="interp">{MODE_LABEL.interp}</option>
                     </select></label>
                   <span className="spacer" />
-                  <select className="field" data-auto="" aria-label="Load an example" value="" onChange={(e) => { if (e.target.value) { loadExample(e.target.value); setExp('sandbox'); } }}>
+                  {!exam && <select className="field" data-auto="" aria-label="Load an example" value="" onChange={(e) => { if (e.target.value) { loadExample(e.target.value); setExp('sandbox'); } }}>
                     <option value="">Load example…</option>{EXAMPLES.map((x) => <option key={x.id} value={x.id}>{x.name} — {x.sub}</option>)}
-                  </select>
+                  </select>}
                 </div>
                 <div className="toolbar file-tabs" role="tablist" aria-label="Project files">
                   {files.map((f) => <span key={f.name} style={{ display: 'inline-flex', alignItems: 'center' }}>
@@ -438,7 +472,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
               </div>); })()}
             {pane === 'diagram' && <CircuitView history={history} rev={rev} bump={bump} d13High={d13} mode="editor" onApplied={() => setFitKey((k) => k + 1)} />}
             {pane === 'autofix' && <AutoFixPanel history={history} rev={rev} bump={bump} />}
-            {pane === 'info' && <InfoTab infoKey={infoKeyFor(exp, loadedExample, armProg)} practicum={practicum} />}
+            {pane === 'info' && <InfoTab infoKey={infoKeyFor(exp, loadedExample, armProg)} practicum={practicum} exam={exam} custom={exam ? examRun.custom : undefined} />}
             {pane === 'sim' && <>
             {exp === 'sandbox' && <>
               <div className="section"><h3>Serial Monitor</h3>

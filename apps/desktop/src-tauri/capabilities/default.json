@@ -6,6 +6,7 @@
   "permissions": [
     "allow-about",
     "allow-google-sign-in",
+    "allow-google-ready",
     "allow-admin-sign-in",
     "allow-updater-status",
     "allow-updater-check",
@@ -29,6 +30,7 @@
     "allow-export-text",
     "allow-export-png",
     "allow-export-record",
+    "allow-export-exam-report",
     "allow-telemetry-config",
     "allow-compile-policy",
     "allow-set-unsandboxed-compile",

@@ -9,7 +9,7 @@ import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
-export const TYPES = ['signin', 'unlock', 'wrong-code', 'practicum-start', 'record-export', 'example-open'];
+export const TYPES = ['signin', 'unlock', 'wrong-code', 'practicum-start', 'record-export', 'example-open', 'exam-start', 'exam-report', 'exam-finish'];
 export const CLASSES = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 /** Shown to people as Batch 1–7; the letter stays the stored key. */
 const batchLabel = (c) => (CLASSES.includes(c) ? `Batch ${CLASSES.indexOf(c) + 1}` : '');
@@ -57,7 +57,7 @@ export function insertRows(db, rows, now = Date.now()) {
 }
 
 const page = (title, body) => `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>body{font:14px system-ui;margin:24px;max-width:1200px}table{border-collapse:collapse;width:100%;margin:8px 0 20px}th,td{border-bottom:1px solid #ccc;padding:4px 8px;text-align:left}.cards{display:flex;gap:12px;flex-wrap:wrap}.card{border:1px solid #ccc;border-radius:8px;padding:8px 16px}input,select,button{font:inherit;padding:4px 8px}</style>${body}`;
-const LABEL = { signin: 'Signed in', unlock: 'Unlocked practicum', 'wrong-code': 'Wrong code', 'practicum-start': 'Started practicum', 'record-export': 'Exported record', 'example-open': 'Opened lab example' };
+const LABEL = { signin: 'Signed in', unlock: 'Unlocked practicum', 'wrong-code': 'Wrong code', 'practicum-start': 'Started practicum', 'record-export': 'Exported record', 'example-open': 'Opened lab example', 'exam-start': 'Started exam', 'exam-report': 'Exported exam report', 'exam-finish': 'Finished exam' };
 
 export function dashboardHtml(db, cls) {
   const w = CLASSES.includes(cls) ? 'WHERE cls = ?' : '', a = w ? [cls] : [];

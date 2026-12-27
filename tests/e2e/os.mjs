@@ -4,7 +4,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, isAbsolute } from 'node:path';
+import { join, relative, resolve, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const WIN = process.platform === 'win32';
@@ -32,7 +32,9 @@ export const inside = (p, dir) => { const r = relative(realpathSync(dir), realpa
 export const findFiles = (dir, ext) => readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith(ext)).sort().join('\n');
 /** Kill the app under test without warning; returns how many processes died. */
 export function killApp(HOME) {
-  if (WIN) { const r = spawnSync('taskkill', ['/F', '/IM', 'lohit-studio.exe'], { encoding: 'utf8' }); return (r.stdout.match(/SUCCESS/g) ?? []).length; }
+  if (WIN) { // only the program under test: an installed LES that somebody is using has another path
+    const r = spawnSync('powershell', ['-NoProfile', '-Command', `Get-Process lohit-studio -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '${resolve(APP)}' } | ForEach-Object { Stop-Process -Id $_.Id -Force; $_.Id }`], { encoding: 'utf8' }); return r.stdout.split(/\s+/).filter(Boolean).length;
+  }
   let killed = 0;
   for (const pid of readdirSync('/proc').filter((x) => /^\d+$/.test(x))) { try { const env = readFileSync(`/proc/${pid}/environ`, 'utf8'); const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8'); if (env.includes(`HOME=${HOME}\0`) && cmd.includes('lohit-studio')) { process.kill(Number(pid), 'SIGKILL'); killed++; } } catch { /* process gone or not ours */ } }
   return killed;

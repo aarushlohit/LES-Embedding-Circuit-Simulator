@@ -105,7 +105,8 @@ try {
     assert.equal(await js(`return !!document.querySelector('.wokwi-home, .topbar')`), false, 'dashboard/topbar must not exist before continuing');
     assert.match(await js(`return document.documentElement.dataset.theme`), /^(dark|light)$/, 'start page is themed');
     // Google opens the real system browser, so the automated run only checks that the option is present and enabled
-    assert.equal(await js(`return [...document.querySelectorAll('main.welcome button')].find(b=>/Continue with Google/.test(b.textContent))?.disabled`), false);
+    // enabled when this build has the owner's Google client secret, otherwise off with the reason on the button
+    const g = await until('Google button', `const b=document.querySelector('main.welcome .google'); return b && { text: b.textContent, off: b.disabled }`); assert.equal(g.off, /not set up in this copy/.test(g.text), JSON.stringify(g)); assert.match(g.text, /Google/);
     assert.ok(await click('Continue as guest (offline)')); // empty name: refused
     await until('name required', `return document.querySelector('#welcome-note')?.textContent`, (t) => /Type your name/.test(t));
     await js(`const i=document.querySelector('main.welcome input'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(i,'Asha'); i.dispatchEvent(new Event('input',{bubbles:true}))`);

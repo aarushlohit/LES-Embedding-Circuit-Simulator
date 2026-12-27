@@ -53,7 +53,7 @@ const tableHead = (t: string) => t.slice(0, t.indexOf('<w:tr'));
 function rebuildTable(proto: string, data: string[][]): string { const r = rows(proto); return tableHead(proto) + r[0] + data.map((d) => setRow(r[1], d)).join('') + '</w:tbl>'; }
 function mapRows(proto: string, edit: Record<number, (string | undefined)[]>): string { const r = rows(proto); return tableHead(proto) + r.map((x, i) => (edit[i] ? setRow(x, edit[i]) : x)).join('') + '</w:tbl>'; }
 
-const pngSize = (b: Uint8Array) => { const dv = new DataView(b.buffer, b.byteOffset, b.byteLength); return [dv.getUint32(16), dv.getUint32(20)] as const; };
+export const pngSize = (b: Uint8Array) => { const dv = new DataView(b.buffer, b.byteOffset, b.byteLength); return [dv.getUint32(16), dv.getUint32(20)] as const; };
 
 const COMPETENCY = 'Develop embedded and real-time systems for diverse application needs';
 const CO = 'As stated in the Course Structure of 25CS211 (faculty to confirm the CO numbers for this practicum).';
@@ -93,8 +93,11 @@ export function buildRecordDocx(inp: RecordInput, template: Template): Uint8Arra
   const short = p.title.replace(/\s*\(.*\)\s*$/, '');
   push(mapRows(B[488], { 2: [undefined, `Selection and placement of the correct parts for ${short}`], 3: [undefined, 'Correct wiring of the circuit and power/ground connections'], 4: [undefined, 'Writing, building and debugging the code'], 5: [undefined, 'Running the simulation and testing the boundary cases'], 7: [undefined, 'Working output as per the aim'], 8: [undefined, 'Observations and graphs recorded correctly'], 9: [undefined, 'Verification of output and presentation'] }), B[489], B[490], B[491],
     mapRows(B[492], { 1: ['1', inp.name, inp.reg] }), B[493], B[494], mapRows(B[495], { 1: [undefined, undefined, undefined, ''] }), B[496], B[497], B[498]);
-  const newDoc = head + out.join('') + tail;
+  return packDocx(template, head + out.join('') + tail, png, inp.name, `Practicum ${p.n} - ${p.title}`);
+}
 
+/** The template package with a new document body, the circuit picture (rId100) and the document properties. */
+export function packDocx(template: Template, newDoc: string, png: Uint8Array | null, author: string, title: string, manual = 'Practicum Manual'): Uint8Array {
   const files: { name: string; data: Uint8Array }[] = []; const enc = new TextEncoder();
   const add = (name: string, v: string | Uint8Array) => files.push({ name, data: typeof v === 'string' ? enc.encode(v) : v });
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
@@ -104,8 +107,8 @@ export function buildRecordDocx(inp: RecordInput, template: Template): Uint8Arra
     else if (name === 'word/_rels/document.xml.rels' && typeof v === 'string') {
       let r = v.replace(/<Relationship [^>]*Target="media\/image[1-4]\.png"[^>]*\/>/g, '').replace(/<Relationship [^>]*TargetMode="External"[^>]*\/>/g, '');
       if (png) r = r.replace('</Relationships>', '<Relationship Id="rId100" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/circuit.png"/></Relationships>'); add(name, r);
-    } else if (/^word\/header\d\.xml$/.test(name) && typeof v === 'string') add(name, v.replace(/OBCFC/g, '25CS211'));
-    else if (name === 'docProps/core.xml' && typeof v === 'string') add(name, v.replace(/<dc:creator>[^<]*<\/dc:creator>/, `<dc:creator>${escapeXml(inp.name)}</dc:creator>`).replace(/<dc:title>[^<]*<\/dc:title>/, `<dc:title>Practicum ${p.n} - ${escapeXml(p.title)}</dc:title>`).replace(/<dcterms:modified[^>]*>[^<]*<\/dcterms:modified>/, `<dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified>`));
+    } else if (/^word\/header\d\.xml$/.test(name) && typeof v === 'string') add(name, v.replace(/OBCFC/g, '25CS211').replace(/Practicum Manual/g, manual));
+    else if (name === 'docProps/core.xml' && typeof v === 'string') add(name, v.replace(/<dc:creator>[^<]*<\/dc:creator>/, `<dc:creator>${escapeXml(author)}</dc:creator>`).replace(/<dc:title>[^<]*<\/dc:title>/, `<dc:title>${escapeXml(title)}</dc:title>`).replace(/<dcterms:modified[^>]*>[^<]*<\/dcterms:modified>/, `<dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified>`));
     else add(name, v);
   }
   if (png) add('word/media/circuit.png', png);

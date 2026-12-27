@@ -22,7 +22,8 @@ export function circuitSvgMarkup(svg: SVGSVGElement): { markup: string; bounds: 
   for (const el of parts) { const r = el.getBoundingClientRect(); for (const [cx, cy] of [[r.left, r.top], [r.right, r.bottom]]) { const p = new DOMPoint(cx, cy).matrixTransform(inv); x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); } }
   const pad = 24; const bounds = { x: Math.floor(x0 - pad), y: Math.floor(y0 - pad), w: Math.ceil(x1 - x0 + 2 * pad), h: Math.ceil(y1 - y0 + 2 * pad) };
   const clone = svg.cloneNode(true) as SVGSVGElement; const src = [svg, ...Array.from(svg.querySelectorAll('*'))], dst = [clone, ...Array.from(clone.querySelectorAll('*'))];
-  src.forEach((el, i) => { const cs = getComputedStyle(el); const st = PROPS.map((p) => `${p}:${cs.getPropertyValue(p)}`).join(';'); dst[i].setAttribute('style', st); });
+  src.forEach((el, i) => { const cs = getComputedStyle(el); const st = PROPS.map((p) => `${p}:${cs.getPropertyValue(p)}`).join(';'); dst[i].setAttribute('style', el.matches('.part-label') ? `${st};fill:#1a1a1a` : el.matches('.pin-label:not(.mcu)') ? `${st};fill:#555555` : st); }); // labels printed on the canvas take the theme's text colour, which is nearly white in Chalkboard; the picture is on white paper
+  clone.querySelectorAll('.part-hover').forEach((e) => e.remove());
   return { markup: finalizeCircuitSvg(new XMLSerializer().serializeToString(clone), bounds), bounds };
 }
 

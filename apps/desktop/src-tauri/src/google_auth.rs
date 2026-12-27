@@ -126,6 +126,13 @@ fn explain(err: String, had_secret: bool, file: &std::path::Path) -> String {
     } else { err }
 }
 
+/// Whether this copy can finish a Google sign-in: Google requires the owner's client secret for this kind of client.
+#[tauri::command]
+pub fn google_ready(app: tauri::AppHandle) -> bool {
+    let Ok(dir) = app.path().app_data_dir() else { return false };
+    matches!(resolve_secret(std::env::var("LES_GOOGLE_CLIENT_SECRET").ok(), option_env!("LES_GOOGLE_CLIENT_SECRET"), &secret_file(std::env::var_os("LES_DATA_DIR"), dir)), Ok(Some(_)))
+}
+
 #[tauri::command]
 pub async fn google_sign_in(app: tauri::AppHandle) -> Result<Profile, String> {
     let file = secret_file(std::env::var_os("LES_DATA_DIR"), app.path().app_data_dir().map_err(|e| e.to_string())?);

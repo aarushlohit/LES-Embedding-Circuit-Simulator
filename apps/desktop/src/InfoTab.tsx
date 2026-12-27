@@ -5,6 +5,7 @@ import { REGISTRY } from '../../../packages/circuit/registry.ts';
 import { EXAMPLES } from './examples.ts';
 import { EXPERIMENT_INFO } from './experimentInfo.ts';
 import { practicumInfoSections, practicumByNumber } from './practicum.ts';
+import { examSections, type CustomQuestion } from './exam.ts';
 
 const files = import.meta.glob('../../../packages/experiment-schema/manifests/*.json', { eager: true, import: 'default' });
 const MANIFESTS = new Map<number, ExperimentManifest>();
@@ -18,14 +19,20 @@ const sec = { margin: '14px 0 4px', fontSize: 13, letterSpacing: '.02em' } as co
 
 function List({ items }: { items: string[] }) { return <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>{items.map((t, i) => <li key={i} style={{ margin: '3px 0' }}>{t}</li>)}</ul>; }
 
-export function InfoTab({ infoKey, practicum = null }: { infoKey: string | null; practicum?: number | null }) {
-  const sections = practicum !== null ? practicumInfoSections(practicum) : null;
+export function InfoTab({ infoKey, practicum = null, exam = false, custom }: { /** the examiner's own question (exam mode) */ custom?: CustomQuestion; infoKey: string | null; practicum?: number | null; /** show only the question and the parts */ exam?: boolean }) {
+  if (custom) return (
+    <section className="panel" aria-label="Custom question" style={{ padding: '10px 16px 18px', overflow: 'auto', lineHeight: 1.5 }}>
+      <h3 style={{ margin: '4px 0' }}>{custom.title}</h3>
+      <p className="note">Exam mode: add a board and parts from the Parts drawer, wire them, write the program and press Start. Use <b>Exam report</b> to submit; you can submit unfinished work too.</p>
+      <h4 style={sec}>Question</h4><p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{custom.question}</p>
+    </section>);
+  const sections = practicum !== null ? (exam ? examSections(practicum) : practicumInfoSections(practicum)) : null;
   if (practicum !== null && sections) {
     const p = practicumByNumber(practicum)!;
     return (
       <section className="panel" aria-label={`Practicum ${p.n} information`} style={{ padding: '10px 16px 18px', overflow: 'auto', lineHeight: 1.5 }}>
         <h3 style={{ margin: '4px 0' }}>Practicum {p.n} — {p.title}</h3>
-        <p className="note">Practicum mode: nothing is pre-built. Add the parts, wire them and write the code yourself, following the procedure below. Use <b>Export record</b> when you are done.</p>
+        {exam ? <p className="note">Exam mode: build the circuit, write the program and press Start. Use <b>Exam report</b> to submit; you can submit unfinished work too.</p> : <p className="note">Practicum mode: nothing is pre-built. Add the parts, wire them and write the code yourself, following the procedure below. Use <b>Export record</b> when you are done.</p>}
         {sections.map((x) => <div key={x.heading}><h4 style={sec}>{x.heading}</h4>{x.heading === 'Procedure (step by step)'
           ? <ol style={{ margin: '4px 0 0 18px', padding: 0 }}>{x.items.map((t, i) => <li key={i} style={{ margin: '3px 0' }}>{t}</li>)}</ol>
           : <List items={x.items} />}</div>)}

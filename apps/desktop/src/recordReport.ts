@@ -66,7 +66,8 @@ const COMPUTER = ['Computer', 'Computer running Lohit Embedded Studio', '1'];
 const table = (r: string[][]) => r.map((x, i) => [String(i + 1), ...x]);
 
 export function draftReport(e: Evidence): Report {
-  const [meaning, lesson] = TEXT[e.n], wrap = (observations: string[], results: string[], procedure: string[], resources: string[][]): Report => ({
+  const [meaning, lesson] = TEXT[e.n] ?? [[], 'the task was worked on in simulation'], // an examiner's own question has no prepared text
+    wrap = (observations: string[], results: string[], procedure: string[], resources: string[][]): Report => ({
     resources: table([COMPUTER, ['Lohit Embedded Studio (Opensource)', 'Circuit simulator with code editor and graphs', '1'], ...resources]), procedure, observations, results: [...results, SOURCE], interpretation: meaning,
     conclusion: [`The work was run in Lohit Embedded Studio with the following aim: ${e.aim.replace(/\.$/, '')}. The practicum shows that ${lesson}.`] });
   if (e.kind === 'arm') {

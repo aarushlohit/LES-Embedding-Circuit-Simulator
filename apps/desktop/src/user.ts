@@ -1,5 +1,5 @@
 // Signed-in user for the greeting. Guest names stay on this computer (localStorage) and are never uploaded. Created by AarushLohit.
-export type User = { name: string; provider: 'guest' | 'google'; email?: string | null; /** internal key A–G (shown as Batch 1–7) chosen at onboarding */ cls?: string };
+export type User = { name: string; provider: 'guest' | 'google' | 'exam'; email?: string | null; /** internal key A–G (shown as Batch 1–7) chosen at onboarding */ cls?: string };
 export const CLASS_CODES = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const;
 /** What people see: A→"Batch 1" … G→"Batch 7". The letter stays the stored key: issued codes, unlock tokens and server rows depend on it. */
 export const batchLabel = (c?: string): string => { const i = (CLASS_CODES as readonly string[]).indexOf(c ?? ''); return i < 0 ? '' : `Batch ${i + 1}`; };

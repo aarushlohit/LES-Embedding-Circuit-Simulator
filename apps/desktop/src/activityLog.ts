@@ -1,7 +1,7 @@
 // Local activity log for the admin panel. Stored only on this computer (localStorage); nothing is uploaded. It never holds source code,
 // circuits or measurements: just who (name, class), what happened and when. Created by AarushLohit.
 import { batchLabel } from './user.ts';
-export type EventType = 'signin' | 'unlock' | 'wrong-code' | 'practicum-start' | 'record-export' | 'example-open';
+export type EventType = 'signin' | 'unlock' | 'wrong-code' | 'practicum-start' | 'record-export' | 'example-open' | 'exam-start' | 'exam-report' | 'exam-finish';
 export type ActivityEvent = { t: number; type: EventType; name: string; cls: string; practicum?: number; detail?: string };
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const KEY = 'les.activity'; export const MAX_EVENTS = 2000;

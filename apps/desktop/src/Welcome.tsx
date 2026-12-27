@@ -8,11 +8,13 @@ import { SignalTrace } from './SignalTrace.tsx';
 import { call, inTauri } from './host.ts';
 import { telemetryStatus, setConsent, hasConsent, TELEMETRY_FIELDS, type TelemetryStatus } from './activitySync.ts';
 
-export default function Welcome({ product, onDone }: { product: { name: string; version: string; credit: string; tagline: string }; onDone: (u: User) => void }) {
+export default function Welcome({ product, onDone, onExam }: { product: { name: string; version: string; credit: string; tagline: string }; onDone: (u: User) => void; onExam: () => void }) {
   const [name, setName] = useState(loadSavedName());
   const [cls, setCls] = useState(loadSavedClass()); const [pending, setPending] = useState<User | null>(null); // signed in, class not asked yet
   const [tele, setTele] = useState<TelemetryStatus>({ enabled: false, server: '' }); const [agree, setAgree] = useState(hasConsent(localStorage));
   useEffect(() => { void telemetryStatus().then(setTele); }, []);
+  const [googleSetUp, setGoogleSetUp] = useState(true); // builds without the owner's Google client secret cannot finish a Google sign-in, so they say so instead of failing at the end
+  useEffect(() => { if (inTauri()) call<boolean>('google_ready').then(setGoogleSetUp).catch(() => {}); }, []);
   const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
   const guest = () => { const n = cleanName(name); if (!n) { setNote('Type your name to continue as a guest.'); return; } if (tele.enabled && !agree) { setNote('Tick the box to agree to class activity sharing to continue.'); return; } setConsent(localStorage, tele.enabled && agree); saveName(n); setNote(''); proceed({ name: n, provider: 'guest' }); };
   /** The class is asked once per person; a saved one is used without asking again. */
@@ -48,12 +50,13 @@ export default function Welcome({ product, onDone }: { product: { name: string; 
       <h1 id="welcome-title">{product.name}</h1>
       <p>{product.tagline}</p>
       {tele.enabled && <label className="note" style={{ textAlign: 'left', maxWidth: 420 }}><input type="checkbox" aria-label="Agree to class activity sharing" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> This copy of LES shares class activity with your institution's server ({tele.server}): {TELEMETRY_FIELDS.join('; ')}. Your code, circuits and measurements are never sent. I agree.</label>}
-      <button type="button" className="pill google" onClick={google} disabled={busy} aria-describedby="welcome-note">{busy ? 'Waiting for Google…' : 'Continue with Google'}</button>
+      <button type="button" className="pill google" onClick={google} disabled={busy || !googleSetUp} aria-describedby="welcome-note">{!googleSetUp ? 'Google sign-in is not set up in this copy' : busy ? 'Waiting for Google…' : 'Continue with Google'}</button>
       <div className="or" aria-hidden="true">or</div>
       <label className="field-row">Your name
         <input className="field" value={name} maxLength={40} autoComplete="off" placeholder="e.g. Asha" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') guest(); }} />
       </label>
       <button type="button" className="pill primary" onClick={guest}>Continue as guest (offline)</button>
+      <button type="button" className="pill exam-enter" onClick={() => { setConsent(localStorage, tele.enabled && agree); onExam(); }}>Exam mode (no login)</button>
       <p id="welcome-note" className="note" role="status">{note}</p>
       <p className="note"><strong>{product.credit}</strong> · {product.version}</p>
     </main>

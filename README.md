@@ -19,6 +19,7 @@ A desktop simulator for learning embedded systems. Wire a circuit, write the fir
 - **More engines:** ARM assembly (Unicorn, QEMU), VHDL (GHDL) and RC circuits (ngspice).
 - **Graphs:** pin voltages, serial plotter, part measurements and logic waveforms, each labelled with where the numbers come from.
 - **15 practicums for 25CS211 Embedded Systems:** opened with a batch code, with a Word record export after a successful run. The procedure, observations, results and conclusions are drafted from that run, and can be edited before saving.
+- **Exam mode:** no login and no codes. The candidate picks one of the 15 practicums, or types the examiner's own question, starts from an empty board, and exports an examination report (.docx) with circuit, program, output and a marks table. Finishing the exam erases the work from the computer.
 - **Projects:** several source files per project, autosave and recovery, recent projects, trash with undo, and portable `.lesproj` files.
 - **Two looks:** Chalkboard and Paper.
 

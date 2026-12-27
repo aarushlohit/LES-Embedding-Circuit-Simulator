@@ -4,6 +4,7 @@ fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
         "about",
         "google_sign_in",
+        "google_ready",
         "admin_sign_in",
         "updater_status",
         "updater_check",
@@ -27,6 +28,7 @@ fn main() {
         "export_text",
         "export_png",
         "export_record",
+        "export_exam_report",
         "telemetry_config",
         "compile_policy",
         "set_unsandboxed_compile",

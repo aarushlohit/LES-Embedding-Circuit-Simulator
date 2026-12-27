@@ -4,6 +4,7 @@
       "../../../build/bundled-toolchains": "toolchains"
     },
     "windows": {
+      "nsis": { "installMode": "perMachine" },
       "webviewInstallMode": {
         "type": "offlineInstaller",
         "silent": true

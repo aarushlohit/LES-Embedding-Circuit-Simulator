@@ -108,6 +108,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             about,
             google_auth::google_sign_in,
+            google_auth::google_ready,
             admin_auth::admin_sign_in,
             updater::updater_status,
             updater::updater_check,
@@ -131,6 +132,7 @@ pub fn run() {
             projects::export_text,
             exports::export_png,
             exports::export_record,
+            exports::export_exam_report,
             telemetry::telemetry_config,
             tools::compile_policy,
             tools::set_unsandboxed_compile,

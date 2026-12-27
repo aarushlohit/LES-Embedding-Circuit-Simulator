@@ -7,7 +7,7 @@ import { CLASS_CODES, batchLabel } from './user.ts';
 
 let fails = 0, blockedUntil = 0; // per session
 const when = (t: number) => new Date(t).toLocaleString();
-const LABEL: Record<ActivityEvent['type'], string> = { signin: 'Signed in', unlock: 'Unlocked practicum', 'wrong-code': 'Wrong code', 'practicum-start': 'Started practicum', 'record-export': 'Exported record', 'example-open': 'Opened lab example' };
+const LABEL: Record<ActivityEvent['type'], string> = { signin: 'Signed in', unlock: 'Unlocked practicum', 'wrong-code': 'Wrong code', 'practicum-start': 'Started practicum', 'record-export': 'Exported record', 'example-open': 'Opened lab example', 'exam-start': 'Started exam', 'exam-report': 'Exported exam report', 'exam-finish': 'Finished exam' };
 
 export function AdminPanel() {
   const [authed, setAuthed] = useState<string | null>(null); const [busy, setBusy] = useState(false);

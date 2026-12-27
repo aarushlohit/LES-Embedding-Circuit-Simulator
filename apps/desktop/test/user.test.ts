@@ -15,7 +15,7 @@ test('Google sign-in is offered only in the desktop host, never faked, and no se
 });
 test('the sign-in page is lazy-loaded and the dashboard shell mounts only after a user exists', () => {
   const app = src('App.tsx');
-  assert.match(app, /lazy\(\(\) => import\('\.\/Welcome\.tsx'\)\)/); assert.match(app, /if \(!user\) return \(/); assert.match(app, /return <Shell user=\{user\} onSignOut=/);
+  assert.match(app, /lazy\(\(\) => import\('\.\/Welcome\.tsx'\)\)/); assert.match(app, /if \(!user\) return \(/); assert.match(app, /return <Shell key=[^>]*? user=\{user\}/);
   assert.match(app, /greeting\(user\)/);
 });
 test('sign-in persists with the class until sign out; damaged or incomplete data means signing in again', () => {

@@ -18,6 +18,8 @@ export class History<T> {
     this.#future = []; // divergent edit invalidates redo
     return (this.#state = after);
   }
+  /** Start over from `state` with nothing to undo (the earlier work must not be reachable, e.g. at the start of an exam). */
+  reset(state: T): T { this.#past = []; this.#future = []; return (this.#state = state); }
   undo(): T { const tx = this.#past.pop(); if (tx) { this.#future.push(tx); this.#state = tx.before; } return this.#state; }
   redo(): T { const tx = this.#future.pop(); if (tx) { this.#past.push(tx); this.#state = tx.after; } return this.#state; }
 }
