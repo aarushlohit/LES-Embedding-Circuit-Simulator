@@ -39,6 +39,7 @@ test('a stale build next to a fresh one is refused instead of silently replacing
 test('unpacked app folders and dead links inside the bundle folder are ignored', () => {
   const b = mkdtempSync(join(tmpdir(), 'b-')), o = mkdtempSync(join(tmpdir(), 'o-')); mkdirSync(join(b, 'appimage', 'LES.AppDir', 'usr'), { recursive: true });
   writeFileSync(join(b, 'appimage', 'LES.AppImage'), 'x'); writeFileSync(join(b, 'appimage', 'LES.AppDir', 'usr', 'inner.AppImage'), 'y');
+  mkdirSync(join(b, 'deb', 'LES_amd64', 'data', 'usr'), { recursive: true }); for (const n of ['a-setup.exe', 'b-setup.exe', 'x.deb']) writeFileSync(join(b, 'deb', 'LES_amd64', 'data', 'usr', n), 'z'); // files of a packed tool are not our installers
   symlinkSync(join(b, 'gone'), join(b, 'appimage', 'LES.AppDir', 'usr', 'dead'), 'junction'); symlinkSync(join(b, 'gone'), join(b, 'appimage', 'dead'), 'junction');
   assert.deepEqual(stage(b, o, 'linux-x64', '0.1.0', {}).map((f: { name: string }) => f.name), ['LES-0.1.0-linux-x86_64.AppImage']);
 });

@@ -9,8 +9,9 @@ import { join, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
-// Installers are plain files. Unpacked app folders (.app, .AppDir) and links are never followed: the trimmed compilers can leave links to files that are gone.
-const walk = (d) => (existsSync(d) ? readdirSync(d, { withFileTypes: true }).flatMap((e) => { const p = join(d, e.name); return e.isDirectory() ? (/\.(app|AppDir)$/.test(e.name) ? [] : walk(p)) : e.isFile() ? [p] : []; }) : []);
+// Tauri writes every installer to <bundle>/<kind>/<file>. Deeper folders are unpacked packages (they hold all the compilers) and links are never followed.
+const dir = (d) => (existsSync(d) ? readdirSync(d, { withFileTypes: true }) : []);
+const installers = (b) => dir(b).filter((k) => k.isDirectory()).flatMap((k) => dir(join(b, k.name)).filter((e) => e.isFile()).map((e) => join(b, k.name, e.name)));
 
 /** Release-safe download name for one built bundle, or null when it is not a user-facing installer. */
 export function releaseName(file, version, platform) {
@@ -25,7 +26,7 @@ export function releaseName(file, version, platform) {
 
 export function stage(bundleDir, outDir, platform, version, env = process.env) {
   mkdirSync(outDir, { recursive: true }); const files = []; const from = new Map();
-  for (const f of walk(bundleDir)) {
+  for (const f of installers(bundleDir)) {
     const r = releaseName(f, version, platform); if (!r) continue;
     // two bundle files with one release name means a stale build is still in the folder: never let one silently replace the other
     if (from.has(r.name)) throw new Error(`two bundle files would both be released as ${r.name}: ${from.get(r.name)} and ${f}; clean the bundle folder and build again`);
@@ -44,7 +45,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [bundle, out, platform] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const vi = process.argv.indexOf('--version'); const version = vi > 0 ? process.argv[vi + 1] : JSON.parse(readFileSync(new URL('../apps/desktop/src-tauri/tauri.conf.json', import.meta.url), 'utf8')).version;
   if (!bundle || !out || !platform) { console.error('usage: stage-release.mjs <bundle-dir> <out-dir> <platform-name> [--version X]'); process.exit(2); }
-  const files = stage(bundle, out, platform, version);
+  let files; try { files = stage(bundle, out, platform, version); } catch (e) { if (process.env.GITHUB_ACTIONS) console.log(`::error title=stage-release::${String(e.message).replace(/\s+/g, ' ').slice(0, 600)}`); throw e; }
   // GPG: record signatures that the workflow created next to the files
   for (const f of files) if (existsSync(join(out, f.name + '.asc'))) f.signatures.gpg = true;
   writeFileSync(join(out, `downloads-${platform}.json`), JSON.stringify({ product: 'Lohit Embedded Studio', creditedTo: 'AarushLohit', version, files }, null, 2));
