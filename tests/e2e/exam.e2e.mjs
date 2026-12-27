@@ -3,7 +3,7 @@
 // usage: node tests/e2e/exam.e2e.mjs     (needs the app from build-e2e-app.mjs)
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApp, openDb } from '../../server/index.mjs';
 import { createHarness, loadTestCodes, sleep } from './harness.mjs';
@@ -11,7 +11,7 @@ import { zipList, zipRead, xmlCheck, killApp } from './os.mjs';
 
 const KEY = 'e2e-only-key-0123456789'; const db = openDb(':memory:'); const app = createApp({ db, ingestKey: KEY }); let up = false;
 const srv = http.createServer((q, r) => (up ? app(q, r) : r.destroy())); await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-const CFG = join(process.env.LES_E2E_OUT ?? '.', 'telemetry-e2e.json'); writeFileSync(CFG, JSON.stringify({ url: `http://127.0.0.1:${srv.address().port}`, key: KEY })); process.env.LES_TELEMETRY_CONFIG = CFG;
+const DIR = process.env.LES_E2E_OUT ?? '.'; mkdirSync(DIR, { recursive: true }); const CFG = join(DIR, 'telemetry-e2e.json'); writeFileSync(CFG, JSON.stringify({ url: `http://127.0.0.1:${srv.address().port}`, key: KEY })); process.env.LES_TELEMETRY_CONFIG = CFG;
 loadTestCodes(); const h = await createHarness(); const { js, until, click, setInput, check } = h;
 const noConfirm = () => js('window.confirm=()=>true');
 const sub = (t) => js(`const b=[...document.querySelectorAll('.subtab')].find(b=>b.textContent.trim()===arguments[0]); if(!b) return false; b.click(); return true;`, t);

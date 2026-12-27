@@ -9,7 +9,8 @@ import { join, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
-const walk = (d) => (existsSync(d) ? readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? (f.endsWith('.app') ? [] : walk(p)) : [p]; }) : []);
+// Installers are plain files. Unpacked app folders (.app, .AppDir) and links are never followed: the trimmed compilers can leave links to files that are gone.
+const walk = (d) => (existsSync(d) ? readdirSync(d, { withFileTypes: true }).flatMap((e) => { const p = join(d, e.name); return e.isDirectory() ? (/\.(app|AppDir)$/.test(e.name) ? [] : walk(p)) : e.isFile() ? [p] : []; }) : []);
 
 /** Release-safe download name for one built bundle, or null when it is not a user-facing installer. */
 export function releaseName(file, version, platform) {

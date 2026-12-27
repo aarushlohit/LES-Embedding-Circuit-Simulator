@@ -65,6 +65,7 @@ export async function createHarness() {
     if (h.sid) await h.wd('DELETE', `/session/${h.sid}`).catch(() => {});
     driver.stdout.destroy(); driver.stderr.destroy();
     if (!driverExit) { driver.kill(); for (let n = 0; n < 40 && !driverExit; n++) await sleep(50); if (!driverExit) { driver.kill('SIGKILL'); h.results.push({ name: 'driver teardown', ok: false, error: 'driver did not exit after SIGTERM' }); } }
+    if (process.env.GITHUB_ACTIONS) for (const r of h.results.filter((x) => !x.ok)) console.log(`::error title=${title}::${`${r.name}: ${r.error}`.replace(/\s+/g, ' ').slice(0, 600)}`); // readable without the full log
     const failed = h.results.filter((r) => !r.ok).length;
     const summary = { title, ok: failed === 0 && h.results.length > 0, passed: h.results.length - failed, total: h.results.length, ms: Date.now() - h.t0, out: OUT, results: h.results, driverLog: driverLog.join('').slice(-2000) };
     writeFileSync(join(OUT, 'result.json'), JSON.stringify(summary, null, 2));

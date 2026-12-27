@@ -1,7 +1,7 @@
 // Release staging: names, checksums, and honest signing status. Created by AarushLohit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -34,4 +34,11 @@ test('a stale build next to a fresh one is refused instead of silently replacing
   writeFileSync(join(b, 'old', 'LES_0.1.0_amd64.AppImage'), 'old'); writeFileSync(join(b, 'old', 'LES_0.1.0_amd64.AppImage.sig'), 'old-sig');
   writeFileSync(join(b, 'new', 'Lohit Embedded Studio_0.1.0_amd64.AppImage'), 'new');
   assert.throws(() => stage(b, o, 'linux-x86_64', '0.1.0', {}), /would both be released as LES-0\.1\.0-linux-x86_64\.AppImage/);
+});
+
+test('unpacked app folders and dead links inside the bundle folder are ignored', () => {
+  const b = mkdtempSync(join(tmpdir(), 'b-')), o = mkdtempSync(join(tmpdir(), 'o-')); mkdirSync(join(b, 'appimage', 'LES.AppDir', 'usr'), { recursive: true });
+  writeFileSync(join(b, 'appimage', 'LES.AppImage'), 'x'); writeFileSync(join(b, 'appimage', 'LES.AppDir', 'usr', 'inner.AppImage'), 'y');
+  symlinkSync(join(b, 'gone'), join(b, 'appimage', 'LES.AppDir', 'usr', 'dead'), 'junction'); symlinkSync(join(b, 'gone'), join(b, 'appimage', 'dead'), 'junction');
+  assert.deepEqual(stage(b, o, 'linux-x64', '0.1.0', {}).map((f: { name: string }) => f.name), ['LES-0.1.0-linux-x86_64.AppImage']);
 });
